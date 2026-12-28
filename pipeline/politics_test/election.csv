@@ -1,0 +1,303 @@
+country_name_short,election_date,election_type,party_id,list,list_english,votes,valid_votes,vote_share,seats
+NLD,2023-11-22,parliament,1501,PVV (Partij voor de Vrijheid),Party for Freedom,2450878,10432726,23.4922,37
+NLD,2023-11-22,parliament,742,GROENLINKS/Partij van de Arbeid (PvdA),GreenLeft / Labour Party,1643073,10432726,15.7492,25
+NLD,2023-11-22,parliament,1409,VVD,People's Party for Freedom and Democracy,1589519,10432726,15.2359,24
+NLD,2023-11-22,parliament,N-NLD-NSC,Nieuw Sociaal Contract,New Social Contract,1343287,10432726,12.8757,20
+NLD,2023-11-22,parliament,345,D66,Democrats 66,656292,10432726,6.2907,9
+NLD,2023-11-22,parliament,2824,BBB,Farmer-Citizen Movement,485551,10432726,4.6541,7
+NLD,2023-11-22,parliament,235,CDA,Christian Democratic Appeal,345822,10432726,3.3148,5
+NLD,2023-11-22,parliament,357,SP (Socialistische Partij),Socialist Party,328225,10432726,3.1461,5
+NLD,2023-11-22,parliament,2641,DENK,DENK,246765,10432726,2.3653,3
+NLD,2023-11-22,parliament,990,Partij voor de Dieren,Party for the Animals,235148,10432726,2.2539,3
+NLD,2023-11-22,parliament,2642,Forum voor Democratie,Forum for Democracy,232963,10432726,2.2330,3
+NLD,2023-11-22,parliament,1251,Staatkundig Gereformeerde Partij (SGP),Reformed Political Party,217270,10432726,2.0826,3
+NLD,2023-11-22,parliament,1206,ChristenUnie,Christian Union,212532,10432726,2.0372,3
+NLD,2023-11-22,parliament,2735,Volt,Volt,178802,10432726,1.7139,2
+NLD,2023-11-22,parliament,2823,JA21,JA21,71345,10432726,0.6839,1
+NLD,2025-10-29,parliament,345,D66,Democrats 66,1790634,10571990,16.9375,26
+NLD,2025-10-29,parliament,1501,PVV (Partij voor de Vrijheid),Party for Freedom,1760966,10571990,16.6569,26
+NLD,2025-10-29,parliament,1409,VVD,People's Party for Freedom and Democracy,1505829,10571990,14.2436,22
+NLD,2025-10-29,parliament,742,GROENLINKS / Partij van de Arbeid (PvdA),GreenLeft / Labour Party,1352163,10571990,12.7901,20
+NLD,2025-10-29,parliament,235,CDA,Christian Democratic Appeal,1246874,10571990,11.7941,18
+NLD,2025-10-29,parliament,2823,JA21,JA21,628517,10571990,5.9451,9
+NLD,2025-10-29,parliament,2642,Forum voor Democratie,Forum for Democracy,480393,10571990,4.5440,7
+NLD,2025-10-29,parliament,2824,BBB,Farmer-Citizen Movement,279916,10571990,2.6477,4
+NLD,2025-10-29,parliament,2641,DENK,DENK,250368,10571990,2.3682,3
+NLD,2025-10-29,parliament,1251,Staatkundig Gereformeerde Partij (SGP),Reformed Political Party,238093,10571990,2.2521,3
+NLD,2025-10-29,parliament,990,Partij voor de Dieren,Party for the Animals,219371,10571990,2.0750,3
+NLD,2025-10-29,parliament,1206,ChristenUnie,Christian Union,201361,10571990,1.9047,3
+NLD,2025-10-29,parliament,357,SP (Socialistische Partij),Socialist Party,199585,10571990,1.8879,3
+NLD,2025-10-29,parliament,2109,50PLUS,50PLUS,151053,10571990,1.4288,2
+NLD,2025-10-29,parliament,2735,Volt,Volt,116468,10571990,1.1017,1
+PRT,2024-03-10,parliament,1273,PPD/PSD.CDS-PP.PPM + PPD/PSD.CDS-PP,"Democratic Alliance (PSD, CDS-PP, PPM) + Madeira First (PSD, CDS-PP)",1866991,6194709,30.1385,80
+PRT,2024-03-10,parliament,725,PS,Socialist Party,1812443,6194709,29.2579,78
+PRT,2024-03-10,parliament,2789,CH,Chega,1169781,6194709,18.8836,50
+PRT,2024-03-10,parliament,2788,IL,Liberal Initiative,319877,6194709,5.1637,8
+PRT,2024-03-10,parliament,557,B.E.,Left Bloc,282314,6194709,4.5573,5
+PRT,2024-03-10,parliament,514,PCP-PEV,"Unitary Democratic Coalition (PCP, PEV)",205551,6194709,3.3182,4
+PRT,2024-03-10,parliament,2374,L,LIVRE,204875,6194709,3.3073,4
+PRT,2024-03-10,parliament,1781,PAN,People-Animals-Nature,126125,6194709,2.0360,1
+PRT,2024-03-10,parliament,2597,ADN,National Democratic Alternative,102134,6194709,1.6487,0
+PRT,2025-05-18,parliament,1273,PPD/PSD.CDS-PP + PPD/PSD.CDS-PP.PPM,AD - Coalition PSD/CDS + PSD/CDS/PPM,2008488,6059321,33.1471,91
+PRT,2025-05-18,parliament,725,PS,Socialist Party,1442546,6059321,23.8071,58
+PRT,2025-05-18,parliament,2789,CH,Chega,1438554,6059321,23.7412,60
+PRT,2025-05-18,parliament,2788,IL,Liberal Initiative,338974,6059321,5.5943,9
+PRT,2025-05-18,parliament,2374,L,LIVRE,257291,6059321,4.2462,6
+PRT,2025-05-18,parliament,514,PCP-PEV,"Unitary Democratic Coalition (PCP, PEV)",183686,6059321,3.0315,3
+PRT,2025-05-18,parliament,557,B.E.,Left Bloc,125808,6059321,2.0763,1
+PRT,2025-05-18,parliament,1781,PAN,People-Animals-Nature,86930,6059321,1.4346,1
+PRT,2025-05-18,parliament,2597,ADN,National Democratic Alternative,81660,6059321,1.3477,0
+ESP,2023-07-23,parliament,645,Partido Popular (PP),People's Party,8160837,24688087,33.0558,137
+ESP,2023-07-23,parliament,902,Partido Socialista Obrero Español (PSOE) + Partit dels Socialistes de Catalunya (PSC-PSOE) (PSC),Spanish Socialist Workers Party + Socialists' Party of Catalonia,7821718,24688087,31.6822,121
+ESP,2023-07-23,parliament,2380,VOX (VOX),Vox,3057000,24688087,12.3825,33
+ESP,2023-07-23,parliament,2376,Sumar (SUMAR),Sumar (alliance),3044996,24688087,12.3339,31
+ESP,2023-07-23,parliament,757,Esquerra Republicana de Catalunya (ERC),Republican Left of Catalonia,466020,24688087,1.8876,7
+ESP,2023-07-23,parliament,2605,Junts (JUNTS),Together for Catalonia,395429,24688087,1.6017,7
+ESP,2023-07-23,parliament,2603,Euskal Herria Bildu (EH Bildu),Basque Country Gather,335129,24688087,1.3575,6
+ESP,2023-07-23,parliament,1361,Euzko Alderdi Jeltzalea-Partido Nacionalista Vasco (EAJ-PNV),Basque Nationalist Party,277289,24688087,1.1232,5
+ESP,2023-07-23,parliament,2381,Partido Animalista con el Medio Ambiente (PACMA),Animalist Party,169237,24688087,0.6855,0
+ESP,2023-07-23,parliament,520,Bloque Nacionalista Galego (BNG),Galician Nationalist Bloc,153995,24688087,0.6238,1
+ESP,2023-07-23,parliament,234,Coalición Canaria (CCa),Canarian Coalition,116363,24688087,0.4713,1
+LUX,2023-10-08,parliament,1234,CSV,Christian Social People's Party,1099536,3763400,29.2166,21
+LUX,2023-10-08,parliament,701,LSAP,Luxembourg Socialist Workers' Party,711876,3763400,18.9158,11
+LUX,2023-10-08,parliament,967,DP,Democratic Party,703705,3763400,18.6987,14
+LUX,2023-10-08,parliament,1582,ADR,Alternative Democratic Reform Party,348959,3763400,9.2724,5
+LUX,2023-10-08,parliament,310,déi gréng,The Greens,321899,3763400,8.5534,4
+LUX,2023-10-08,parliament,2256,PIRATEN,Pirate Party,253557,3763400,6.7374,3
+LUX,2023-10-08,parliament,457,déi Lénk,The Left,147840,3763400,3.9284,2
+LUX,2023-10-08,parliament,N-LUX-Fokus,FOKUS.,Fokus,93832,3763400,2.4933,0
+LUX,2023-10-08,parliament,N-LUX-Liberte,LIBERTÉ-FRÄIHEET !,Liberty,42653,3763400,1.1334,0
+CHE,2023-10-22,parliament,750,Schweizerische Volkspartei,Swiss People's Party,713471,2554483,27.9302,62
+CHE,2023-10-22,parliament,35,Sozialdemokratische Partei der Schweiz,Social Democratic Party,466714,2554483,18.2704,41
+CHE,2023-10-22,parliament,26,FDP.Die Liberalen,FDP.The Liberals,364053,2554483,14.2515,28
+CHE,2023-10-22,parliament,531,Die Mitte,The Centre,359075,2554483,14.0567,29
+CHE,2023-10-22,parliament,141,GRÜNE Schweiz,Green Party of Switzerland,249892,2554483,9.7825,23
+CHE,2023-10-22,parliament,308,Grünliberale Partei,Green Liberal Party,192944,2554483,7.5532,10
+CHE,2023-10-22,parliament,602,Evangelische Volkspartei der Schweiz,Evangelical People's Party,49828,2554483,1.9506,2
+CHE,2023-10-22,parliament,1318,Eidgenössisch-Demokratische Union,Federal democratic union,31513,2554483,1.2336,2
+CHE,2023-10-22,parliament,1167,Partei der Arbeit / Solidarität,Labour Party / Solidarity,18435,2554483,0.7217,0
+CHE,2023-10-22,parliament,1500,Lega dei Ticinesi,Lega dei ticinesi,14160,2554483,0.5543,1
+CHE,2023-10-22,parliament,2599,Mouvement Citoyens Romands,Mouvement Citoyens Romands,13019,2554483,0.5097,2
+BEL,2024-06-09,parliament,501,N-VA,New Flemish Alliance,1167061,6984906,16.7083,24
+BEL,2024-06-09,parliament,993,VLAAMS BELANG,Flemish Interest,961601,6984906,13.7668,20
+BEL,2024-06-09,parliament,915,MR,Reformist Movement,716934,6984906,10.2640,20
+BEL,2024-06-09,parliament,256,PTB-PVDA,Workers' Party of Belgium,688369,6984906,9.8551,15
+BEL,2024-06-09,parliament,1029,Vooruit,Forward (Flemish social democrats),566436,6984906,8.1094,13
+BEL,2024-06-09,parliament,1378,PS,Socialist Party (francophone),561602,6984906,8.0402,16
+BEL,2024-06-09,parliament,723,cd&v,Christian Democratic and Flemish,557392,6984906,7.9799,11
+BEL,2024-06-09,parliament,1192,LES ENGAGÉS,The Committed,472755,6984906,6.7682,14
+BEL,2024-06-09,parliament,1110,Open Vld,Open Flemish Liberals and Democrats,380659,6984906,5.4497,7
+BEL,2024-06-09,parliament,1594,GROEN,Green,324608,6984906,4.6473,6
+BEL,2024-06-09,parliament,161,ECOLO,Ecolo,204438,6984906,2.9269,3
+BEL,2024-06-09,parliament,969,DéFI,DéFI,84024,6984906,1.2029,1
+BEL,2024-06-09,parliament,N-BEL-Blanco,Parti.j BLANCO,Blanco party,75683,6984906,1.0835,0
+FRA,2024-07-07,parliament,270,RN + UXD,National Rally + Union of the far right,10630217,32057946,33.1594,142
+FRA,2024-07-07,parliament,2644,UG,Union of the Left (New Popular Front),8971581,32057946,27.9855,178
+FRA,2024-07-07,parliament,2643,ENS,Ensemble (presidential majority),6425707,32057946,20.0440,150
+FRA,2024-07-07,parliament,658,LR,The Republicans,2106166,32057946,6.5699,39
+FRA,2024-07-07,parliament,285,DVD,Miscellaneous right,1172482,32057946,3.6574,27
+FRA,2024-07-07,parliament,177,DVG,Miscellaneous left,490898,32057946,1.5313,12
+FRA,2024-07-07,parliament,2858,DVC,Miscellaneous centre,391423,32057946,1.2210,6
+FRA,2024-07-07,parliament,2083,EXG,Far left,366594,32057946,1.1435,0
+FRA,2024-07-07,parliament,947,REG,Regionalists,334372,32057946,1.0430,9
+FRA,2024-07-07,parliament,2857,HOR,Horizons,231667,32057946,0.7227,6
+FRA,2024-07-07,parliament,2813,ECO,Ecologists,182478,32057946,0.5692,1
+FRA,2024-07-07,parliament,2273,UDI,Union of Democrats and Independents,163072,32057946,0.5087,3
+FRA,2024-07-07,parliament,1328,DIV,Miscellaneous,142871,32057946,0.4457,1
+FRA,2024-07-07,parliament,2079,EXD,Far right,59679,32057946,0.1862,1
+FRA,2024-07-07,parliament,1539,SOC,Socialist Party,29242,32057946,0.0912,2
+GBR,2024-07-04,parliament,1556,Labour,Labour,9708716,28809340,33.6999,411
+GBR,2024-07-04,parliament,773,Conservative,Conservative,6828925,28809340,23.7039,121
+GBR,2024-07-04,parliament,2729,Reform UK,Reform UK,4117610,28809340,14.2926,5
+GBR,2024-07-04,parliament,659,Liberal Democrat,Liberal Democrats,3519143,28809340,12.2153,72
+GBR,2024-07-04,parliament,467,Green Party,Green Party (England and Wales),1843124,28809340,6.3977,4
+GBR,2024-07-04,parliament,1284,Scottish National Party,Scottish National Party,724758,28809340,2.5157,9
+GBR,2024-07-04,parliament,689,Sinn Féin,Sinn Fein,210891,28809340,0.7320,7
+GBR,2024-07-04,parliament,311,Plaid Cymru,Plaid Cymru,194811,28809340,0.6762,4
+GBR,2024-07-04,parliament,319,Democratic Unionist Party,Democratic Unionist Party,172058,28809340,0.5972,5
+GBR,2024-07-04,parliament,2731,Alliance,Alliance Party of Northern Ireland,117191,28809340,0.4068,1
+GBR,2024-07-04,parliament,1210,Ulster Unionist Party,Ulster Unionist Party,94779,28809340,0.3290,1
+GBR,2024-07-04,parliament,1023,Social Democratic & Labour Party,Social Democratic and Labour Party,86861,28809340,0.3015,2
+IRL,2024-11-29,parliament,280,Fianna Fáil,Fianna Fail,481414,2202453,21.8581,48
+IRL,2024-11-29,parliament,1393,Fine Gael,Fine Gael,458134,2202453,20.8011,38
+IRL,2024-11-29,parliament,2217,Sinn Féin,Sinn Fein,418627,2202453,19.0073,39
+IRL,2024-11-29,parliament,30,Non Party,Independents,290748,2202453,13.2011,16
+IRL,2024-11-29,parliament,2619,Social Democrats,Social Democrats,106028,2202453,4.8141,11
+IRL,2024-11-29,parliament,318,The Labour Party,Labour Party,102457,2202453,4.6519,11
+IRL,2024-11-29,parliament,2795,Aontú,Aontu,86134,2202453,3.9108,2
+IRL,2024-11-29,parliament,N-IRL-II,Independent Ireland,Independent Ireland,78276,2202453,3.5540,4
+IRL,2024-11-29,parliament,1573,Green Party/Comhaontas Glas,Green Party,66911,2202453,3.0380,1
+IRL,2024-11-29,parliament,2776,People Before Profit - Solidarity,People Before Profit-Solidarity,62481,2202453,2.8369,3
+ISL,2024-11-30,parliament,1006,Samfylkingin (S),Social Democratic Alliance,44091,212470,20.7516,15
+ISL,2024-11-30,parliament,1342,Sjálfstæðisflokkur (D),Independence Party,41143,212470,19.3641,14
+ISL,2024-11-30,parliament,2633,Viðreisn (C),Reform Party,33606,212470,15.8168,11
+ISL,2024-11-30,parliament,2632,Flokkur fólksins (F),People's Party,29288,212470,13.7845,10
+ISL,2024-11-30,parliament,2655,Miðflokkurinn (M),Centre Party,25699,212470,12.0954,8
+ISL,2024-11-30,parliament,1455,Framsóknarflokkur (B),Progressive Party,16579,212470,7.8030,5
+ISL,2024-11-30,parliament,2852,Sósíalistaflokkur Íslands (J),Socialist Party,8422,212470,3.9639,0
+ISL,2024-11-30,parliament,2205,Píratar (P),Pirate Party,6411,212470,3.0174,0
+ISL,2024-11-30,parliament,210,Vinstrihreyfingin - grænt framboð (V),Left-Green Movement,4974,212470,2.3410,0
+ISL,2024-11-30,parliament,N-ISL-L,Lýðræðisflokkur – samtök um sjálfsákvörðunarrétt (L),Democratic Party,2215,212470,1.0425,0
+DEU,2025-02-23,parliament,808,CDU,Christian Democratic Union,11196374,49649512,22.5508,164
+DEU,2025-02-23,parliament,2253,AfD,Alternative for Germany,10328780,49649512,20.8034,152
+DEU,2025-02-23,parliament,558,SPD,Social Democratic Party,8149124,49649512,16.4133,120
+DEU,2025-02-23,parliament,772,GRÜNE,Alliance 90/The Greens,5762380,49649512,11.6061,85
+DEU,2025-02-23,parliament,791,Die Linke,The Left,4356532,49649512,8.7746,64
+DEU,2025-02-23,parliament,1180,CSU,Christian Social Union,2964028,49649512,5.9699,44
+DEU,2025-02-23,parliament,N-DEU-BSW,BSW,Sahra Wagenknecht Alliance,2472947,49649512,4.9808,0
+DEU,2025-02-23,parliament,543,FDP,Free Democratic Party,2148757,49649512,4.3279,0
+DEU,2025-02-23,parliament,41,FREIE WÄHLER,Free Voters,769279,49649512,1.5494,0
+DEU,2025-02-23,parliament,2850,SSW,South Schleswig Voters' Association,76138,49649512,0.1534,1
+BGR,2024-06-09,parliament,1541,ГЕРБ-СДС,GERB-UDF,530658,2211648,23.9938,68
+BGR,2024-06-09,parliament,1286,Движение за права и свободи – ДПС,Movement for Rights and Freedoms,366310,2211648,16.5628,47
+BGR,2024-06-09,parliament,2847,КОАЛИЦИЯ ПРОДЪЛЖАВАМЕ ПРОМЯНАТА – ДЕМОКРАТИЧНА БЪЛГАРИЯ,We Continue the Change - Democratic Bulgaria,307849,2211648,13.9194,39
+BGR,2024-06-09,parliament,2640,ВЪЗРАЖДАНЕ,Revival,295915,2211648,13.3798,38
+BGR,2024-06-09,parliament,982,БСП за БЪЛГАРИЯ,BSP for Bulgaria,151560,2211648,6.8528,19
+BGR,2024-06-09,parliament,2836,ПП ИМА ТАКЪВ НАРОД,There Is Such a People,128007,2211648,5.7879,16
+BGR,2024-06-09,parliament,N-BGR-Velichie,ПП ВЕЛИЧИЕ,Velichie (Greatness),99862,2211648,4.5153,13
+BGR,2024-06-09,parliament,N-BGR-MECH,ПП МЕЧ,"Morality, Unity, Honour",63992,2211648,2.8934,0
+BGR,2024-06-09,parliament,N-BGR-Sinya,СИНЯ БЪЛГАРИЯ,Blue Bulgaria,33613,2211648,1.5198,0
+BGR,2024-06-09,parliament,N-BGR-Solidarna,СОЛИДАРНА БЪЛГАРИЯ,Solidary Bulgaria,31476,2211648,1.4232,0
+BGR,2024-06-09,parliament,N-BGR-Tsentar,ЦЕНТЪР,Centre,25664,2211648,1.1604,0
+BGR,2024-10-27,parliament,1541,ГЕРБ-СДС,GERB-UDF,642521,2517175,25.5255,66
+BGR,2024-10-27,parliament,2847,КОАЛИЦИЯ ПРОДЪЛЖАВАМЕ ПРОМЯНАТА – ДЕМОКРАТИЧНА БЪЛГАРИЯ,We Continue the Change - Democratic Bulgaria,346074,2517175,13.7485,36
+BGR,2024-10-27,parliament,2640,ВЪЗРАЖДАНЕ,Revival,325358,2517175,12.9255,33
+BGR,2024-10-27,parliament,1286,ДПС-Ново начало,DPS - A New Beginning,280246,2517175,11.1334,29
+BGR,2024-10-27,parliament,982,БСП – ОБЕДИНЕНА ЛЕВИЦА,BSP - United Left,184361,2517175,7.3241,19
+BGR,2024-10-27,parliament,N-BGR-APS,АЛИАНС ЗА ПРАВА И СВОБОДИ – АПС,Alliance for Rights and Freedoms,182254,2517175,7.2404,19
+BGR,2024-10-27,parliament,2836,ПП ИМА ТАКЪВ НАРОД,There Is Such a People,165191,2517175,6.5626,17
+BGR,2024-10-27,parliament,N-BGR-MECH,ПП МЕЧ,"Morality, Unity, Honour",111993,2517175,4.4492,11
+BGR,2024-10-27,parliament,N-BGR-Velichie,ПП ВЕЛИЧИЕ,Velichie (Greatness),97497,2517175,3.8733,10
+BGR,2024-10-27,parliament,N-BGR-Sinya,СИНЯ БЪЛГАРИЯ,Blue Bulgaria,26045,2517175,1.0347,0
+BGR,2026-04-19,parliament,N-BGR-PB,ПРОГРЕСИВНА БЪЛГАРИЯ,Progressive Bulgaria,1444920,3290889,43.9067,131
+BGR,2026-04-19,parliament,1541,ГЕРБ-СДС,GERB-UDF,433755,3290889,13.1805,39
+BGR,2026-04-19,parliament,2847,КОАЛИЦИЯ ПРОДЪЛЖАВАМЕ ПРОМЯНАТА – ДЕМОКРАТИЧНА БЪЛГАРИЯ,We Continue the Change - Democratic Bulgaria,408846,3290889,12.4236,37
+BGR,2026-04-19,parliament,1286,Движение за права и свободи – ДПС,Movement for Rights and Freedoms,230693,3290889,7.0101,21
+BGR,2026-04-19,parliament,2640,ВЪЗРАЖДАНЕ,Revival,137940,3290889,4.1916,12
+BGR,2026-04-19,parliament,N-BGR-MECH,ПП МЕЧ,"Morality, Unity, Honour",104506,3290889,3.1756,0
+BGR,2026-04-19,parliament,N-BGR-Velichie,ПП ВЕЛИЧИЕ,Velichie (Greatness),100572,3290889,3.0561,0
+BGR,2026-04-19,parliament,982,БСП – ОБЕДИНЕНА ЛЕВИЦА,BSP - United Left,97753,3290889,2.9704,0
+BGR,2026-04-19,parliament,N-BGR-Siyanie,СИЯНИЕ,Siyanie,93559,3290889,2.8430,0
+BGR,2026-04-19,parliament,N-BGR-APS,АЛИАНС ЗА ПРАВА И СВОБОДИ – АПС,Alliance for Rights and Freedoms,50759,3290889,1.5424,0
+HRV,2024-04-17,parliament,276,"HDZ i partneri (HDZ, HSLS, HDS, HNS, HSU)",HDZ and partners,729949,2120779,34.4189,61
+HRV,2024-04-17,parliament,1493,"SDP i partneri (SDP, Centar, HSS, DO i SIP, Reformisti, GLAS)",SDP and partners (Rivers of Justice),538748,2120779,25.4033,42
+HRV,2024-04-17,parliament,2809,Domovinski pokret i partneri,Homeland Movement and partners,202714,2120779,9.5585,14
+HRV,2024-04-17,parliament,2810,MOŽEMO! - politička platforma,We Can!,193051,2120779,9.1028,10
+HRV,2024-04-17,parliament,2615,"MOST i partneri (Hrvatski suverenisti, HKS, NLM)",Bridge and partners,169988,2120779,8.0154,11
+HRV,2024-04-17,parliament,N-HRV-Fokus,"FOKUS, Republika",Focus and Republic,47715,2120779,2.2499,1
+HRV,2024-04-17,parliament,N-HRV-UZ,"Umirovljenici zajedno (Zajedno, SU, BUZ, DSU)",Pensioners Together,40755,2120779,1.9217,0
+HRV,2024-04-17,parliament,1627,Istarski demokratski sabor - IDS i partneri,Istrian Democratic Assembly and partners,32728,2120779,1.5432,2
+HRV,2024-04-17,parliament,N-HRV-OIP,Odlučnost i pravednost - OIP,Determination and Justice,26198,2120779,1.2353,0
+HRV,2024-04-17,parliament,N-HRV-NPS,Nezavisna platforma Sjevera - NPS,Independent Platform of the North,25830,2120779,1.2179,2
+SVN,2026-03-22,parliament,2856,GIBANJE SVOBODA,Freedom Movement,338102,1179769,28.6583,29
+SVN,2026-03-22,parliament,179,SLOVENSKA DEMOKRATSKA STRANKA,Slovenian Democratic Party,328923,1179769,27.8803,28
+SVN,2026-03-22,parliament,1047,"NOVA SLOVENIJA, SLOVENSKA LJUDSKA STRANKA, FOKUS MARKA LOTRIČA","New Slovenia, Slovenian People's Party, Focus",109201,1179769,9.2561,9
+SVN,2026-03-22,parliament,706,SOCIALNI DEMOKRATI,Social Democrats,79175,1179769,6.7111,6
+SVN,2026-03-22,parliament,N-SVN-Demokrati,DEMOKRATI. ANŽETA LOGARJA,Democrats of Anže Logar,78902,1179769,6.6879,6
+SVN,2026-03-22,parliament,2670,LEVICA IN VESNA,The Left and Vesna,67183,1179769,5.6946,5
+SVN,2026-03-22,parliament,2885,DRŽAVLJANSKO GIBANJE RESNI.CA,Civic Movement Resni.ca,64799,1179769,5.4925,5
+SVN,2026-03-22,parliament,N-SVN-Prerod,PREROD - STRANKA VLADIMIRJA PREBILIČA,Prerod - Party of Vladimir Prebilič,35976,1179769,3.0494,0
+SVN,2026-03-22,parliament,2338,PIRATSKA STRANKA SLOVENIJE,Pirate Party of Slovenia,27811,1179769,2.3573,0
+SVN,2026-03-22,parliament,981,SLOVENSKA NACIONALNA STRANKA,Slovenian National Party,26375,1179769,2.2356,0
+HUN,2026-04-12,parliament,N-HUN-Tisza,TISZA,Respect and Freedom Party (Tisza),3385890,6324862,53.5330,141
+HUN,2026-04-12,parliament,437,FIDESZ-KDNP,Fidesz - Christian Democratic People's Party,2458337,6324862,38.8678,52
+HUN,2026-04-12,parliament,2745,Mi Hazánk,Our Homeland Movement,358372,6324862,5.6661,6
+HUN,2026-04-12,parliament,1970,DK,Democratic Coalition,70298,6324862,1.1115,0
+CZE,2025-10-04,parliament,2263,ANO 2011,ANO 2011,1940507,5621717,34.5180,80
+CZE,2025-10-04,parliament,829,"SPOLU (ODS, KDU-ČSL, TOP 09)","Together (ODS, KDU-CSL, TOP 09)",1313346,5621717,23.3620,52
+CZE,2025-10-04,parliament,2024,STAROSTOVÉ A NEZÁVISLÍ,Mayors and Independents,631512,5621717,11.2334,22
+CZE,2025-10-04,parliament,2261,Česká pirátská strana,Czech Pirate Party,504537,5621717,8.9748,18
+CZE,2025-10-04,parliament,2654,Svoboda a přímá demokracie (SPD),Freedom and Direct Democracy,437611,5621717,7.7843,15
+CZE,2025-10-04,parliament,N-CZE-Motoriste,Motoristé sobě,Motorists for Themselves,380601,5621717,6.7702,13
+CZE,2025-10-04,parliament,1173,Stačilo!,Enough!,242031,5621717,4.3053,0
+CZE,2025-10-04,parliament,2831,PŘÍSAHA občanské hnutí,Přísaha civic movement,60503,5621717,1.0762,0
+NOR,2025-09-08,parliament,104,Arbeiderpartiet,Labour Party,902296,3219888,28.0226,53
+NOR,2025-09-08,parliament,351,Fremskrittspartiet,Progress Party,767903,3219888,23.8487,47
+NOR,2025-09-08,parliament,1435,Høyre,Conservative Party,471602,3219888,14.6465,24
+NOR,2025-09-08,parliament,81,SV - Sosialistisk Venstreparti,Socialist Left Party,181192,3219888,5.6273,9
+NOR,2025-09-08,parliament,702,Senterpartiet,Centre Party,179994,3219888,5.5901,9
+NOR,2025-09-08,parliament,1638,Rødt,Red Party,171342,3219888,5.3214,9
+NOR,2025-09-08,parliament,2254,Miljøpartiet De Grønne,Green Party,152782,3219888,4.7449,8
+NOR,2025-09-08,parliament,1538,Kristelig Folkeparti,Christian Democratic Party,135230,3219888,4.1998,7
+NOR,2025-09-08,parliament,647,Venstre,Liberal Party,118941,3219888,3.6939,3
+NOR,2025-09-08,parliament,733,Pensjonistpartiet,Pensioners' Party,26839,3219888,0.8335,0
+SWE,2026-09-13,parliament,904,Arbetarepartiet-Socialdemokraterna,Social Democrats,1895989,6767429,28.0164,99
+SWE,2026-09-13,parliament,657,Moderaterna,Moderate Party,1343448,6767429,19.8517,70
+SWE,2026-09-13,parliament,1546,Sverigedemokraterna,Sweden Democrats,1183248,6767429,17.4845,62
+SWE,2026-09-13,parliament,882,Vänsterpartiet,Left Party,568781,6767429,8.4047,30
+SWE,2026-09-13,parliament,1461,Centerpartiet,Centre Party,475780,6767429,7.0304,25
+SWE,2026-09-13,parliament,282,Kristdemokraterna,Christian Democrats,417490,6767429,6.1691,22
+SWE,2026-09-13,parliament,1154,Miljöpartiet de gröna,Green Party,414307,6767429,6.1221,22
+SWE,2026-09-13,parliament,892,Liberalerna (tidigare Folkpartiet),Liberals,361187,6767429,5.3371,19
+DNK,2026-03-24,parliament,1629,Socialdemokratiet,Social Democrats,779252,3567625,21.8423,38
+DNK,2026-03-24,parliament,1644,SF – Socialistisk Folkeparti,Green Left (Socialist People's Party),413306,3567625,11.5849,20
+DNK,2026-03-24,parliament,1605,"Venstre, Danmarks Liberale Parti","Venstre, Liberal Party",361689,3567625,10.1381,18
+DNK,2026-03-24,parliament,376,Liberal Alliance,Liberal Alliance,334421,3567625,9.3738,16
+DNK,2026-03-24,parliament,1418,Dansk Folkeparti,Danish People's Party,324518,3567625,9.0962,16
+DNK,2026-03-24,parliament,2887,Moderaterne,Moderates,274775,3567625,7.7019,14
+DNK,2026-03-24,parliament,590,Det Konservative Folkeparti,Conservative People's Party,270749,3567625,7.5891,13
+DNK,2026-03-24,parliament,306,Enhedslisten – De Rød-Grønne,Red-Green Alliance,226037,3567625,6.3358,11
+DNK,2026-03-24,parliament,211,Radikale Venstre,Social Liberal Party,207442,3567625,5.8146,10
+DNK,2026-03-24,parliament,2888,Danmarksdemokraterne – Inger Støjberg,Denmark Democrats,205302,3567625,5.7546,10
+DNK,2026-03-24,parliament,2567,Alternativet,The Alternative,91770,3567625,2.5723,5
+DNK,2026-03-24,parliament,N-DNK-BP,Borgernes Parti – Lars Boje Mathiesen,Citizens' Party,75928,3567625,2.1283,4
+JPN,2024-10-27,parliament,1193,自由民主党,Liberal Democratic Party,14582690,54549720.109,26.7328,191
+JPN,2024-10-27,parliament,2657,立憲民主党,Constitutional Democratic Party,11565122.62,54549720.109,21.2011,148
+JPN,2024-10-27,parliament,2827,国民民主党,Democratic Party for the People,6171533.489,54549720.109,11.3136,28
+JPN,2024-10-27,parliament,837,公明党,Komeito,5964415,54549720.109,10.9339,24
+JPN,2024-10-27,parliament,2826,日本維新の会,Japan Innovation Party,5105127,54549720.109,9.3587,38
+JPN,2024-10-27,parliament,2828,れいわ新選組,Reiwa Shinsengumi,3805060,54549720.109,6.9754,9
+JPN,2024-10-27,parliament,1540,日本共産党,Japanese Communist Party,3362966,54549720.109,6.1650,8
+JPN,2024-10-27,parliament,N-JPN-Sanseito,参政党,Sanseito,1870347,54549720.109,3.4287,3
+JPN,2024-10-27,parliament,N-JPN-CPJ,日本保守党,Japan Conservative Party,1145622,54549720.109,2.1001,3
+JPN,2024-10-27,parliament,940,社会民主党,Social Democratic Party,934598,54549720.109,1.7133,1
+JPN,2026-02-08,parliament,1193,自由民主党,Liberal Democratic Party,21026140,57259957,36.7205,315
+JPN,2026-02-08,parliament,N-JPN-CRA,中道改革連合,Centrist Reform Alliance,10438802,57259957,18.2305,49
+JPN,2026-02-08,parliament,2827,国民民主党,Democratic Party for the People,5572951,57259957,9.7327,28
+JPN,2026-02-08,parliament,2826,日本維新の会,Japan Innovation Party,4943330,57259957,8.6331,36
+JPN,2026-02-08,parliament,N-JPN-Sanseito,参政党,Sanseito,4260620,57259957,7.4408,15
+JPN,2026-02-08,parliament,N-JPN-Mirai,チームみらい,Team Mirai,3813750,57259957,6.6604,11
+JPN,2026-02-08,parliament,1540,日本共産党,Japanese Communist Party,2519811,57259957,4.4007,4
+JPN,2026-02-08,parliament,2828,れいわ新選組,Reiwa Shinsengumi,1672500,57259957,2.9209,1
+JPN,2026-02-08,parliament,N-JPN-CPJ,日本保守党,Japan Conservative Party,1455563,57259957,2.5420,0
+JPN,2026-02-08,parliament,N-JPN-GY,減税日本・ゆうこく連合,Tax Cuts Japan and Yukoku Alliance,814874,57259957,1.4231,1
+JPN,2026-02-08,parliament,940,社会民主党,Social Democratic Party,728602,57259957,1.2724,0
+LVA,2026-10-03,parliament,1001,"APVIENOTAIS SARAKSTS - Latvijas Zaļā partija, Latvijas Reģionu Apvienība, Liepājas partija",United List,283892,793846,35.7616,41
+LVA,2026-10-03,parliament,2876,LATVIJA PIRMAJĀ VIETĀ,Latvia First,105198,793846,13.2517,17
+LVA,2026-10-03,parliament,2882,SUVERĒNĀ VARA / APVIENĪBA JAUNLATVIEŠI,Sovereign Power / Alliance Young Latvians,94211,793846,11.8677,15
+LVA,2026-10-03,parliament,521,"Nacionālā apvienība ""Visu Latvijai!""-""Tēvzemei un Brīvībai/LNNK""",National Alliance,71579,793846,9.0167,10
+LVA,2026-10-03,parliament,2716,PROGRESĪVIE,The Progressives,63382,793846,7.9842,10
+LVA,2026-10-03,parliament,1666,Jaunā VIENOTĪBA,New Unity,51183,793846,6.4475,7
+LVA,2026-10-03,parliament,466,Zaļo un Zemnieku savienība,Union of Greens and Farmers,35405,793846,4.4599,0
+LVA,2026-10-03,parliament,2877,Mēs mainām noteikumus,We Change the Rules,27579,793846,3.4741,0
+LVA,2026-10-03,parliament,N-LVA-LA,Latvijas attīstībai,For Latvia's Development,17533,793846,2.2086,0
+LVA,2026-10-03,parliament,2875,"Politiskā partija ""Stabilitātei!""",For Stability!,16062,793846,2.0233,0
+LVA,2026-10-03,parliament,N-LVA-ASL,Austošā Saule Latvijai,Rising Sun for Latvia,10696,793846,1.3474,0
+ISR,2026-10-27,parliament,678,הליכוד בהנהגת בנימין נתניהו לראשות הממשלה,Likud,1167591,5691426,20.5149,27
+ISR,2026-10-27,parliament,N-ISR-Yashar,ישר! עם איזנקוט לראשות הממשלה מאחדים את ישראל,Yashar! with Eisenkot,913629,5691426,16.0527,21
+ISR,2026-10-27,parliament,2321,ביחד בראשות נפתלי בנט,Together led by Naftali Bennett,532018,5691426,9.3477,12
+ISR,2026-10-27,parliament,732,הרשימה המשותפת,Joint List,500755,5691426,8.7984,11
+ISR,2026-10-27,parliament,N-ISR-Dem,הדמוקרטים בראשות יאיר גולן,The Democrats,366278,5691426,6.4356,8
+ISR,2026-10-27,parliament,1846,"רע""ם הרשימה הערבית המאוחדת","Ra'am, United Arab List",337720,5691426,5.9338,8
+ISR,2026-10-27,parliament,1816,ישראל ביתנו בראשות אביגדור ליברמן,Yisrael Beiteinu,337450,5691426,5.9291,7
+ISR,2026-10-27,parliament,2322,עוצמה יהודית בראשות איתמר בן גביר,Otzma Yehudit,326793,5691426,5.7418,7
+ISR,2026-10-27,parliament,1303,יהדות התורה והשבת אגודת ישראל – דגל התורה,United Torah Judaism,312632,5691426,5.4930,7
+ISR,2026-10-27,parliament,788,"התאחדות הספרדים שומרי תורה תנועתו של מרן הרב עובדיה יוסף זצ""ל",Shas,299533,5691426,5.2629,6
+ISR,2026-10-27,parliament,1357,הציונות הדתית בראשות בצלאל סמוטריץ' וזהות בראשות משה פייגלין,Religious Zionism and Zehut,290549,5691426,5.1050,6
+ISR,2026-10-27,parliament,N-ISR-Reservists,המילואימניקים והכלכלית בראשות יועז הנדל וירון זליכה,Reservists and Economic Party,155199,5691426,2.7269,0
+ISR,2026-10-27,parliament,N-ISR-Amcha,עמך ישראל בראשות עופר וינטר,Amcha Yisrael (Winter),95764,5691426,1.6826,0
+LTU,2024-10-13,parliament,1277,Lietuvos socialdemokratų partija,Social Democratic Party,240503,1220570,19.7042,52
+LTU,2024-10-13,parliament,1045,Tėvynės sąjunga-Lietuvos krikščionys demokratai,Homeland Union - Lithuanian Christian Democrats,224026,1220570,18.3542,28
+LTU,2024-10-13,parliament,N-LTU-PPNA,Politinė partija „Nemuno Aušra“,Dawn of Nemunas,186305,1220570,15.2638,20
+LTU,2024-10-13,parliament,N-LTU-DSVL,Demokratų sąjunga „Vardan Lietuvos“,Union of Democrats For Lithuania,114792,1220570,9.4048,14
+LTU,2024-10-13,parliament,482,Liberalų sąjūdis,Liberals' Movement,95868,1220570,7.8544,12
+LTU,2024-10-13,parliament,191,Lietuvos valstiečių ir žaliųjų sąjunga,Lithuanian Farmers and Greens Union,87374,1220570,7.1585,8
+LTU,2024-10-13,parliament,2805,Laisvės partija,Freedom Party,56379,1220570,4.6191,0
+LTU,2024-10-13,parliament,28,Lietuvos lenkų rinkimų akcija-Krikščioniškų šeimų sąjunga,Electoral Action of Poles - Christian Families Alliance,48288,1220570,3.9562,3
+LTU,2024-10-13,parliament,2762,Nacionalinis susivienijimas,National Alliance,35726,1220570,2.9270,1
+LTU,2024-10-13,parliament,N-LTU-LLP,Lietuvos liaudies partija,Lithuanian People's Party,32813,1220570,2.6883,0
+LTU,2024-10-13,parliament,581,"Taikos koalicija (Darbo partija, Lietuvos krikščioniškosios demokratijos partija, Žemaičių partija)",Peace Coalition,27362,1220570,2.2417,0
+LTU,2024-10-13,parliament,2763,Lietuvos regionų partija,Lithuanian Regions Party,23547,1220570,1.9292,0
+LTU,2024-10-13,parliament,21,Lietuvos žaliųjų partija,Lithuanian Green Party,21002,1220570,1.7207,0
+LTU,2024-10-13,parliament,2635,"Tautos ir teisingumo sąjunga (centristai, tautininkai)",Nation and Justice Union,17218,1220570,1.4107,0
+LTU,2024-10-13,parliament,2634,Partija „Laisvė ir teisingumas“,Freedom and Justice,9367,1220570,0.7674,1

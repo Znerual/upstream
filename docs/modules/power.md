@@ -1,9 +1,10 @@
-# Electricity grid between regions (tested twice on 2026-12-27, not built)
+# Electricity by region and over the borders (hourly grid not built; states of the record and borders by season built 2026-12-28)
 
 Stage 4 of the energy extension. The hourly balance (`docs/modules/hydropower.md`, section 4) treats Austria as one node. This note says
 what nine regions would add and how to solve them fast enough. **Decision of 2026-12-27: not built** (section 5.3). Sections 1 to 4 are the design
 as it stood before the test. Nothing of the grid is implemented; only the hand-over of the hours below is.
 A second round with transit, the lines to Germany and one internal bottleneck (section 6) met every rule at the border and failed inside the country: also not built.
+The third round (section 7, 2026-12-28) gave up hours and lines. The Energy window now shows the electricity of the nine states for 2005 to 2025, from the record, and the net flow over the six borders by season, which passed its test. A model of the states after 2025 failed two tests and is not built.
 
 ## 0. Hours of the balance for other models
 
@@ -213,3 +214,127 @@ store matters only if the right internal line fills. There is no switch, no line
 Needed: the element and the power of each measure and the line outages (ENTSO-E Transparency 13.1.A, 10.1.A/B), hourly output of the large plants (16.1.A), all with the token that the owner does not have yet. A smaller scope is a decision of the
 owner: the border alone (hours, power and cost of redispatch against Germany, the Germany line at St. Peter as a work). It was not a passing outcome of this protocol, it would not make the place of a plant matter, and its constants are fitted to
 APG's record, whose terms do not allow use in a game; they would have to be fitted again to the open difference of schedules and flows (CC BY).
+
+## 7. Third round: balances of the nine regions by year, borders by season (protocol of 2026-12-28, written before the freeze and before any look at the unseen years)
+
+### 7.1 Why the internal lines and the state balances failed
+
+| Part of round 2 | Cause | What follows |
+|---|---|---|
+| Internal element | **Record**: APG's file names no element and no power for internal measures; after the new conductors of 2021 the hours come from several unnamed places (section 6.4). **Input**: line outages and switching, the likely causes, are not open without a token. **Use**: the record is non-commercial, so no constant may come from it, and all its years (2014 to 2026) have been read. | It cannot be repaired here: there is neither an open target nor an unseen year. Not tested again. |
+| State balances | **Structure**: every state got its share of the country's hydropower, although the game simulates each plant. **Target**: monthly figures from press texts, only for the states that APG chose to name (70 of 162 state months), without a licence. **Power**: with 70 values and 80 % right, the rule on the sign was at its limit; one state (Vorarlberg; the note on `storage`/`pumped_turbine_mw` in `power_balance.toml` says that its plants work in the German control block, so APG's figure may leave them out) carried most of the error. | The plants of a state are added up, and the target is the energy balance of the states (Statistik Austria), complete for nine states and every year. |
+| Border to Germany | Passed, but its target (hours) and its constants come from APG's record, and its drivers are recorded hourly schedules, which the game does not have. | See 7.2, last paragraph. |
+
+### 7.2 Scope
+
+**The game will show**, for a country package, the balance of each of the nine states over the last four seasons (consumption, hydropower, wind and solar, thermal plants, biomass and other plants, surplus or need) and the net flow over the six borders by season.
+It follows the mix of the country that the game already simulates, so the states add up to it, and the plants that the player builds count in their state.
+
+**It will not show** hours, flows on lines between states, full lines, redispatch, prices by state, or a season's balance of a single state: no open record exists to test them. Monthly figures by state are published neither by Statistik Austria nor, with a licence,
+by E-Control. The view says so.
+
+**Internal lines as limits in stated situations** (the Salzburg line, west-east transit) were considered and are not built: published capacities exist for single lines, but the published congestion figures are yearly sums of all redispatch, most of it for lines in Germany, so no
+rule could tell a right limit from a wrong one.
+
+**Redispatch against Germany on permitted data.** The difference of scheduled and physical exchange (CC BY) gives the energy by season. On the development years 2019 to 2022 (15 seasons, one year left out) the quantities that the game simulates (net import, flow from
+Germany, season) explain it with r 0.13 to 0.47, below the limit of 0.5 of section 6.3; the scheduled import from Germany explains it well (r 0.95 within the seasons), but the game does not simulate trade schedules. This failed on the development data, so no unseen year is spent on it and it is not built.
+
+### 7.3 Model
+
+`H`, `W`, `T`, `B`, `D`: hydropower, wind and solar, thermal, biomass and other generation, consumption of the country in the season (`energy.rs`). `s` a state, `b` a border.
+
+- **Hydropower** `H_s = H (r_s + p_s) / 2`, `p_s = (a_s P_s + k_s N) / sum`: `r_s` mean share of the state in the record, `P_s` output of the simulated plants on its units, `N` small hydropower, `k_s` its part in the state (from the record less the listed plants), `a_s` = 1, or below 1 where the plants alone
+  exceed the record (Carinthia 0.87). Half weight for the record share: the best of four forms with one year of 2005 to 2012 left out (118 GWh mean error; plants alone 132, record share alone 134, one factor by state 167). Plants of the player are added to their own state.
+- **Consumption and the other sources**: the country's figure times the state's share of the year in the record; after the record the last share (consumption, wind and solar) or the mean of the last three years (thermal, other).
+- **Borders** `F_b = Y_b / 4 + c_b,q + g_b (M - Y / 4)`: `Y_b` net import over the border in the record year (after the record its last year), `Y` their sum, `M` net import of the country in the season, `c` a pattern of the seasons (half the fitted one, best of three weights), `g_b` the response of a border to the country's
+  net import, from the changes from year to year 1990 to 2012; `sum g = 1`, `sum_q c = 0`.
+
+### 7.4 Years, criteria, power
+
+Development: energy balances of the states 1988 to 2012 (sources by state only from 2005), trade by partner 1990 to 2012, flows by season 2018 to 2022. **Unseen**: the balances of the states **2013 to 2017 and 2024**, trade by partner **2013 to 2017**, flows by season **2015 to 2017**.
+The years 2018 to 2023 and 2025 of the state balances entered earlier rounds and the outage model and are not used as evidence, nor are the flows of 2023 to 2026. The simulation is a campaign without decisions from 1988 with the weather of the record. All constants come from development years.
+
+| Rule | Limit | Development data | Power |
+|---|---|---|---|
+| H1 mean error of the hydropower of each state with more than 1 TWh, simulated country total | at most 12 % | 4.7 to 7.5 % | 0.90 |
+| H2 mean error of the split of the recorded total | below that of constant shares | 118 against 134 GWh | 0.95 |
+| S1 balance of the states, shares of 2012 carried 1 to 5 years | mean error at most 700 GWh a year, no state above 1,500 | 445 to 618; largest state 982 to 1,337 | 3 of 3 hindcasts |
+| S2 surplus or need right | at least 85 % of 45 | 94 to 100 % | 3 of 3 |
+| S3 S1 | below the error of the mean balance of the last three years | 445 to 618 against 561 to 695 | 3 of 3 |
+| S4 consumption of each state | mean error at most 15 % | largest state 6 to 12 % | 3 of 3 |
+| S5 2024 with the shares of 2012 (hydropower by record share: the simulated record ends in 2023) | at most 1,000 GWh, right in 7 of 9 | no hindcast of 12 years possible | unknown |
+| B1 flow over each border by season, year known | mean error at most 350 GWh, direction right in 90 % | 259 GWh, 98 % | 1.0 |
+| B2 B1 | below a quarter of the year | 259 against 353 | 1.0 |
+| B3 flow by year, from 2012, net import of the country known | mean error at most 1,700 GWh, direction 80 % | 1,160 GWh, 93 % | 10 and 11 of 12 hindcasts |
+| B4 B3 | below the flows of 2012 unchanged | better in 12 of 12 | 12 of 12 |
+
+The power figures resample the development years or count hindcasts; they are optimistic, because the form was chosen on the same years. S2 and the directions in B are easy (a state rarely changes sides); S3, B2, B4 and H2 are the rules that need the model.
+
+**Decision.** The states are built if H1 to S5 all hold; the borders if B1 to B4 all hold. One failed rule in a part, and that part is not built. The record of all years then enters the game as data; the constants stay those of the freeze.
+
+**Freeze.** `pipeline/power_regions.py fit` writes the constants, the file is committed (all its sources allow it), then `test --open-the-seal` runs once. No change of model, constants or rules after the freeze.
+
+### 7.5 Result of the first test (freeze `a1690491`, one run)
+
+| Rule | Result | Met |
+|---|---|---|
+| H1 | Styria 13.9 %, Carinthia 11.5 %, the others 2.8 to 5.6 % (limit 12) | **no** |
+| H2 | 287 against 324 GWh | yes |
+| S1 | 594 GWh a year; Upper Austria 1,602 (limit 1,500) | **no** |
+| S2 | 35 of 45 (78 %) | **no** |
+| S3 | 594 against 1,027 GWh | yes |
+| S4 | largest state 10.1 % | yes |
+| S5 | 2024: 1,478 GWh (limit 1,000), 9 of 9 right | **no** |
+| B1 | 289 GWh a season, direction 100 % | yes |
+| B2 | 289 against 375 GWh | yes |
+| B3 | 1,082 GWh a year, direction 100 % | yes |
+| B4 | 1,082 against 1,387 GWh | yes |
+
+**The borders pass and are built. The states fail in this form and are not built in it.**
+
+### 7.6 Second form of the states (protocol written before its freeze and before 2018 to 2023 and 2025 were read)
+
+**Diagnosis on the opened years 2013 to 2017 and 2024.** (1) Wind and sun shared one key, but sun is spread over all states and wind stands in two: with one key Burgenland gets 5,600 instead of 3,600 GWh in 2024. (2) The hydropower mixed the level of the record with that of the listed plants; the levels differ by
+state and drift (Styria from 8.7 to 10.3 % of the country), only the *deviation* of a year is what the simulation knows. (3) Thermal plants moved between states within a few years, so the last year is as good as a mean of three.
+
+**Second form.** `H_s = H (r_s + p_s(t) - m_s)`, with `r_s` the mean share of the record and `m_s` the mean share of the simulated plants over the last three years that both have; weight 1 of the deviation, no constant fitted to it. Wind and sun have a key each. Consumption, wind, sun and thermal
+plants keep the shares of the last year, the other plants the mean of three. In eight hindcasts (last years 2009 to 2016, one to six years ahead) the error of the hydropower falls from 235 to 211 GWh and that of 2024 from about 1,300 to 710 to 830 GWh.
+
+**Two parts, decided separately.**
+
+1. **Years of the record (2005 to 2025): data.** The state shares of the record, applied to the mix of the game. This is no model of the split, so there is nothing to pass; it is built. Reported without a rule: the difference between the game's hydropower by state and the record.
+   Before 2005 the record has no sources by state: nothing is shown.
+2. **Years after the record: the second form.** Test, once: last year 2017; unseen years 2018 to 2023, and 2025. The rules H1 to S5 of section 7.4 stay as they are, with 54 state years in S2, the mean balance of 2015 to 2017 in S3 and 2025 in the place of 2024 in S5. If one fails, the game shows no figures by state after 2025.
+
+**What these years are worth.** They are not untouched: the state shares of 2018 to 2023 were an input of rounds 1 and 2, and the table of 2025 ships with the outage model. Nobody compared them with this model, and they were not read in this round (the file was written by the program and not opened).
+
+**Power.** Of the eight hindcasts H1 passes in 3 (limits: Styria before 2013, Carinthia in the dry year 2017), S1 in 7, S2 in 4 (0.74 to 0.89 of the state years), all of them with a last year of 2013 or later, and H2, S3 in all, S5 (one year, 2024) in 5 of 7. All rules together would hold in one hindcast of eight. So the test is hard to pass; the limits are those of 7.4 and are not changed for it.
+
+If the form passes, the constants of the game come from the same program with the last year 2025 (hydropower 2023, the end of the simulated record).
+
+### 7.7 Result of the second test (freeze `667015d2`, one run) and decision
+
+| Rule | Result | Met |
+|---|---|---|
+| H1 | Carinthia 12.2 %, the others 1.4 to 3.9 % (limit 12) | **no** |
+| H2 | 165 against 267 GWh | yes |
+| S1 | 635 GWh a year; Vienna 1,545 (limit 1,500) | **no** |
+| S2 | 48 of 54 (89 %) | yes |
+| S3 | 635 against 672 GWh | yes |
+| S4 | largest state 5.3 % | yes |
+| S5 | 2025: 805 GWh (limit 1,000), 7 of 9 right | yes |
+
+Both misses are narrow, and both count. **The states after the record are not built.** All state years of the record are now spent: a third form could only be tested on 2026 and later.
+
+**Built** (switch `enabled` in `regions/austria/power_regions.toml`, on):
+
+- `sim/upstream-game/src/power_regions.rs`: the shares of the record applied to the seasons played, and the flow over each border with the constants of the first freeze. After 2024 the border flows start from that year; the test covers that case only as B3 (1,082 GWh a year from a record five years old at most).
+- `sim/upstream-godot/src/power_regions.rs`: `UpstreamActions.power_regions()` and `power_unit_states()`. The figures are worked out from the saved seasons when the window asks (27 microseconds), so nothing is added to a season or a save, and a save made before shows them at once.
+- `frontend/scripts/energy_regions.gd`: the section "Federal states and borders" of the Energy window, and the balance of the states as colours on the map. Before 2005 and after 2025 the window says why there are no states, before 1990 why there are no borders. Packages of a catchment have no section.
+- Tables: `power_states.csv` and `power_borders.csv` in `regions/austria`, written by `pipeline/power_regions.py tables`.
+
+**Links.** Hydropower and consumption come from the season's mix, so weather, the economy and laws act on the states and borders through it; the player's plants and parks count in their own state. The cooling water of power stations (`water-use.md`, Works) has no link: a station short of water
+does not lower the thermal generation of the mix, and the split of thermal generation follows the record. Nothing acts back from the states or borders on the game.
+
+**Game against the record** (Austria from 1988 without decisions; no rule). Hydropower of a state is 178 GWh a year off in the mean of 2005 to 2025 (4 % in every state, the error of the country's total), its balance 169 GWh. The flow over a border is 83 GWh a year off in the mean of 1990 to 2024
+(Germany 201), which is the error of the net import of the country alone, because the year of each border is the record.

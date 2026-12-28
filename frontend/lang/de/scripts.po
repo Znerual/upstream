@@ -780,6 +780,26 @@ msgid "In force %d seasons after the next one, costs %s."
 msgstr "In Kraft {1} Jahreszeiten nach der nächsten, kostet {2}."
 
 #: frontend/scripts/action_panels.gd
+msgid "Industry and power stations with their own water"
+msgstr "Industrie und Kraftwerke mit eigener Wasserversorgung"
+
+#: frontend/scripts/action_panels.gd
+msgid "%.1f %%  (%s of %s)"
+msgstr "{1} %  ({2} von {3})"
+
+#: frontend/scripts/action_panels.gd
+msgid "%.0f %% from rivers, %.0f %% from their own wells"
+msgstr "{1} % aus Flüssen, {2} % aus eigenen Brunnen"
+
+#: frontend/scripts/action_panels.gd
+msgid "They pay no water tariff, and nearly all of the water returns to the river. The volumes follow the national record."
+msgstr "Sie zahlen keinen Wassertarif, und fast das ganze Wasser kehrt in den Fluss zurück. Die Mengen folgen der österreichischen Statistik."
+
+#: frontend/scripts/action_panels.gd
+msgid "If this water followed output and power generation, it would differ by: %s. The record does not bear this link out, so the game does not use it."
+msgstr "Folgte dieses Wasser der Produktion und der Stromerzeugung, wiche es so ab: {1}. Die Statistik bestätigt diesen Zusammenhang nicht, daher verwendet ihn das Spiel nicht."
+
+#: frontend/scripts/action_panels.gd
 msgid "No season has been simulated yet. Press Next season."
 msgstr "Noch wurde keine Jahreszeit simuliert. „Nächste Jahreszeit“ drücken."
 
@@ -810,10 +830,6 @@ msgstr "Die Reserve ist stabil oder wächst: Tag Null droht jetzt nicht."
 #: frontend/scripts/action_panels.gd
 msgid "By sector: what was delivered, and why not"
 msgstr "Nach Sektoren: was geliefert wurde und warum nicht mehr"
-
-#: frontend/scripts/action_panels.gd
-msgid "%.1f %%  (%s of %s)"
-msgstr "{1} %  ({2} von {3})"
 
 #: frontend/scripts/action_panels.gd
 msgid "No demand this season: %s."
@@ -3158,6 +3174,86 @@ msgstr "Mit eigener Politik"
 #: frontend/scripts/energy.gd
 msgid "The energy laws (carbon price, residual flow, peaking limit, wind and solar programme) are in the Law window, section Energy and hydropower; new plants, upgrades and pumped storage are build tools."
 msgstr "Die Energiegesetze (CO2-Preis, Restwasser, Schwallbegrenzung, Programm für Wind und Sonne) stehen im Fenster Gesetze unter „Energie und Wasserkraft“; neue Kraftwerke, Ausbau und Pumpspeicher sind Bauwerkzeuge."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Wind, solar"
+msgstr "Wind, Sonne"
+
+#: frontend/scripts/energy_regions.gd
+msgid "Thermal"
+msgstr "Wärmekraft"
+
+#: frontend/scripts/energy_regions.gd
+msgid "Biomass, other"
+msgstr "Biomasse u. a."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Balance"
+msgstr "Bilanz"
+
+#: frontend/scripts/energy_regions.gd
+msgid "Electricity balance by federal state"
+msgstr "Strombilanz nach Bundesland"
+
+#: frontend/scripts/energy_regions.gd
+msgid "Federal states and borders"
+msgstr "Bundesländer und Grenzen"
+
+#: frontend/scripts/energy_regions.gd
+msgid "The federal states follow after four seasons."
+msgstr "Die Bundesländer folgen nach vier Jahreszeiten."
+
+#: frontend/scripts/energy_regions.gd
+msgid "The energy balances of the federal states name the sources from %d on. Earlier years are not shown."
+msgstr "Die Energiebilanzen der Bundesländer nennen die Quellen ab {1}. Frühere Jahre werden nicht gezeigt."
+
+#: frontend/scripts/energy_regions.gd
+msgid "The energy balances of the federal states end in %d. A forecast of the shares missed two of its seven tests, so later years are not shown."
+msgstr "Die Energiebilanzen der Bundesländer enden {1}. Eine Prognose der Anteile hat zwei ihrer sieben Prüfungen nicht bestanden, daher werden spätere Jahre nicht gezeigt."
+
+#: frontend/scripts/energy_regions.gd
+msgid "GWh over the last four seasons. The states share the figures of your country as in the energy balance of the year (Statistik Austria). Your own plants count in their state."
+msgstr "GWh in den letzten vier Jahreszeiten. Die Bundesländer teilen sich die Werte deines Landes wie in der Energiebilanz des Jahres (Statistik Austria). Deine eigenen Kraftwerke zählen in ihrem Bundesland."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Balance: generation less consumption. A minus means that the state takes electricity from others."
+msgstr "Bilanz: Erzeugung minus Verbrauch. Ein Minus heißt, dass das Bundesland Strom von anderen bezieht."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Show the balance on the map"
+msgstr "Bilanz auf der Karte zeigen"
+
+#: frontend/scripts/energy_regions.gd
+msgid "The record of the flows over the borders begins in %d."
+msgstr "Die Aufzeichnung der Flüsse über die Grenzen beginnt {1}."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Flow over the borders"
+msgstr "Stromfluss über die Grenzen"
+
+#: frontend/scripts/energy_regions.gd
+msgid "Border"
+msgstr "Grenze"
+
+#: frontend/scripts/energy_regions.gd
+msgid "Last season"
+msgstr "Letzte Jahreszeit"
+
+#: frontend/scripts/energy_regions.gd
+msgid "Four seasons"
+msgstr "Vier Jahreszeiten"
+
+#: frontend/scripts/energy_regions.gd
+msgid "Net flow in GWh, plus into the country, minus out of it. Gases of the steelworks are not counted as import here. An estimate: in the years up to %d a season is about 290 GWh off at each border, later more. Single hours, full lines and the flow between states are not simulated."
+msgstr "Nettofluss in GWh, plus ins Land, minus aus dem Land. Strom aus Gasen der Stahlwerke zählt hier nicht als Import. Eine Schätzung: In den Jahren bis {1} liegt eine Jahreszeit an jeder Grenze um etwa 290 GWh daneben, später um mehr. Einzelne Stunden, volle Leitungen und der Fluss zwischen Bundesländern werden nicht simuliert."
+
+#: frontend/scripts/energy_regions.gd
+msgid "+%s GWh"
+msgstr "+{1} GWh"
+
+#: frontend/scripts/energy_regions.gd
+msgid "%s GWh"
+msgstr "{1} GWh"
 
 #: frontend/scripts/enforcement.gd
 msgid "Enforcement %.0f %%: %.0f %% keep the law %s"

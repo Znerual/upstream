@@ -39,8 +39,8 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
 - **Water.** Domestic footprint per tonne from the simulation: green `10 (ET_c - I) / Y`, blue the simulated irrigation,
   grey the global average; imports at the global averages of the record's import mix. Dependence on water abroad
   `D = V_import / (WF_production + V_import)`.
-- **Prices.** Record years take the import unit value against its five-year trend (the spikes of 1973-74, 2008, 2011 and
-  2022 show); later years draw spikes with the record's frequency and size, half carried into the next year; bad relations
+- **Prices.** Record years take the import unit value against its five-year trend (spikes above 8 %:
+  1973, 1974, 1980, 1995, 2004, 2008); later years draw spikes with the record's frequency and size, half carried into the next year; bad relations
   with the neighbours add up to 10 %. Consumer food prices follow with the import share of the supply by value (pass-through
   0.5), farm income with the domestic harvest and half the price change.
 - **Domestic price and the harvest** (since 2026-12-19, `domestic_flexibility` of `food.toml`). The national yield
@@ -58,7 +58,9 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
   9 % and the Matif price rose by 17 % (press summaries of the Commission's short-term outlook, not read), a price
   flexibility of about 1.9. No published share of an Austrian anomaly shared EU-wide was found; 0.2, about a tenth of that
   flexibility, keeps the link small. The spike draw after the record is not linked to the harvest: no source ties
-  European harvests to world price spikes (the 2010 spike followed the Russian drought and its export ban).
+  European harvests to world price spikes (the 2010 spike followed the Russian drought and its export ban). El Nino and the price of crude oil
+  were tested as drivers of the chance on 1993 to 2024 and failed, world stocks could not be tested
+  (`docs/research/food-spikes-heat-pumps.md`, 2026-12-28).
   `FoodYear::yield_anomaly` and `domestic_price_change` keep both values.
 
 ## 3. In the game

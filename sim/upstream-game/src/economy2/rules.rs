@@ -51,6 +51,9 @@ pub struct Couplings {
     /// Failures and entry of firms move the output of the cells and GDP (needs `gdp`).
     pub firms: Sourced<bool>,
     pub industrial_water: Sourced<bool>,
+    /// The water that industry and power stations take themselves follows output and thermal generation instead of the record's
+    /// last year (`works.rs`; needs `[works_water]`).
+    pub works_water: Sourced<bool>,
     /// The electricity demand of the model replaces that of the energy record's trend in the hourly balance (`energy.rs`);
     /// without that balance it is only reported.
     pub electricity: Sourced<bool>,
@@ -362,6 +365,8 @@ pub struct Rules {
     pub prices: PriceRules,
     pub firms: FirmRules,
     pub water: WaterRules,
+    #[serde(default)]
+    pub works_water: Option<super::works::WorksWaterRules>,
     pub jobs: JobRules,
     pub water_costs: WaterCostRules,
     pub work_costs: WorkCostRules,
