@@ -68,7 +68,7 @@ const MEASURES: [Measure; 20] = [
         low_is_bad: false, log: true, range: [10.0, 1_000_000.0], start: 10_000.0, from: From::Books },
     Measure { id: "flow", group: RIVERS, name: "River flow", unit: "% of the mean flow", note: "Flow of the last season against the long-term mean of the same river.",
         low_is_bad: true, log: false, range: [0.0, 200.0], start: 40.0, from: From::FlowShare },
-    Measure { id: "stress", group: RIVERS, name: "Water taken from the river", unit: "% of the mean flow", note: "Water demand of the region against the mean flow of its river. Above 20 % a river is under stress.",
+    Measure { id: "stress", group: RIVERS, name: "Water demand of towns and farms", unit: "% of the mean flow", note: "Water demand of towns and farms against the mean flow of the river. Above 20 % a river is under stress. The own water of industry and power stations is not in it, because nearly all of it returns.",
         low_is_bad: false, log: false, range: [0.0, 100.0], start: 20.0, from: From::Books },
     Measure { id: "ecology", group: RIVERS, name: "River health", unit: "class", note: "Ecological status from 1 (high) to 5 (bad). The European target is 2 (good).",
         low_is_bad: false, log: false, range: [2.0, 5.0], start: 4.0, from: From::View("ecology", 1.0) },
