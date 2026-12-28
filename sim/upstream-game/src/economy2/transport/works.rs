@@ -64,7 +64,7 @@ pub struct Size {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Work {
     pub link: u16,
-    /// Code of the state in which the site lies.
+    /// Code of the state in which the site lies; 0 on a line between two junctions, which no state keeps.
     pub state: u32,
     pub from: f64,
     pub until: f64,
