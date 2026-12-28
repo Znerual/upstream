@@ -2024,3 +2024,39 @@ First 16 digits of the SHA-256 of the files behind the tests, all weather from 1
 | `raw/nve/events.json` | `384f824665e94b2c` |
 
 The dates of both records are taken as the sources give them, with no reading by hand. The test half of British Columbia is written by the script that wrote the fit half, with the half exchanged.
+
+## 33. Results of the tests of 2026-12-28: release passed in Norway, closures and damages failed
+
+Protocol 5da6a444, freeze 3bc15831. Every test was run once (logs in `data/logs/avalanche/r14/test_*.log`). One step was repaired after the freeze and before any outcome was seen: the script that writes the test half of British Columbia asked for the wrong half and stopped with an error; it now passes `test=True` to the reader.
+
+**Release, Norway:** 15,219 avalanches, 12,796 with a day, 4,275 days and squares from November to April, 33 winters. **Passed.**
+
+| | Result | Asked for | |
+|---|---|---|---|
+| R1 (does not decide) | 5 of 7 great winters within a factor of 2: 0.55, 0.42, 0.82, 0.67, 1.26, 0.33, 1.14 | 5 of 7 | met |
+| R1b | 6 of 7 inside the interval; width 12.5; logarithm of the chance -177.2 against -179.3 and -178.9 (snowfall), -180.7 (no weather) | 5; 20; largest | met |
+| R2 | 28 of 33 winters in the spread | 28 | met, at the limit |
+| R3 | area under the curve 0.866 against 0.805 (snowfall, with and without terrain), larger in all samples | above, 95 % | met |
+| R4 | rank correlation of the winters 0.664 against 0.612 | above | met |
+
+Two limits. R1 is easier here than in section 31, because the reported share of a decade is taken from all its winters, the great ones included. And the register nearly stops in 2018: 160 avalanche days in 2017/18, 8 in 2018/19 and in 2019/20. The share of the decade 2012 to 2021 cannot follow this, so these two winters lie outside the spread.
+
+**Closures, British Columbia, test half:** 7 lines, 247 closures, 12 winters. **Better than the snowfall, but failed.**
+
+| | Rate | Snowfall | Asked for | |
+|---|---|---|---|---|
+| C1 closures found | **131** | 88 | more, in 80 % of the samples (100 %) | met |
+| C2 alarms without a closure | **128** | 157 | not more | met |
+| C3 rank correlation of the winters | **0.714** | 0.394 | not below | met |
+| K1 share found | 53.0 % | 35.6 % | above 56 % | not met |
+| K2 share without a closure | 51.8 % | 63.6 % | at most 36 % | not met |
+| K3 rank correlation | 0.714 | 0.394 | 0.825 | not met |
+
+The rate finds more on five of the seven lines and the same number on two (7 of 25 and 2 of 11). The figures K1 to K3 come from a road with two snow stations beside it. With the weather of a reanalysis the same law reaches 50 and 42 % there, so the test abroad could hardly meet them. This was written down before the test and does not change the verdict: **the switch `release` stays off.**
+
+**Damages, Norway:** 99 days and squares with damage to buildings, railway or other things. **Failed.** One fewer than the 100 that a verdict needs, and the result points the wrong way: 15.2 % found against 20.2 % by the present rule (more in 8 % of the samples), with 41,213 triggers each.
+
+*Looked at afterwards, decides nothing:* over all 4,275 avalanche days the new trigger finds more (32.6 against 24.0 %, in all samples), as in Austria. The avalanches with damage are of another kind: a quarter of them fell with less than 4 mm of snowfall in three days, half with less than 17 mm (30 mm for all avalanches), and the rate orders their days hardly better than the snowfall (area 0.732 against 0.711). Slush and wet snow without new snow are likely, and the law was
+fitted to a cadastre that holds few of them. A trigger of damages needs a law for the avalanches that reach works, not the rate of all avalanches.
+
+**Consequences.** Nothing is switched on or off. The text on the avalanches in the panel names both registers. Spent now: the Norwegian register with its damages, both halves of the closures of British Columbia from 2006/07 to 2017/18. Still unseen: the closures there before 2006/07 (another format), the bulletins of the winter 2026/27, the cadastre of the canton of Bern (no connection).
