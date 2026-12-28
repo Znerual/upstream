@@ -63,4 +63,4 @@ Checked by a run with the old sizes (wells 0.8, river 0.5) and everything else n
 **Package `austria-5km`.** **Not finished.** With `country-5km.toml` the step `irrigation` ran through, and the step `display` wrote every table (3.4 GB, with the economy, transport and avalanche tables that main's package of 2026-12-22 lacks) up to `export_well_limits`. That program plays a campaign to 1997 on 4,776 units and held 7.2 GB of memory; the limit for a session on this machine is 6 GB, so it was stopped after about 8 minutes.
 The level limits (`level_limits.csv`) and the flood record are therefore missing, and no campaign was played on the 5 km map. The program did load the package and play on it. The step needs about 8 GB of free memory.
 
-GATETEXT
+**Merge gate** (`scripts/gate.sh merge --changed-results`, commit e1903e29 on main bc81e05d): exit 0. Resumed and uninterrupted runs are equal in the three campaigns, and all three differ from main, as intended. A first gate had failed on packages older than the exporter code; they were rebuilt with the same content.
