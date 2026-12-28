@@ -133,3 +133,9 @@ P2 was run on the placement of `regions/austria/works_water.toml` (states and sh
 A constant is the better forecast. Cooling follows the generation in direction, but its volume per MWh rose from 1999 to 2002, and the model has no reason for it.
 
 **Decisions by section 5.** (1) Level and place of the record go into the game as a table, the state shares as an input. (2) The water of manufacturing does **not** follow output; the link is a shadow. (3) Cooling does **not** follow the generation; the link is a shadow.
+
+## 8. Amendment after the test (2026-12-28)
+
+The first game runs with the table left one place short in every season: the steel works in Ternitz got two thirds of its water, 88 % of all water missing in the country. The table gave it 70 % river water, an estimate without a source,
+and the Schwarza nearly dries up there in the model at low water (7 l/s). A works that ran for more than a century did not stand still for a third of it, so the estimate was wrong. It now takes its water from wells (`river` 0.7 to 0).
+The volume did not change. P2, computed again for information and not as a second test, gives a rank correlation of 0.55 and 268 million m3 (before: 0.55 and 261). No other value was changed.

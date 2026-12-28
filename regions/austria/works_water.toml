@@ -64,10 +64,12 @@ river = 0.88
 id = "muerzzuschlag-bleckmann"
 m3 = "1951:17"
 river = 0.88
+# From wells: with 0.7 from the river the Schwarza, which nearly dries up here at low water, left it a third short in every season
+# (docs/research/industrial-water.md, section 8). status: estimated.
 [[works]]
 id = "ternitz-schoeller"
 m3 = "1951:10"
-river = 0.7
+river = 0.0
 [[works]]
 id = "lend-aluminium"
 m3 = "1951:8"
