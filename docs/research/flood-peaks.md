@@ -544,6 +544,87 @@ By year: 1999 0.47 to 0.33 (15 floods), 2002 0.73 to 0.84 (51), 2005 0.24 to 0.3
 because the test failed before: effects on low-flow rules, hydropower, sediment, the water fund, irrigation, campaigns, references, scenario targets, play time, saves and the weather
 generator.
 
+# Round 3
+
+Branch `game/flood-peaks-3` from main bc81e05d (2026-12-28). Sections 15 to 17 were committed before any fit of this round and before any model output at the new
+gauges was read. All 360 gauges of rounds 1 and 2 (180, 93 and 87) are development gauges now. **Decided before the round:** number 63 is not adopted. Low flow is the
+centre of the game, so this round guards it in its own right.
+
+## 15. What is left to test on
+
+| Source | What it offers | Taken |
+|---|---|---|
+| eHYD, gauges never used | 79 gauges of 15 km2 or more with 15 complete years or more, on the grid with their area within 10 %, runoff within a factor of 1.6 of the regression of section 9, not nested above 80 % with a used gauge. **Only 19 have 50 km2 or more** (45 floods); 60 have 15 to 50 km2, less than a unit of the model | yes |
+| CHMI (Czech Republic), gauges of the Thaya basin, which is in the model | 30 gauges without a reservoir above them, 24 of 50 km2 or more. Daily discharge at `https://opendata.chmi.cz/hydrology/historical/data/daily/`, no `robots.txt` (404), CC BY 4.0 (terms of use of chmi.cz, read 2026-12-28) | yes, for low flow and KGE |
+| Years after 2023 | the eHYD bundle ends on 2023-12-31 (same size on the server today) | no |
+| Bavaria (GKD) | no path that its `robots.txt` allows (`docs/modules/country.md`) | no |
+| Switzerland, Slovenia, South Tyrol | the model holds 127, 78 and 336 km2 of them (the Inn is cut at Martina, the Rhine at Bangs): one gauge at most, so no request was made | no |
+
+**Unseen set: 109 gauges, 61 river systems, 494 floods above HQ10 (327 at the eHYD gauges, 167 at the Czech ones); 47 gauges lie below 600 m.** Periods with ten years or more: 63 gauges in 1963
+to 1992, 108 in 1993 to 2023. The Czech units have no rain gauges in the correction and keep the scaled reanalysis, so they test the parameters only.
+
+**Too few remain for the absolute criteria.** The gauges are small: number 63 finds 0.45 of the floods at 50 to 100 km2, main 0.36, and a regression on the rain found 0.48 at the harder set of round 2. A
+hit rate of 0.50 at catchments of 15 to 50 km2 would measure the size of the units and not the form. So the absolute limits are tested on the 273 known gauges of 100 km2 or more, each scored by a fit
+that did not see its river system, with a safety margin; the unseen set tests what the form gains over main and what it loses. The first part is not blind: the form is chosen with the same gauges. In round 2 this
+way of scoring gave 0.49 for the mix of the test set and the test gave 0.475.
+
+eHYD (HZB): 200154 200246 200287 200360 200428 201996 202127 202135 202275 202549 202622 202630 203042 203067 203596 203661 203844 203992 204685 204693 205047 205096 205229 205476 205583 205690 205765 205872 206003 206268 206292 206540 206664 206771 207704 207712 207720 207787 208066 208520 208769 208793 208868 208892 209130 209403 209460 209502 209593 209627 209817 209882 210542 210740 211623 211722 211805 211995 212068 212118 212225 212233 212837 213173 213389 213447 213520 213611 213769 213819 214254 214445 214536 214775 215020 230755 230896 230912 230938.
+
+CHMI (DBC): 427500 431000 432000 441000 441500 442000 444000 445100 447000 447300 448500 450500 452000 452500 455100 455200 456000 456510 456600 459000 461000 463000 465000 465100 468000 470000 472000 476000 480000 483100.
+
+## 16. Criteria of round 3
+
+Terms. *Change* of a gauge: value of the form less value of main, limited to -0.5 and +0.5, mean of the two periods 1963-1992 and 1993-2023 that have 3,650 days, then the mean over the gauges. *Q95 error*: absolute
+logarithm of simulated over observed Q95 (0.02 l/s/km2 added to both). *Summer error*: the same for the Q95 of June to September. *Low flow*: mean of the two errors. A paired mean replaces the difference of
+two medians of round 2, whose resampling error (0.059) was three times its margin.
+
+**A. Known gauges of 100 km2 or more, left out by river system (273 gauges, 1,714 floods)**
+
+| No. | Criterion | Limit | Resampling error | A form at 0.50 / 0.50 passes |
+|---|---|---|---|---|
+| A1 | hit rate | >= 0.530 | 0.023 | 10 % (0.55 passes 81 %) |
+| A2 | false alarm ratio | <= 0.475 | 0.019 | 10 % |
+| A3 | ratio of the mean annual maximum: median; quartiles | 0.90 to 1.10; 0.75 to 1.25 | 0.027; 0.026 and 0.041 | at the limit 50 % |
+| A4 | factor of the return period 2002, 2005, 2013 | <= 3 each | - | at the limit 50 % |
+
+The limits of A1 and A2 lie 1.28 resampling errors inside 0.50, so a pass says with 90 % that the form finds half of the floods. This is stricter than the plain limit and makes up for the choice on the same gauges.
+Number 63 has about 0.525 / 0.447 here: it would miss A1 as well.
+
+**B. Unseen set, one run**
+
+| No. | Criterion | Gauges | Limit | Power |
+|---|---|---|---|---|
+| B1 | hit rate less that of main | 79 eHYD | >= +0.05 | no gain passes 3 %, a gain of 0.10 97 % |
+| B2 | false alarm ratio of main less that of the form | 79 eHYD | >= +0.04 | no gain passes 9 %, a gain of 0.10 98 % |
+| B3 | change of the KGE | 109 | >= -0.022 | equal passes 90 %, worse by 0.04 fails 85 % |
+| B4 | change of the low flow | 109 | <= +0.030 | equal passes 90 %, worse by 0.05 fails 81 % |
+| B5 | change of the Q95 error in 1993-2023 | 109 | <= +0.030 | equal passes 90 %, worse by 0.05 fails 80 % |
+| B6 | change of the low flow below 600 m | 47 | <= +0.047 | equal passes 90 %, worse by 0.05 fails 54 %, by 0.08 80 % |
+
+**G. Low-flow guard for the game's own use**: 195 known gauges on the rivers of the water works (units of the transfers and those that supply 60 % of the public demand; 135 gauges) and of the irrigation
+regions (units with 80 % of the irrigated area; 133), and all 91 known gauges below 600 m; left out by river system, against main as it is.
+
+| No. | Criterion | Limit | Power |
+|---|---|---|---|
+| G1 | change of the Q95 error, 195 gauges | <= +0.023 | equal passes 90 %, worse by 0.05 fails 94 % |
+| G2 | the same, 1993-2023 | <= +0.024 | 90 %, 92 % |
+| G3 | change of the summer error, 195 gauges | <= +0.030 | 90 %, 79 % |
+| G4 | change of the Q95 error, 91 gauges below 600 m | <= +0.035 | 90 %; worse by 0.05 fails 70 %, by 0.08 94 % |
+
+0.05 is five per cent of the low flow, about the accuracy to which a rule for residual flow can be kept. Number 63 fails G4 today (+0.058, seen by its own fit).
+
+The power comes from 4,000 sets drawn by river system from the development gauges with the sizes and heights of the unseen set, with the changes of number 63; a form that changes single gauges more has less.
+B6 has no good power, and there are no more lowland gauges. Each criterion alone passes an equal form in 90 % of cases; all of them together pass it less often, about 6 in 10.
+
+**Adoption.** The form goes into the game only if **all** of A, B and G hold. Reported beside them, deciding nothing: every limit of rounds 1 and 2 on the unseen set and on the known gauges, the absolute hit
+rate and false alarm ratio of the unseen set, the KGE of the logarithms, and the floods at the Czech gauges.
+
+## 17. Rules of round 3
+
+- No choice uses the unseen set. Rain gauges are not discharge: their number and the constants of the interpolation are chosen by leaving rain gauges out.
+- The rule is countrywide; nothing is set per gauge or event. Sets and factors come from 1963 to 1992.
+- One form is frozen by a commit with its checksums. Then one call prints parts A, B and G. The protocol is not amended after its commit: if it cannot be carried out as written, the round stops and says so.
+
 ## Sources
 
 Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional
