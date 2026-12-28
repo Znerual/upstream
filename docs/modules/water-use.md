@@ -285,6 +285,44 @@ temperature elasticity of European household water use was found; Schleich and H
 report, in a search summary only, no temperature effect, and the Austrian study finds the daily use rising with the daily
 mean temperature but no year-to-year correlation with climate indices, which keeps the response small.
 
+## Works with their own water (`water_use/works.rs`)
+
+Since 2026-12-28 industry and power stations that take their own water are in the country game: about 1,284 million m3 (industry) and
+259 million m3 (power stations) in 2023, twice the public supply. Before, the column of self-supplied industry was zero in every unit, and nothing
+asked for cooling water. The criteria, the record and the test are in `docs/research/industrial-water.md`.
+
+**Volumes and places** are a table, `demand/works.csv` of the package: `unit`, sector, and m3 a day by year. `pipeline/works_water.py` makes it in the
+`display` step of `build_country.py` from `regions/austria/works_water.toml` (national record by year, branch and state of 2023, large plants) and the works
+of `industry_history.csv`. The volumes of 1951 to 1975, 2003 to 2017 except 2008, the split among the works of a branch in a state and the weights of the stations are estimates.
+The cooling water after 2019 is a lower bound: one plant with about 350 million m3 a year left the survey. After the record the last year stays.
+
+**Allocation.** A day runs in two steps: first the claims of towns and farms as before, then the works take from what is left.
+
+- Wells give the recorded share of a place; the river gives the rest and stands in for wells that cannot deliver (most works' wells take bank filtrate).
+- The environmental flow of the player's laws acts on the river. The groundwater quota cuts the well part of a permit and leaves river water alone; a works on wells
+  loses as large a share as a town. No tariff acts, because no works pays one for its own water.
+- A place takes at most `max_river_share` = 0.5 of yesterday's flow of its reach (estimate). The step is one day, and taking the whole flow of yesterday would make small rivers oscillate.
+- 3 % (industry) and 1.5 % (cooling) are used up; the rest returns to the river of the same unit the next day. The return temperature is not simulated.
+
+The works are a system of their own and not claims of the town allocation. So tariff receipts, grants, network costs and the shares of public shortage keep their meaning.
+
+**Shortage** acts through the coupling that exists: the closures of the economic model and the shortage of the groups industry and energy take
+`1 - (1 - public)(1 - own)`; a plant stands still without the water of the town or without its own. Without a shortage of the works nothing changes.
+
+**The link to output** (water by product times output to the power 0.45, trend -1.08 % a year; cooling by thermal generation) failed its test
+on held-out years: a constant forecasts the national volume better, the sign of 2020 is wrong, and cooling misses 1999 to 2002. It is computed as
+a shadow (`economy2/works.rs`) and shown in the supply window; `couplings.works_water` of `economy2.toml` switches it on.
+
+**Switch.** `[works] enabled` of `water_use.toml`. Packages without the table (the Ybbs) and campaigns saved before have no works and play as before.
+
+**In the game.** The supply window lists both groups with the delivered share and the split into rivers and wells; the view Water use names their total in
+the legend, and the inspector the volumes of a unit. Large outages do not cut the works' water.
+
+**Effect** (`examples/works_run.rs`, 36 seasons from 1998, against the same run without works): 99.97 % of the water asked is delivered. One of 186
+places stays short, a paper mill on a river that nearly dries up (unit 644, 76 % of 0.06 m3/s); the station at St. Andrä gets 99.1 %. The low flow falls by 3 % in the mean of the
+last seasons at the wells of Ternitz (unit 643, worst season -17 %) and by at most 2.5 % elsewhere; below Linz and Vienna by less than 0.1 %. The groundwater falls by up to 5.9 m in the
+units of the largest well fields and by 0.15 m at the steel works in Linz. Deliveries to towns and farms do not change (below 0.001 %). A season takes as long as before (2.0 s, differences within the load of the machine).
+
 ## Typical values and verification status
 
 Nothing below is a game constant; the game takes values from region data.
@@ -325,7 +363,8 @@ and that every shortage has a reason.
 2. Daily versus seasonal granularity of permits (m3/day cap or season volume with carry-over).
 3. Water markets and tariffs (demand response to price) belong to the society module. The per-capita household
    demand of the game answers tariff and building code, the season's temperature and the use restrictions after
-   shortages (next section); the industry, energy and livestock demands still follow their tables.
+   shortages (section above); livestock and the own water of industry and power stations follow their tables. For the latter a link to output
+   was tested and failed (section Works).
 4. Desalination and reuse are plain sources; their cost, energy and stranded-asset risk are not modelled.
 5. Reservoir operating rules (module 3) decide `available_m3d` and `reserved_m3d` of reservoirs.
 6. Crop model: dual coefficient and root-zone storage are implemented (below). Not modelled: rice

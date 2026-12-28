@@ -18,6 +18,16 @@ firm_network = true
 [replace.firms]
 profit_tax = { value = 0.23, status = "published", source = "Corporate income tax of Austria from 2024 (Koerperschaftsteuergesetz 1988, section 22; eco-social tax reform 2022): 23 %. From knowledge, statute not re-read." }
 
+# Own water of industry and power stations if it followed output (couplings.works_water, off; docs/research/industrial-water.md).
+[replace.works_water.volumes]
+status = "measured"
+source = "STATISTIK AUSTRIA, STATjournal 2-2026, own supply of 2023 by branch, million m3 (contents edited)."
+value = { C24 = 795.0, C20 = 229.0, C17 = 150.0, "C10-12" = 20.0, others = 90.0 }
+[replace.works_water]
+elasticity = { value = 0.45, status = "estimated", source = "Yearly changes of cooling and process water on crude steel, works in Linz, 1999 to 2023 without 2008 to 2010 (environmental statements)." }
+trend = { value = -1.08, status = "estimated", source = "Own supply of manufacturing 1996 to 1999, 2018, 2019 and 2023 at that elasticity (Eurostat env_wat_abs, Statistik Austria)." }
+combined_cycle = { value = 0.44, status = "estimated", source = "Heat to the condenser per MWh of a combined cycle of 58 % over that of a steam unit of 40 %." }
+
 # Year of the accounts behind the tables of industries, states, trade and firms. The game shows no figures of them for earlier years.
 [structure_year]
 value = 2022
