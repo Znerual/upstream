@@ -1224,3 +1224,39 @@ Collecting agents store the figures after a step in files without read permissio
 **Not blind.** The file of the National Transit Database was read by the program of round 6 to form medians of the 50 largest agencies. No figure of a reserved agency was printed.
 From general knowledge I expect: that free cards for older people in Great Britain are held by most of those entitled, that bus travel outside London fell over the years while fares rose, and that travel in Sao Paulo, Rio and Santiago has fallen since about 2014. This cannot be undone; the predictions come from formulas fitted to spent data only.
 `data/logs/mobility/sealed` stays closed.
+
+### 18.2 Protocol (written before any fit of this round and before any reserved outcome is read)
+
+**Forms.** For each part the forms below are fitted to the spent data. The form with the smallest error on cases left out is taken; a form with more constants must beat the simpler one by more than one standard error of the difference. No other form is tried without an amendment. In total twelve forms.
+
+| Part | Forms | Left out in turn |
+|---|---|---|
+| **Free card** | L1: holders = `q` x people entitled, from the ninth month on; never fewer than held a pass before. One constant, no reach | case |
+| **Paid pass**, new or cut by a quarter or more | P1: `h = Phi((ln(s f / P) + k) / S)`: `s` trips by public transport of an adult in a month (90 x share of public transport in the trips), `f` the ordinary single fare, `P` the price of a month. Those whose spending exceeds the price buy; `k` holds the discount of other tickets and the ease, `S` the spread. P2: the same with `P` against the income per head in place of `s f`, times the reach `min(1, 2.489 x share)`. Both: never fewer than before; build-up of 16.7 (0.49 at the start, `join` 0.151 a season, three occasions for a monthly ticket) | case |
+| **Price change of a pass** below a quarter | the frozen response of 16.2 (`S` 2.99), unchanged: nothing spent can improve it | |
+| **Travel and fares** | effect `-1.6 ln(1 - a (1 - r))`, `r` the ratio of the real fares. T1: one `a`. T2: `a` for rises and for cuts. T3: `a` for railways and for cities. T4: `a (1 - 0.5^(t / 2 years))`, `t` from the middle of the step to the middle of the year after: short and long run | event, squared error over the scatter of its group |
+| **Railway, baseline** | growth of person-km over five years = people + `E` trains + `B` income - response to fares. G0: as frozen (0.525, 0.47). G1: `E`, `B` fitted. G2: G1 and one trend for all. G3: G1 and a share `p` of what the five years before left unexplained. G4: G1 with the fuel price or, without it, the income of the year before (delay) | country |
+
+**Weights.** Free and paid: every case the same, error in the logarithm. Travel: the four groups of 17.8 with their own scatter. Railway: every country the same; absolute errors, because the criterion counts them.
+Austria is not in the fit of the baseline. The chosen form must keep R1 to R4 inside their limits; if it does not, G0 stays.
+
+**Test cases.** Rules of 16.3 and 17.3 to 17.6 with these additions:
+
+- **Fares.** Real change of at least 8 %. **The events that decide are those of at least 15 %, if there are 30 of them; else all.** Reason: with a scatter of 5 % a small step says nothing, whatever the law. A false law passes neither set more easily than the other. Both sets are reported. Comparison: agencies or companies of the same statistics without a known step (median), else the own trend of up to three years before. Series with an official fares index but without a dated step: windows of five years that do not overlap, counted back from 2019, at least 8 % real.
+- **Tickets.** At least five cases; the count nine months or more after the start (17.4). Cases with free and paid tickets count together; each law is also reported alone.
+- **Price of a pass.** Comparison: the trend before, or, for companies of one statistics, the median of the companies without a step in the same window. With such a comparison the year before may be 2022, because the recovery cancels. Numbers of trips with passes count as passes where the statistics computes them from the passes sold.
+- **Railway.** Rules of 17.6 (at least 5 million train-km, no jump above 25 %, no high-speed line opened). A company counts as a country; several companies of one country have the weight of one.
+
+**Criteria, none looser than before.**
+
+| | Passed if |
+|---|---|
+| (a) | record between half and twice the model in at least 80 % of at least five cases |
+| (b) | at least five cases; right sign in at least four of five (80 %); slope of the record on the prediction, through zero, between 0.5 and 2 |
+| (c) | mean absolute error at most 0.7 points a year, at least three countries |
+| R5 | at least 30 events; right sign in at least 79 %; slope between 0.5 and 2, lower end of the 90 % interval above zero |
+| R1 to R4, R6 as amended | limits unchanged |
+
+**Before the freeze** the chance to pass is computed for each test under the assumption that the law is exactly true, with the scatter of the spent data. It changes no criterion.
+
+**Decision** (of the coordinator). All pass: the coupling and the recorded tickets go on, the laws of the player included. R5, (b), (c), R1 to R4 and R6 pass and only (a) fails: recorded tickets and changes of their price go on; a ticket where none was recorded is refused. R5 or (c) fails, or (b) fails or stays open: nothing goes on, and section 18 ends with a proposal for a version without an effect on travel. An open test is not a passed one.
