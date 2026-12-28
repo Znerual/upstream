@@ -1,6 +1,6 @@
 # 2026-12-28: Avalanches abroad: release law passed in Norway, closures beat the snowfall but miss the figures asked for, damages failed
 
-Command: `uv run --project pipeline python -I pipeline/avalanche_abroad_test.py test release|damage|closures`. Protocol 5da6a444 (before any unseen record was read), freeze 3bc15831. All tables: `docs/research/avalanche.md`, sections 32 and 33. Each test was run once; the laws are those of the entry 2026-12-27-23, unchanged.
+Command: `uv run --project pipeline python -I pipeline/avalanche_abroad_judge.py test release|damage|closures`. Protocol 5da6a444 (before any unseen record was read), freeze 3bc15831. All tables: `docs/research/avalanche.md`, sections 32 and 33. Each test was run once; the laws are those of the entry 2026-12-27-23, unchanged.
 
 | Part | Result | Asked for | |
 |---|---|---|---|

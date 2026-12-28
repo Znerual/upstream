@@ -1,8 +1,8 @@
 """Tests of the release, the damages and the closures abroad. Protocol and sources: docs/research/avalanche.md, section 32.
 
-Usage: uv run --project pipeline python -I pipeline/avalanche_abroad_test.py weather    counts of triggers and hashes, no record is read
-       uv run --project pipeline python -I pipeline/avalanche_abroad_test.py power      invented records only
-       uv run --project pipeline python -I pipeline/avalanche_abroad_test.py test release|damage|closures
+Usage: uv run --project pipeline python -I pipeline/avalanche_abroad_judge.py weather    counts of triggers and hashes, no record is read
+       uv run --project pipeline python -I pipeline/avalanche_abroad_judge.py power      invented records only
+       uv run --project pipeline python -I pipeline/avalanche_abroad_judge.py test release|damage|closures
 """
 
 from __future__ import annotations

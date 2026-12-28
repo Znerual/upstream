@@ -1985,7 +1985,7 @@ degree with at least 60 exposed points, release terrain within 3 km. The edges o
 
 *Loss of quality:* wind and radiation are those of a reanalysis everywhere. The days of Daymet and the reanalysis agree with r 0.81 on the same day and 0.38 and 0.31 a day apart. The step from stations to the reanalysis cost 7 of 32 closures at the Sustenstrasse.
 
-### Tests, each once (`pipeline/avalanche_abroad_test.py`)
+### Tests, each once (`pipeline/avalanche_abroad_judge.py`)
 
 **Release, Norway,** winters 1993/94 to 2025/26, squares and days with an avalanche, November to April; entries whose time is given to the day or better. The reported share of every decade and part of the country is recorded over expected, as in Austria, and for every rival in the same way. Criteria R1b and R2 to R4 of section 29 as amended; R2 at the same share, 28 of 33 winters; R1 is reported and does not decide. The law was not changed, so this test decides about its reach and
 not about a switch: if it fails, the documents and the validation index call the law tested for the Alps only, and the coordinator is asked about the display of the avalanches.
@@ -2027,7 +2027,7 @@ The dates of both records are taken as the sources give them, with no reading by
 
 ## 33. Results of the tests of 2026-12-28: release passed in Norway, closures and damages failed
 
-Protocol 5da6a444, freeze 3bc15831. Every test was run once (logs in `data/logs/avalanche/r14/test_*.log`). One step was repaired after the freeze and before any outcome was seen: the script that writes the test half of British Columbia asked for the wrong half and stopped with an error; it now passes `test=True` to the reader.
+Protocol 5da6a444, freeze 3bc15831. Every test was run once (logs in `data/logs/avalanche/r14/test_*.log`). One step was repaired after the freeze and before any outcome was seen: the script that writes the test half of British Columbia asked for the wrong half and stopped with an error; it now passes `test=True` to the reader. The file of the tests was called `avalanche_abroad_test.py` then; under this name the pipeline checks took it for unit tests and ran two of them again (same code, same files), so it was renamed afterwards.
 
 **Release, Norway:** 15,219 avalanches, 12,796 with a day, 4,275 days and squares from November to April, 33 winters. **Passed.**
 
