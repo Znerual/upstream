@@ -108,3 +108,28 @@ M4 will therefore be hard to meet; the task names 2020 as a criterion and it sta
 ## 6. Licences
 
 Statistik Austria: reproduction, editing and distribution allowed with the source named and a note that the content was edited. Eurostat: CC BY 4.0. BMLRT: excerpts with the source. EMAS statements and the Branchenbericht: single figures cited. Copies of the documents stay outside the repository.
+
+## 7. Result of the test (run once, 2026-12-28)
+
+Fitted: `e` = 0.454 (21 yearly changes of the works in Linz), `t` = -1.08 % a year, `k` = 128 m3 per MWh of steam generation. No value was changed after the test.
+
+| No. | Result on the held-out years | Limit | |
+|---|---|---|---|
+| M1 | errors by year +5.7, +8.2, +9.4 (2000 to 2002), -4.5, +0.6, -2.8, -3.5 % (2020, 2021, 2022, 2024); mean 4.9 % | 15 % each, mean 10 % | met |
+| M2 | -0.16 % a year, record +0.33: difference 0.49 | 0.5 | met, just |
+| M3 | -14.4 %, record -18.2 % (steel -27 %) | same sign, 8 points | met |
+| M4 | -3.7 %, record **+4.9 %** | same sign, 8 points | **missed**: wrong sign, 8.6 points |
+| M5 | mean error 4.94 %, a constant has 2.86 %: 2.08 points worse | 2 points | **missed**, just |
+| M6 | +4.2, -7.8, -9.5, -8.1 % | 15 % | met |
+| P1 | Upper Austria 34.0 % for 61.7 %; sum of the errors 67 points | 10; 40 | **missed** |
+| P2 | rank correlation 0.55 over 45 bodies; 261 for 270 million m3 | 0.5; 25 % | met |
+| E1 | -6.6, -6.6, -6.0, -13.2, -21.2, -19.4, -21.2 % (1996 to 2002); mean 13.5 % | 15 % each, mean 10 % | **missed** |
+| E2 | sign right in 6 of 7 years | 5 | met |
+| E3 | 2018 -7 %, 2019 +1 % | 30 % | met |
+
+P2 was run on the placement of `regions/austria/works_water.toml` (states and shares of wells from the survey), so it tests the choice of the works only, not a link.
+
+**Reading.** One works follows its output (elasticity 0.45: half of the water runs whatever is produced). The sum of all works does not show it: it stayed within 5 % for thirty years while output rose by a half to a factor of two, and it rose in the recession of 2020.
+A constant is the better forecast. Cooling follows the generation in direction, but its volume per MWh rose from 1999 to 2002, and the model has no reason for it.
+
+**Decisions by section 5.** (1) Level and place of the record go into the game as a table, the state shares as an input. (2) The water of manufacturing does **not** follow output; the link is a shadow. (3) Cooling does **not** follow the generation; the link is a shadow.
