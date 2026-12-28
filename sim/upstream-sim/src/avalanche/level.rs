@@ -40,7 +40,7 @@ pub struct LevelParams {
     /// File of the [`LevelLaw`] beside it.
     pub law: String,
     pub service: String,
-    /// File beside it with the centres of the regions, km: name to x and y.
+    /// File beside it with the centres of the regions, km: name to x and y. A region without one has nothing around it.
     pub centres: String,
 }
 
@@ -56,6 +56,26 @@ pub struct Levels {
     /// Weights of all regions around every region.
     around: Vec<Vec<f64>>,
     service: f64,
+}
+
+/// Weights of all regions around every region: normal in the distance, times the release terrain. A region without a centre stands alone.
+fn around(centres: &[Option<[f64; 2]>], km2: &[f64], near_km: f64) -> Vec<Vec<f64>> {
+    let of = |k: usize| {
+        let weight = centres.iter().zip(km2).enumerate().map(|(n, (b, km2))| {
+            let near = match (centres[k], b) {
+                (Some(a), Some(b)) => {
+                    let d = (a[0] - b[0]).hypot(a[1] - b[1]) / near_km;
+                    fast::exp(-0.5 * d * d)
+                }
+                _ => f64::from(u8::from(k == n)),
+            };
+            near * km2.max(1e-9)
+        });
+        let weight: Vec<f64> = weight.collect();
+        let sum: f64 = weight.iter().sum();
+        weight.iter().map(|w| w / sum).collect()
+    };
+    (0..centres.len()).map(of).collect()
 }
 
 impl Levels {
@@ -81,30 +101,19 @@ impl Levels {
         }
         let service = law.services.iter().position(|s| *s == params.service);
         let service = service.ok_or(format!("level: unknown service {}", params.service))? as f64;
-        let places: Vec<[f64; 2]> = regions
+        let places: Vec<Option<[f64; 2]>> = regions
             .iter()
-            .map(|r| {
-                let centre = centres.get(&r.id).copied();
-                centre.ok_or(format!("level: no centre of the region {}", r.id))
-            })
-            .collect::<Result<_, _>>()?;
+            .map(|r| centres.get(&r.id).copied())
+            .collect();
         if near.len() >= SPACE {
             return Err("level: too many averages".into());
         }
         if !(0.0..1.0).contains(&band) || law.near_km.is_nan() || law.near_km <= 0.0 {
             return Err("level: the band or the distance is wrong".into());
         }
-        let around = places.iter().map(|a| {
-            let weight = places.iter().zip(regions).map(|(b, r)| {
-                let d = (a[0] - b[0]).hypot(a[1] - b[1]) / law.near_km;
-                fast::exp(-0.5 * d * d) * r.km2
-            });
-            let weight: Vec<f64> = weight.collect();
-            let sum: f64 = weight.iter().sum();
-            weight.iter().map(|w| w / sum).collect()
-        });
+        let km2: Vec<f64> = regions.iter().map(|r| r.km2).collect();
         Ok(Self {
-            around: around.collect(),
+            around: around(&places, &km2, law.near_km),
             forests,
             cuts: law.cuts,
             band,
@@ -219,6 +228,16 @@ mod tests {
         assert_eq!(of(&a, [0.0, 0.0, 5.0]), [1, 1, 1]);
         assert_eq!(of(&levels("b", 0.0).unwrap(), [0.0; 3]), [4, 4, 4]);
         assert!(levels("c", 0.0).unwrap_err().contains("service"));
+        // Without its centre a region stands alone, here with 60 mm of its own for level 3 and none from A for B.
+        let mut alone = a.clone();
+        assert!(alone.around[0][1] > 0.4 && alone.around[0][2] < 1e-9);
+        alone.around = around(
+            &[None, Some([0.0; 2]), Some([9.0, 0.0])],
+            &[2.0, 1.0, 1.0],
+            10.0,
+        );
+        assert_eq!(alone.around[0], [1.0, 0.0, 0.0]);
+        assert_eq!(of(&alone, [60.0, 0.0, 0.0]), [3, 1, 1]);
         // Three days of snow count.
         let mut past = [Past::default(); 3];
         for day in 1..=3 {
