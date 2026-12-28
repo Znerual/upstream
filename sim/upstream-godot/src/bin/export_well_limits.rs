@@ -59,6 +59,10 @@ fn run(out: &Path, regions: &Path, region: &str) -> Result<usize, String> {
         std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     upstream_godot::compute::force_cpu();
+    // The flood record belongs to the campaign from the first year. A run from FIRST that does not find it loads that
+    // campaign while its own package is open, which holds the weather twice (6.2 of 7.2 GB on the 5 km map of Austria).
+    // Made here first, it lies in the user cache when the reference campaign asks for it.
+    drop(Campaign::load(out, regions, region, 1)?);
     let setup = RunSetup {
         start_year: Some(FIRST),
         end_year: LAST + 3,

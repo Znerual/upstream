@@ -411,3 +411,92 @@ Passive campaign from 2002, seed 1, after the repairs (a), (b), (c) and (d) of s
 - *Denitrification in the Seewinkel.* Reduced share 0.46, half-life 2.5 years, added to the loss law, campaign from 1961: the mean of the body falls from 85 to 12 mg/l (measured 33, bound 22 to 50), and that of the Parndorfer Platte from 70 to 59, out of its bound (61). The cause has the right sign and is far too strong: one well-mixed box loses nitrate from all its water, while in the record only the reduced part does and the oxic part keeps its load.
   The repair was therefore **withdrawn**; the model is that of round 2. A store with an oxic and a reduced part (share 0.46) is the next form to test. By a hand calculation the oxic part alone would hold 46 mg/l, which is inside the bound. This was written after the result was seen, so it needs a new test (for example the bodies by themselves over 2007 to 2015).
 - *Bank and lake water.* No share of bank water was found for the Heideboden, and the groundwater of the Seewinkel flows to the lake, not from it. Not tested, not repaired.
+
+## 13. Fourth round: diagnosis and further record (2026-12-28, before any change of the fourth round)
+
+Read in the text itself unless marked otherwise. No bound of section 4, 7 or 10 is changed.
+
+### 13.1 Why ten criteria fail
+
+| No. | Kind | Diagnosis | What is tried |
+|---|---|---|---|
+| 12, 26, 28 | structure | The irrigated land of the model is the land that is irrigated in a mean year (65,338 ha), and in a dry year every field of it takes its full season limit (133 mm). The record has 92,000 to 155,000 ha with equipment, of which 29 to 44 % are irrigated: more fields with fewer passes in a dry year, fewer fields in a wet one. An offline run without the season limits and the volume of the permits (nothing else changed) gives 3.3 for criterion 12 instead of 1.89, with a depth of 213 mm in 2022: the limits, and not the weather, take the spread away | equipped land in place of irrigated land; farms that start at different states of the soil; water of the soil carried over the winter |
+| 16, 35 | structure | The people with wells of their own draw on the works of the town, sized to 1.2 times the demand | a store of their own for small supplies |
+| 19, 20, 30, 32 | record | The limits are not published (13.3). The rule from the gauges closes more than the authority on the gauges themselves | nothing on the limits; only the place of the pumping (13.3) |
+| 33 | structure | One mixed box of the groundwater has no reduced part (Seewinkel); no share of river water is known (Heideboden) | a store with an oxic and a reduced part |
+
+### 13.2 Farms and fields that stay dry
+
+- **Meters of three cooperatives of the Marchfeld** (Wasserzukunft NÖ 2050, p. 31, table 1, data of Neudorfer 2018), mm over the whole land of the cooperative, irrigated or not:
+
+| Cooperative | Land, ha | Mean of the 1990s to 2010s | Largest | Smallest | Ratio |
+|---|---:|---:|---:|---:|---:|
+| 1 | 2,200 | 50 | 101 (2017) | 14 (2010) | 7.2 |
+| 2 | 550 | 94 | 152 (2017) | 41 (2010) | 3.7 |
+| 3 | 385 | 81 | 130 (2015) | 36 (2010) | 3.6 |
+
+  The range of 9.8 to 44.9 million m3 behind criterion 12 is an estimate from the fall of the groundwater over 65,000 ha. Its table is headed 1992 to 2005, but its smallest year is 2008.
+- **Land with equipment** (Statistik Austria, tables "Bewässerungsmöglichkeit 2010 bis 2022" and "Bewässerung 2022"): 91,998, 119,857, 99,757, 122,347 and 155,084 ha in 2010, 2013, 2016, 2020 and 2022, mean 117,809. Burgenland 22,610 and 34,272 ha in 2016 and 2022, Lower Austria 63,575 and 85,216.
+- **Irrigated** 2016 and 2022: Burgenland 10,119 and 15,314 ha, Lower Austria 23,466 and 44,335. Water 2022: 12.0 and 37.0 million m3, 78 and 84 mm.
+- **How farmers decide** (Vuolo et al. 2015, Marchfeld, season of 2013): by the weather, the forecast and the look of the plants; crops under contract come first. Onions, carrots, spinach and peas got 1.4 to 1.6 times their need, sugar beet 0.8 to 0.9.
+- **Cost**: diesel 3 to 5, electric 1 to 2 EUR per mm and ha (the same).
+- **Not found**: a yearly series of the Marchfeld, a rule for leaving a farm dry (water of the soil in spring, price of the crop), the depth by crop in wet against dry years.
+
+### 13.3 Seewinkel: limits and place of the pumping
+
+- **The limits are still unpublished.** The Rechnungshof (2025/2, p. 39) names three levels for each sub-region and no value. A thesis (Ableidinger, BOKU 2023, pp. 55, 69, 90) dates them to a study of 1990 to 1992 and says that projects to set them anew are running. No warning level stands on the pages of eHYD and of the Wasserportal Burgenland, whose content may not be reused without written consent.
+  Criteria 19, 20, 30 and 32 therefore **wait for a request of the owner to the Land Burgenland**. No limit is inferred from the closures.
+- **Permitted land by sub-region** (Ableidinger 2023, p. 54, table 7, state of 2020), ha: 4.1 40.80, 4.2 690.32, 4.3 1,280.99, 5.1 337.34, 5.2 2,313.00, 5.3 1,490.00, 5.4 1,120.00, 6.1 1,337.28, 6.2 1,228.91, 7.1 800.60, 7.2 1,912.62, 8.1 1,231.24, 8.2 1,216.89, 8.3 2,059.08, 8.4 2,561.65, 9.1 1,617.34, 9.2 1,143.65, 9.3 1,230.90; sum 23,612.61 (15,700 in the report of 2020).
+  The four sub-regions closed on 1 September 2022 hold 4,648 ha = 20 %. The model spreads the pumping by the crops of the parcels.
+- Recharge: about 75 mm a year (IIASA 2024, p. 5; the same page has 52 and 64 from other models). No series by year.
+
+### 13.4 Small supplies
+
+- **People**: Upper Austria 228,000 (15 %) on house wells and 11 % in cooperatives; 90,000 wells and springs, about 2.5 people each (Land OÖ). Lower Austria, own supply or a cooperative of at most 50 people, 2018 (2009): Bucklige Welt 14.5 % (21.6), Waldviertel 17.9 (35.9), western foreland 19.2 (38.0), Wienerwald 7.7 (34.5), Marchfeld 13.1 (38.1), Weinviertel 0.3 (6.5) (Rechnungshof 2024/1, p. 40).
+  Styria: public supply 83 % in 1996 and 90 % in 2012. From search summaries only: Carinthia about 9 %, Salzburg about 15 %, Burgenland below 1 %. Austria: 7 % in 2023.
+- **Water carried by the fire brigades of Upper Austria**, trips a year, read off a chart (Land OÖ, 2019, p. 8), the text confirms 2003, 2015 and 2018:
+
+| 2001 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1800 | 2100 | 12200 | 3200 | 2200 | 2700 | 2800 | 2800 | 2350 | 1950 | 3300 | 2450 | 2400 | 2900 | 6300 | 2500 | 2750 | 5400 |
+
+- **Yield**: springs of East Styria fall to about half in dry months (supply plan 2002, p. 203). Half-life of the base flow of small Styrian catchments 13 days (Tertiary hills) to 33 days (read off a chart). Crystalline springs of Baden-Württemberg 0.003 to 0.005 a day, 140 to 230 days (search summary only).
+- **Not found**: a rule for the size of a small supply, the share with a second source, counts of people by year.
+
+### 13.5 Nitrate
+
+- Reduced share of the Seewinkel 0.46 and half-life 2.5 years as in section 9.3. Tesoriero and Puckett (2011, abstract): 0.06 to 0.30 a year below 1.9 mg/l oxygen, half-lives of 2.3 to 12 years. No rate for the oxic part was found; it is set to zero.
+- Heideboden: the exchange with the rivers is "intensive" in parts, without a share. Danube at Hainburg 9.1, 8.9 and 8.2 mg/l nitrate. Without a share there is **no repair**.
+- The measured values of the H2O database may be used for non-commercial purposes only, so no single wells are taken. The test uses the means of the bodies in the Nitratbericht.
+
+## 14. Rule for the fits, and criteria of the fourth round, fixed before any change
+
+**Held back.** (a) Irrigation: at most one free number, the spread of the farms' start, fitted on the irrigated areas of **2013 and 2016** (52,126 and 38,193 ha). Held back: 2010, 2020, 2021 and 2022, every volume and depth, the two states, and the meters of the cooperatives.
+(b) Small supplies: at most one free number, the spread of their size, fitted on the survey of the suppliers of **Upper Austria in 2018** (2.9 % on emergency supply and 3.7 % that asked to save, together 6.6 %). Held back: Lower Austria in 2015 and the trips of every other year. (c) Nitrate and Seewinkel: nothing is fitted.
+
+**Not blind.** Criteria 1, 2, 11 and 24 to 28 (since round 3). The offline demand model gives the volumes of the campaign to the last digit printed, so **every criterion on demand (1 to 5, 10 to 12, 24 to 29, 36 and 37) is seen in the choice of the design** and is no blind test in this round. The diagnosis above is one such run. Criterion 33 was seen with a hand calculation (section 12).
+
+| No. | Criterion | Bound | Seen |
+|---|---|---|---|
+| 36 | Irrigated area 2022 over 2016: Burgenland, Lower Austria | 1.0 to 2.3, 1.3 to 2.8 (1.51 and 1.89 within 1.5) | no |
+| 37 | Water per hectare with equipment in the Marchfeld: smallest year 2008 or 2010, largest 2003, 2015 or 2017 | as named (meters and estimate of 13.2; 2003 added as the driest summer) | round 3 has 2008 or 2010 and a flat top |
+| 38 | People on small supplies of Lower Austria who lack water in the summer of 2015, share of the state | 2.1 to 8.6 % (4.3 within 2) | no |
+| 39 | Upper Austria, people on small supplies who lack water, by year against the trips 2002 to 2017: rank correlation | at least 0.5, and 2003 the largest | no |
+| 40 | The same, mean of 2003 and 2015 over the mean of 2009, 2010 and 2014 | 1.9 to 7.7 (3.9 within 2) | no |
+| 41 | Nitrate of the Seewinkel, 2007 to 2011 and 2011 to 2015, mg/l | 24 to 54, 25 to 56 (36.0 and 37.6 within 1.5) | no |
+| 42 | Largest memory of `export_well_limits` on the 5 km map | at most 6 GB | 7.2 |
+
+Criterion 16 is counted as it is written (people of units in which the households lack more than 1 %); 38 counts the people themselves.
+
+## 15. Repairs planned, with their sources
+
+(a) **Equipped land.** The table of the districts is raised to the land with equipment (13.2, by state, mean of the surveys). Which fields get water is left to the model.
+(b) **Farms start at different states of the soil.** The start of LBEG (30 %) is the early end for field crops; the farms spread evenly from it down to a lower end, which is the free number. Vegetables, potatoes and peas, crops of contracts, keep their start.
+(c) **Winter.** The soil water of the irrigated fields is followed outside the season (FAO-56, chapter 11), and what a dry winter leaves empty in the deep root zone is missing in the season.
+(d) **Place of the pumping in the Seewinkel** by the permitted land of the sub-regions (13.3).
+(e) **Small supplies.** The people with own wells draw on a store of their own, fed by the recharge of the unit, with the half-life of 13.4 by rock. The supplies are spread in size above the usual lowest yield of a year, and that spread is the free number. Shares of people by region from 13.4.
+(f) **Nitrate.** The cell of the Seewinkel is divided into an oxic part and a reduced part (0.46) that exchange no water.
+(g) **`export_well_limits`** computes the flood record before the reference campaign and not inside it: two copies of the weather lie in memory now.
+(h) Old saves keep their rules.
+
+A repair that fails its held-out part is reported and, if it makes the model less real, withdrawn.
