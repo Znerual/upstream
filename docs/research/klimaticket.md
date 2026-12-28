@@ -1854,3 +1854,57 @@ The game sells its tickets to people who pay themselves. So **H-holder decides t
 - *Travel alone:* the holders are those of the record; a ticket can be repealed, but its price cannot be changed and no ticket can start before its record.
 - *Holders alone:* the player can change the price; the game reports holders and money and says that their travel is not simulated.
 - *Neither:* everything stays off.
+
+### 20.3 Fits, power and freeze (no sealed file has been opened)
+
+**Travel: no property of the place explains the difference.** 44 development cases (38 American, 5 French, Tallinn).
+
+| Form | Constants | Error left out |
+|---|---|---|
+| Z, one number (`ln` +0.32) | 1 | 0.480 |
+| **S, saturation** (`c` 0.335) | 1 | **0.472** |
+| P, power of the trips a head | 2 | 0.490 |
+| Q, trips a head and inhabitants | 3 | 0.463, better than S by less than a standard error (0.04) |
+
+By the rule S is taken. It misses the French towns by a median of 0.45 in the logarithm (they gain half as many trips again as it says) and the American ones by -0.06. It says +35 to +40 % for each of the 23 new towns, so it is a constant in all but name.
+
+| Criterion | A true law passes | Wrong laws pass | |
+|---|---|---|---|
+| T1 level | 96 % | 1 and 3 % | counts |
+| **T2 place** | **6 %** | 6 and 6 % | **open** |
+| T3 range (-28 to +51 % around the prediction) | 89 % | 5 % | counts |
+
+**By 20.2 the travel part ends here: T2 is open, its sealed outcomes stay closed, and the travel effect stays off.** Passing T1 alone would only have said that the mean is right, which is what round 8 already failed on.
+
+**Diagnosis,** one property at a time on the same cases (effect of one standard deviation on `ln trips`, 90 % range):
+
+| Property | Cases | Effect | Error left out, without and with it |
+|---|---|---|---|
+| **mean fare paid before** | 37 US | **+0.12** [0.06, 0.17] | 0.383, **0.327** |
+| fare over income | 37 US | +0.10 [0.02, 0.14] | 0.383, 0.353 |
+| inhabitants | 44 | -0.09 [-0.19, 0.00] | 0.480, 0.466 |
+| transit to work | 42 | +0.09 [-0.01, 0.22] | 0.434, 0.444 |
+| walking to work; households without a car | 42 | +0.05; +0.06, both ranges with zero | no better |
+| trips a head; trips per vehicle-km; service a head; density; bicycle; car; trip length; students; income; pandemic; direction | 37 to 44 | all ranges with zero | no better |
+
+- **The fare that is taken away is the one property that helps,** as one would expect: where riders paid little before (Lawrence 0.29 dollars, Albany 0.29, Raleigh 0.54) a free ride changes little. A part of this may be an artefact, because the mean fare is revenue over the same trips that the effect is measured against. Fares paid in the five French towns are not in open data.
+- Seventeen properties were tried, so one with this strength is not safe. It is a proposal for the next law, not a result.
+- The French towns differ from the American ones in nothing that these tables hold: trips a head, service a head and density overlap.
+
+**What a test of a law with the fare would need:** with the scatter of 0.35 between places and the spread of 0.12 that the fare gives, 56 towns with the mean fare paid before, the trips on both sides and the service. The 23 sealed towns are still unseen and count towards them; 12 have a single fare, few the fare paid.
+
+**Holders.** 15 development cases of passes that people pay themselves:
+
+| Form | Error left out |
+|---|---|
+| **H0, frozen since round 5** | **0.196** |
+| H0 with a new spread for cuts (0.60) | 0.204 |
+| H1, H2 | 0.667, 0.661 |
+
+By payer, in 60 Japanese steps: school passes -0.47 [-0.64, -0.32], work passes -0.02 [-0.18, 0.18].
+
+**Power of H-holder** with four cases: a true law passes 91 %, a law wrong by 0.3 passes 3 % (too many) and 6 % (too few): **counts.** H-school and H-employer have one case each and stay **open**.
+
+**Predictions:** Lisbon +24 %, Porto +49 % (mean of 2019), Reutlingen +185 %, Budapest +18 % holders. Inhabitants, rounded: Lisbon area 2.85, Porto area 1.72, Budapest 1.74 million, Reutlingen 165,000; of these 82 % adults, as in the development cases. Known weakness: the count of Lisbon holds all passes, with a new free pass for children.
+
+**Freeze:** program `test9.py` (SHA-256 `5d3ea0f34890dd20b6adc79b955f73fe72d507b808b98a176b76fb46c7fccd19`), list of all programs and inputs `freeze.sha` (`3ed99942cc675f335d79033468657bcfd58d289c89feea665c4a5c4bbf447c35`). It reads the two sealed files of the holders and nothing of the travel cases.
