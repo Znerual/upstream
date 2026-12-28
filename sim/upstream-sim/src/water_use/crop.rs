@@ -415,7 +415,11 @@ impl Field {
             } else {
                 self.rule.pass_mm
             };
-            self.pass_left_mm = if before - irr > 1e-6 { before - irr } else { 0.0 };
+            self.pass_left_mm = if before - irr > 1e-6 {
+                before - irr
+            } else {
+                0.0
+            };
         }
         if self.depletion_mm <= 0.0 {
             self.pass_left_mm = 0.0;

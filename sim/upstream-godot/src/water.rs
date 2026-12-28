@@ -929,10 +929,7 @@ impl WaterModel {
             m.baseline_well_m3d[u] = cap(well);
             m.town_well_m3d[u] = m.baseline_well_m3d[u];
             if karst_share.get(u).is_some_and(|k| *k > 0.0) {
-                sources.push(big_source(
-                    SourceKind::Spring(u),
-                    cap(spring),
-                ));
+                sources.push(big_source(SourceKind::Spring(u), cap(spring)));
                 m.spring_source[u] = Some(sources.len() - 1);
             }
             sources.push(big_source(
@@ -940,10 +937,7 @@ impl WaterModel {
                 m.baseline_well_m3d[u],
             ));
             m.aquifer_source[u] = sources.len() - 1;
-            sources.push(big_source(
-                SourceKind::River { reach: u },
-                cap(river),
-            ));
+            sources.push(big_source(SourceKind::River { reach: u }, cap(river)));
             m.river_source[u] = sources.len() - 1;
         }
         for (u, row) in start.iter().enumerate() {
@@ -1301,10 +1295,7 @@ impl WaterModel {
             if let Some(s) = self.spring_source[u] {
                 added[u] += raise(s, cap(spring));
             }
-            added[u] += raise(
-                self.river_source[u],
-                cap(river),
-            );
+            added[u] += raise(self.river_source[u], cap(river));
             // The farms' pumps at the river share its intake; they are no works of the town.
             let pumps = farm_pumps.get(u).copied().unwrap_or(0.0);
             if pumps > 0.0 {

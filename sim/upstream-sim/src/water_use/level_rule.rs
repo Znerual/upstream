@@ -121,7 +121,14 @@ impl LevelRule {
 
     /// The rule with the units of `zones` divided into sub-regions.
     pub fn with_zones(mut self, zones: Vec<Zone>) -> Self {
-        self.closed = vec![None; if zones.is_empty() { 0 } else { self.levels.len() }];
+        self.closed = vec![
+            None;
+            if zones.is_empty() {
+                0
+            } else {
+                self.levels.len()
+            }
+        ];
         for z in &zones {
             self.closed[z.unit] = Some([0.0; 2]);
         }
