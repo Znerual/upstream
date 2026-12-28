@@ -346,7 +346,8 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 4. Human water (done): sectoral demand, allocation by law, supply network, transfers. Irrigation demand
    comes from a daily FAO-56 crop water balance per unit and crop (yield loss under shortage feeds
    the society module); under prior appropriation a senior downstream right calls on junior
-   upstream users along the reach graph (`docs/modules/water-use.md`). Settlements and industry on the
+   upstream users along the reach graph (`docs/modules/water-use.md`). The irrigated area follows the weather
+   of the year, farms have wells and permits of their own, and the Seewinkel closes by sub-regions (2026-12-28). Settlements and industry on the
    map from GHS-POP, CORINE and HydroWASTE (`docs/modules/sites.md`).
 5. Land surface (done, with options off by default): energy-balance and temperature-index snow, glaciers
    (per-outline delta-h, firn, WGMS-calibrated; country glaciers held until the 1969 survey and with a
