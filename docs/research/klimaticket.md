@@ -1202,3 +1202,25 @@ These patterns were seen after the fact. They are ideas to test on other cases, 
 **What can go on without these laws:** the recorded tickets with their recorded holders need none of (a) and (b), but their effect on travel needs the coupling, and that fails with (c) and R5. The honest alternative is to show the holders, prices and public money of the recorded tickets as history, without any effect on travel. That is a new goal and needs a decision of the owner.
 
 **What a request of the owner would add** (no letter was sent): SBB or Alliance SwissPass, GA and Halbtax at the end of 2008 to 2010 (two cases for (b), since the windows of the four steps overlap); the Verkehrsverbund Rhein-Neckar, its price releases for 2015 and 2016 (one case, though its outcome is read now); the Toronto Transit Commission, Metropass sales 2005 to 2009; Carris, prices and sales of passes 2010 to 2012; the operators in Dresden and Cologne, price history; Ticino, the sales report Arcobaleno 1997 to 2010 (its page refuses programs); Lisbon, passes sold in 2018. With all of them (b) would have about five cases.
+
+## 18. Seventh round: two laws for tickets, a new response to fares, a new baseline (2026-12-28)
+
+### 18.1 Reservation of the test data (committed before any outcome of it is read and before any fit)
+
+**Rule.** Spent, and therefore for development: every case whose figure after the change was read in rounds 1 to 6 (the 57 fare events, the holder cases of sections 11 to 17, the 25 countries of the panel, and the United Kingdom, North Macedonia, Israel, Serbia, South Korea, Taiwan, Turkey and Amtrak).
+**Everything else is reserved for the test.** There is no split by chance: the unread cases are few, so none of them is used for development. A case belongs to the test by its place and date, never by its result.
+Collecting agents store the figures after a step in files without read permission and do not report them. A case whose outcome was displayed to a collecting agent stays in ("seen by the collector"); a case whose outcome I have read is out.
+
+| Group | Reserved |
+|---|---|
+| F1 fares, United States | agencies outside the 18 events of 17.3: BART (90003), GTJC (20147), New Orleans (60032), Las Vegas (90045), San Antonio (60011), Detroit (50119), Puerto Rico (40105), Nashville (40086), Liberty Lines (20079), Long Beach (90023), San Diego Trolley (90054), Cincinnati (50012), Buffalo (20004); the 34 steps of the 50 largest agencies that lacked a document in round 6; and the agencies of rank 51 to 150 by trips in 2002. Outcome: National Transit Database (public domain), monthly trips and vehicle miles |
+| F2 fares, Great Britain | Department for Transport, bus: English metropolitan areas, English non-metropolitan areas, Scotland, Wales (journeys, vehicle miles, fares index). Office of Rail and Road, railway: journeys and passenger-km by sector or by franchised operator. The national total of the railway and the buses of London are spent |
+| F3 fares, other official series | Statistics Canada, Swiss Federal Statistical Office, Statistics Norway, Statistics Sweden, Statistics Denmark, Destatis by state, Australia (BITRE), New Zealand |
+| F4 fares, cities | the cities marked "not examined" in round 6: Dunkirk, Montpellier, Aubagne, Niort, Copenhagen, Stockholm, Gothenburg, Oslo, Manchester, Liverpool, Northern Ireland, Dublin, Paris 2015, Barcelona, Athens, Warsaw, Krakow, Bratislava, Bucharest, Belgrade, Genoa, Bologna, Florence, Naples, Montreal, Vancouver, Ottawa, Calgary, Edmonton, Sydney, Melbourne, Perth, Adelaide, Hobart, Auckland, Wellington, Singapore, Hong Kong, Seoul, Tokyo, Osaka, Taipei, Beijing, Delhi, Mumbai, Manila, Jakarta, Cairo, Santiago, Rio de Janeiro, Bogota; and those incomplete there: Rome, Milan, Turin, Buenos Aires, Brisbane, Tallinn, Budapest |
+| A tickets | every free card and every paid pass outside the list of spent cases, wherever a count nine months or more after the start is published |
+| B price of a pass | every change of the price of a pass by at least 4 % real outside Madrid, Mannheim, Nuremberg, Dresden, Basel, the Swiss GA of 2014 and 2016, and the Austrian tickets |
+| C railway | every country, or railway company with its own statistics, that is in no list above: Japan by company, India, Australia, New Zealand, Canada, Bosnia, Montenegro, Moldova, Ukraine, Kazakhstan, Argentina, Chile, Malaysia, Indonesia, Thailand, and others found |
+
+**Not blind.** The file of the National Transit Database was read by the program of round 6 to form medians of the 50 largest agencies. No figure of a reserved agency was printed.
+From general knowledge I expect: that free cards for older people in Great Britain are held by most of those entitled, that bus travel outside London fell over the years while fares rose, and that travel in Sao Paulo, Rio and Santiago has fallen since about 2014. This cannot be undone; the predictions come from formulas fitted to spent data only.
+`data/logs/mobility/sealed` stays closed.
