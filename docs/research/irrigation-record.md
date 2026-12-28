@@ -511,3 +511,14 @@ A copy of the demand model in Python gives the volumes and areas of round 3 to t
 - **Winter carry-over stays**, though the version without it comes closer to criterion 28. Without it the irrigated cereals fall below the bound of criterion 29 and the area of 2020 and 2021 below that of 25, and leaving out the winter has no source.
 - **Expected**: 12 rises from 1.89 to about 2.5 and still fails (bound 3.1); 28 stays at about 125 mm (120). In dry years the season limits by crop bind, and they are the upper end of the depths of one cooperative. Raising them has no source and would worsen 28.
 - Permits (d) move land between the sub-regions only; the sum of the sub-regions stays.
+
+### 15.2 Small supplies: first form, and a second one fixed before its run
+
+**First form** (half-lives of 13.4, package and campaign of the round). With a mean reserve of 1 the largest share of short supplies in Upper Austria in 2018 is 63 % (survey 6.6). The fit gives a reserve of **67 times** the usual lowest yield. That number has no physical meaning: nobody builds a well for 67 times the need.
+With it, criterion 38 fails (0.04 % of the state, bound 2.1 to 8.6), 39 passes (rank correlation 0.74, 2003 the largest) and 40 fails (44, bound 1.9 to 7.7).
+
+**Diagnosis.** The half-lives of 13 to 33 days belong to the flow of whole small catchments. In a dry season of three months their yield falls to a few per cent. The springs that the same supply plan describes for East Styria, the driest of its regions, fall to about half in dry months: people tap the places that last. The recession of a catchment is the wrong quantity.
+
+**Second form.** Half of the yield after a dry season of three months, so a half-life of 90 days for Molasse, Flysch and carbonate rock; crystalline rock and gravels stay at 185. Status: derived, from one sentence on one group of springs. The reserve is fitted again on Upper Austria in 2018 alone. There is one run and no third form, whatever it gives.
+
+**Not blind.** The second form was chosen after criteria 38 to 40 had been seen for the first. The reason for it is the fitted number, not these criteria, but they count as seen from here on.
