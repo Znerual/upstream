@@ -413,3 +413,12 @@ source = "Range 0.09-0.22 l/head/day (extension services)."
 value = 1.0
 status = "estimated"
 source = "Drinking water is consumed; manure return neglected (demand.rs)."
+
+# Industry and power stations that take their own water, as in `demand/works.csv` of the package (pipeline/works_water.py from
+# works_water.toml; docs/modules/water-use.md, "Works"). They are served after the towns and farms, pay no tariff, and their water returns
+# to the river of the unit on the next day. `enabled = false` takes them out of new runs; a save keeps what it was made with.
+# max_river_share: largest part of yesterday's outflow of a reach that they take in a day. status: estimated (game design; permits
+# leave a residual flow, and a daily step would otherwise dry a small river every other day).
+[works]
+enabled = true
+max_river_share = 0.5

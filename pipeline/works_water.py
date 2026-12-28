@@ -8,8 +8,8 @@ the works that are open in a year are scaled to the national volume of the year.
 A works that takes river water stands at the unit with the largest catchment within `--reach-km`: the map point of a works at the Danube
 often lies in the unit of a brook.
 
-Usage: uv run --project pipeline python -I pipeline/works_water.py WORKS.toml HISTORY.csv UNITS_DIR DEMAND.csv UNIT_STATES.csv STATES.csv OUT.csv
-         [--reach-km KM]
+Usage: uv run --project pipeline python -I pipeline/works_water.py WORKS.toml HISTORY.csv UNITS_DIR DEMAND.csv UNIT_ZONES.csv
+       OUT.csv [--reach-km KM]
 """
 
 import argparse
@@ -49,6 +49,11 @@ def scaled(weights: np.ndarray, volume: np.ndarray) -> np.ndarray:
     return weights * volume / total
 
 
+def state_of(zone: str) -> str:
+    """State of a municipality: the first digit of its five-digit code; the zones abroad are numbered above."""
+    return zone[0] if len(zone) == 5 else ""
+
+
 def spread(target: float, weight: np.ndarray, least: float) -> np.ndarray:
     """`target` over the units by weight; units that would get less than `least` get nothing (at least one unit keeps its part)."""
     part = target * weight / weight.sum()
@@ -62,7 +67,7 @@ def spread(target: float, weight: np.ndarray, least: float) -> np.ndarray:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("works", "history", "units_dir", "demand", "unit_states", "states", "out"):
+    for name in ("works", "history", "units_dir", "demand", "unit_zones", "out"):
         parser.add_argument(name, type=pathlib.Path)
     parser.add_argument("--reach-km", type=float, default=2.5)
     args = parser.parse_args()
@@ -100,14 +105,15 @@ def main() -> None:
         if kind == "manufacturing":
             demand = rows_of(args.demand)
             industry = np.array([float(r["industry_public_m3d"]) for r in demand])
-            codes = {r["code"]: r["name"] for r in rows_of(args.states)}
-            by_state: dict[str, np.ndarray] = {n: np.zeros(len(demand)) for n in codes.values()}
+            by_state = {state: np.zeros(len(demand)) for state in table["diffuse"]}
+            zones = rows_of(args.unit_zones)
             people = np.zeros(len(demand))
-            for r in rows_of(args.unit_states):
+            for r in zones:
                 people[int(r["unit"])] += float(r["persons"])
-            for r in rows_of(args.unit_states):
-                u = int(r["unit"])
-                by_state[codes[r["state"]]][u] += industry[u] * float(r["persons"]) / max(people[u], 1e-9)
+            for r in zones:
+                u, state = int(r["unit"]), state_of(r["zone"])
+                if state in by_state:
+                    by_state[state][u] += industry[u] * float(r["persons"]) / max(people[u], 1e-9)
             small = np.zeros(len(demand))
             for name, volume in table["diffuse"].items():
                 small += spread(volume * M3_DAY, by_state[name], table["diffuse_rule"]["min_m3_day"]) / M3_DAY

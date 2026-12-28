@@ -48,6 +48,7 @@ use crate::water_balance::UnitWater;
 use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
 use crate::water_use::river_call::{self, RiverCall, RiverGraph};
 use crate::water_use::totals::{AllocationPlan, AllocationTotals};
+use crate::water_use::works::{WorksDay, WorksSystem};
 use crate::wetland::WetlandLayer;
 
 /// One step of [`Basin::spin_up_observed`]: `day` of `days` of cycle `cycle` (1-based) done;
@@ -184,6 +185,10 @@ pub struct WaterSystem {
     /// ([`crate::water_use::shared_cell`]). Empty: one well field per cell.
     #[serde(default)]
     pub shared_wells: Vec<Option<(usize, usize)>>,
+    /// Industry and power stations with their own water ([`crate::water_use::works`]); `None`: not
+    /// simulated (also in a save from before them).
+    #[serde(default)]
+    pub works: Option<WorksSystem>,
     /// Set for the members of an ensemble ([`WaterSystem::totals_only`]).
     #[serde(skip)]
     plan: Option<Box<AllocationPlan>>,
@@ -202,6 +207,7 @@ impl WaterSystem {
             pending_cell_m3: Vec::new(),
             last_outflow_m3d: Vec::new(),
             shared_wells: Vec::new(),
+            works: None,
             plan: None,
         }
     }
@@ -2135,6 +2141,7 @@ impl Basin {
         }
         let mut pumping = vec![0.0; n];
         let mut pumped_actual = 0.0;
+        let mut works_day: Option<WorksDay> = None;
         if let Some(water) = &mut self.water {
             if water.pending_reach_m3.len() != n {
                 water.pending_reach_m3 = vec![0.0; n];
@@ -2245,6 +2252,32 @@ impl Basin {
                         day.external_m3 += m3;
                     }
                 }
+            }
+            // The works take what the towns and farms leave.
+            if let Some(works) = water.works.as_mut() {
+                let river: Vec<f64> = natural_m3d
+                    .iter()
+                    .zip(&inputs)
+                    .map(|(q, i)| q - i.withdrawal_m3)
+                    .collect();
+                let wells: Vec<f64> = (0..n)
+                    .map(|cell| {
+                        self.aquifer.as_ref().map_or(0.0, |a| {
+                            let c = &a.cells[cell];
+                            c.specific_yield
+                                * c.area_m2
+                                * (a.head[cell] - c.bottom_m).max(0.0)
+                                * water.aquifer_daily_fraction
+                                - pumping[cell] * 86_400.0
+                        })
+                    })
+                    .collect();
+                let taken = works.day(&river, &wells, &water.law);
+                for (i, (r, w)) in taken.river_m3.iter().zip(&taken.wells_m3).enumerate() {
+                    inputs[i].withdrawal_m3 += r;
+                    pumping[i] += w / 86_400.0;
+                }
+                works_day = Some(taken);
             }
         }
         // Water a neighbour keeps at the border joins the withdrawals of its reaches.
@@ -2917,13 +2950,24 @@ impl Basin {
                 .collect();
             // Return flows follow the water actually delivered: scale them down where the
             // sources could not supply what was allocated.
-            let allocated: f64 = withdrawal_m3d.iter().sum();
+            let by_works = works_day.as_ref().map_or(0.0, |w| {
+                w.river_m3.iter().chain(&w.wells_m3).sum::<f64>()
+            });
+            let allocated: f64 = withdrawal_m3d.iter().sum::<f64>() + by_works;
             let ratio = if allocated > 0.0 {
                 ((allocated - day.supply_deficit_m3) / allocated).clamp(0.0, 1.0)
             } else {
                 1.0
             };
             for (r, m3) in water.pending_reach_m3.iter_mut().zip(to_reaches) {
+                *r += ratio * m3;
+                day.returns_decided_m3 += ratio * m3;
+            }
+            for (r, m3) in water
+                .pending_reach_m3
+                .iter_mut()
+                .zip(works_day.iter().flat_map(|w| &w.returns_m3))
+            {
                 *r += ratio * m3;
                 day.returns_decided_m3 += ratio * m3;
             }
@@ -4008,6 +4052,68 @@ mod tests {
             deficit_aware < deficit_plain,
             "river-aware allocation should leave less undelivered water: {deficit_aware} vs {deficit_plain}"
         );
+    }
+
+    /// Works with intakes and wells of their own: they take less than the river has, their water comes back a day later,
+    /// and the balance of the basin closes.
+    #[test]
+    fn works_with_their_own_water_keep_the_balance() {
+        use crate::water_use::allocate::{EnvFlow, Sector};
+        use crate::water_use::works::WorksDemand;
+        let run = |m3d: f64| {
+            let law = Law {
+                model: Model::Proportional,
+                enforce_permits: false,
+                env_flow: EnvFlow::Off,
+            };
+            let mut water = WaterSystem::new(Vec::new(), Vec::new(), law);
+            let mut works = WorksSystem::new(0.5);
+            works.open_season(&[WorksDemand {
+                unit: 2,
+                sector: Sector::Industry,
+                m3d,
+                wells_m3d: 0.2 * m3d,
+                consumptive: 0.05,
+                permit_m3d: None,
+                seniority: 0,
+                governed: true,
+                mean_flow_m3d: 0.0,
+            }]);
+            water.works = Some(works);
+            let params = BasinParams {
+                land: Params::default(),
+                velocity_ms: 0.8,
+            };
+            let initial = State {
+                soil: 60.0,
+                ..State::default()
+            };
+            let mut basin = Basin::new(reaches(), params, initial).with_water(water);
+            let start = basin.storage_mm();
+            let (mut balance, mut out) = (0.0, 0.0);
+            for day in 0..1000 {
+                let forcing = [Forcing {
+                    precipitation: (day % 7) as f64,
+                    temperature: 10.0,
+                    pet: 2.0,
+                }; 3];
+                let d = basin.step(&forcing);
+                balance += d.precipitation - d.evapotranspiration
+                    + (d.returns_decided_m3 - d.withdrawn_m3 - d.outflow[2] * 86_400.0) / 25_000.0;
+                out += d.outflow[2] * 86_400.0;
+            }
+            let error = start + balance - basin.storage_mm();
+            assert!(error.abs() < 1e-4, "balance error {error} mm");
+            let used = basin.water.as_ref().and_then(|w| w.works.as_ref());
+            (out, used.expect("works").season()[0])
+        };
+        let (without, _) = run(1.0);
+        let (with, used) = run(5_000.0);
+        assert!(used.delivered_m3 > 0.9 * used.requested_m3, "{used:?}");
+        // Without an aquifer there are no wells; the river gives all, and only the used up part is missing below.
+        assert_eq!(used.wells_m3, 0.0);
+        let missing = without - with;
+        assert!((missing / (0.05 * used.delivered_m3) - 1.0).abs() < 0.02, "{missing}");
     }
 
     #[test]

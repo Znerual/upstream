@@ -289,6 +289,11 @@ impl EnergyConfig {
         })
     }
 
+    /// Thermal generation of the last year of the record by fuel, GWh.
+    pub fn last_record_fuels(&self) -> FuelShares {
+        self.history.last().expect("not empty").fuels_gwh
+    }
+
     /// The record year, or the year carried before or after the record (module documentation).
     pub fn year(&self, year: i32, cfg: &Config) -> HistoryYear {
         let first = &self.history[0];
@@ -444,6 +449,11 @@ pub struct EnergyState {
 impl EnergyState {
     pub fn last(&self) -> Option<&SeasonMix> {
         self.recent.last()
+    }
+
+    /// The last `n` seasons, fewer when the campaign is younger.
+    pub fn recent(&self, n: usize) -> &[SeasonMix] {
+        &self.recent[self.recent.len().saturating_sub(n)..]
     }
 }
 

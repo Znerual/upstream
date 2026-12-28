@@ -20,18 +20,19 @@ cooling       = [ 130,  350,  800, 1000, 1134, 1134, 1566, 1373, 1625, 1826, 127
 manufacturing = 0.03
 cooling = 0.015
 
-# Small users that no list names: own supply of 2023 by state, million m3, all from wells, spread over the units like the industry on the
-# public network. Rest of the branch and state tables after the works below. status: estimated.
+# Small users that no list names: own supply of 2023 by state (first digit of the municipality code), million m3, all from wells, spread
+# over the units like the industry on the public network. Rest of the branch and state tables after the works below. status: estimated.
+# 1 Burgenland, 2 Carinthia, 3 Lower Austria, 4 Upper Austria, 5 Salzburg, 6 Styria, 7 Tyrol, 8 Vorarlberg, 9 Vienna.
 [diffuse]
-Burgenland = 5
-"Kärnten" = 10
-"Niederösterreich" = 9
-"Oberösterreich" = 23
-Salzburg = 7
-Steiermark = 15
-Tirol = 27
-Vorarlberg = 8
-Wien = 6
+"1" = 5
+"2" = 10
+"3" = 9
+"4" = 23
+"5" = 7
+"6" = 15
+"7" = 27
+"8" = 8
+"9" = 6
 # Units with less than this get none; their part goes to the other units of the state, m3 a day.
 [diffuse_rule]
 min_m3_day = 500.0

@@ -41,6 +41,7 @@ pub mod transport;
 pub mod view;
 pub mod water;
 pub mod work_costs;
+pub mod works;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -180,6 +181,9 @@ pub struct State {
     pub jobs: Vec<f64>,
     /// Industrial output with its water intensity against the start of the projection.
     pub water_factor: f64,
+    /// Own water of industry and of power stations if it followed output and generation, against the start ([`works`]).
+    #[serde(default = "works_start")]
+    pub works_shadow: works::Factors,
     /// Place of the campaign in the spread of the water trends (standard normal).
     #[serde(default)]
     water_luck: f64,
@@ -691,6 +695,7 @@ impl Model {
             firms: self.firms.start(firm_seed, &self.rules.firms),
             jobs: vec![0.0; self.weight.len()],
             water_factor: 1.0,
+            works_shadow: works_start(),
             water_luck: (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos(),
             names_seed: firm_seed.rotate_left(7),
             electricity_factor: 1.0,
@@ -870,6 +875,19 @@ impl Model {
                 }
             }
         }
+        // The same for the works with their own water (industry, power stations).
+        let mut works = vec![[(0.0, 0.0); 2]; m];
+        for u in &s.works {
+            let rows: Vec<&(usize, usize, f64)> =
+                self.tables.units.iter().filter(|r| r.0 == u.unit).collect();
+            let total: f64 = rows.iter().map(|r| r.2).sum();
+            for r in rows.iter().filter(|_| total > 0.0) {
+                for (k, v) in works[r.1].iter_mut().enumerate() {
+                    v.0 += r.2 / total * u.requested_m3[k];
+                    v.1 += r.2 / total * u.delivered_m3[k];
+                }
+            }
+        }
         for st in 0..m {
             for i in 0..n {
                 let Some(sector) = water_sector(&self.tables.products[i]) else {
@@ -883,6 +901,16 @@ impl Model {
                 } else {
                     s.shortage_frac(sector)
                 };
+                // A plant that lacks either the water of the town or its own stands still.
+                let own = match sector {
+                    Sector::Industry => works[st][0],
+                    Sector::Energy => works[st][1],
+                    _ => (0.0, 0.0),
+                };
+                let unserved = crate::summary::either(
+                    unserved,
+                    crate::summary::unserved_share(own.0, own.1),
+                );
                 shortage[st * n + i] = self.water_share(&sensitivity, st, sector) * unserved;
             }
         }
@@ -1382,6 +1410,31 @@ pub fn step(
             1.0
         };
     }
+    if s.active
+        && let Some(rules) = r.works_water.as_ref()
+    {
+        let (level, years) = since_start(&s);
+        let (n, output) = (
+            model.tables.products.len(),
+            &model.tables.cells.output,
+        );
+        let by_product: Vec<(String, f64)> = model
+            .tables
+            .products
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
+                let list = || (i..cells.len()).step_by(n);
+                let base: f64 = list().map(|c| output[c]).sum();
+                let now: f64 = list().map(|c| output[c] * cells[c]).sum();
+                (base > 0.0).then(|| (p.clone(), level * now / base))
+            })
+            .collect();
+        s.works_shadow = [
+            works::industry(rules, &by_product, years),
+            works::energy(rules, cfg, st),
+        ];
+    }
     let homes = (s.levels[split::CONSUMPTION] / 100.0).exp() * model.electricity_homes;
     let electricity_factor = homes
         + cells
@@ -1734,6 +1787,22 @@ pub fn electricity_factor(cfg: &Config, st: &CountryState) -> f64 {
             s.electricity_factor
         }
         _ => 1.0,
+    }
+}
+
+fn works_start() -> works::Factors {
+    [1.0; 2]
+}
+
+/// Factors on the own water of industry and power stations: the link while its coupling is on, else 1.
+pub fn works_factors(cfg: &Config, st: &CountryState) -> works::Factors {
+    let on = cfg
+        .economy2
+        .as_ref()
+        .is_some_and(|e| e.rules.couplings.works_water.get());
+    match st.economy2.as_ref() {
+        Some(s) if on && s.active => s.works_shadow,
+        _ => works_start(),
     }
 }
 
