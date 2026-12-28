@@ -377,9 +377,12 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     simulation (2026-12-19, section "Links to the simulation" of the module page): household water answers the season's
     temperature and the use restrictions after droughts, electricity demand the degree days after the weather record,
     the domestic food price the simulated national harvest, and potential output the uninsured flood damage and chronic
-    shortages after the observed GDP years, each for some years; every link can be switched off in its table. Open:
-    industry and energy water demand, the spike chance of world food prices and the growth of heat pumps and air
-    conditioning still follow tables.
+    shortages after the observed GDP years, each for some years; every link can be switched off in its table. The own
+    water of industry and power stations is in the game since 2026-12-28 with the volumes and places of the record
+    (`docs/modules/water-use.md`, Works). Its link to output and generation failed its test on held-out years and is a shadow
+    behind a switch (`docs/research/industrial-water.md`). Heat pumps after the record follow a tested diffusion. The spike
+    chance of world food prices and air conditioning stay tables: no driver passed, or no usable record
+    (`docs/research/food-spikes-heat-pumps.md`).
 11. Whole-country model (done, merged 2026-11-24; land cover, lakes, quality loads, irrigation, moisture links and the
     supply lines of the record in the country package since 2026-11-24, `docs/modules/country.md` section 6; open: the
     weather generator fit and the climate patterns of the country box): Austria as one connected model on a 200 m
@@ -437,6 +440,8 @@ then 19-22):
     from trade through Austria and from bottlenecks inside states, which the game does not simulate. That one node is enough for the fleet of 2030 is not proven.
     Second round (2026-12-27, `docs/modules/power.md`, section 6): with recorded schedules and flows over the borders as transit (open data) the hours of redispatch towards Germany of 2023 to 2026 are
     predicted within 13 % a year, but the internal line and the balances of the states failed the test on the same years. Not built; it needs a record by line and the line outages (ENTSO-E token).
+    Third round (2026-12-28, section 7): the Energy window shows consumption, sources and balance of the nine states for 2005 to 2025 (record) and the net flow over the six borders by season (passed on unseen years). On; it acts on nothing.
+    The states after 2025 failed two tests and are not shown.
     Large outages and black-start restoration by state, set off by the simulated weather and the stress of the grid, with their effect on water supply and
     economy, two works against them and pages that explain each event (2026-12-23, `docs/modules/outage.md`): opt-in, off.
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to

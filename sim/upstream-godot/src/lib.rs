@@ -97,6 +97,7 @@ pub mod weather_links;
 pub mod weather_map;
 mod wetland_api;
 pub mod wetland_views;
+pub mod works_water;
 
 use std::path::Path;
 

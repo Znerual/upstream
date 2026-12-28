@@ -91,7 +91,7 @@ pub fn driver_value(d: Driver, s: &SeasonSummary, ctx: &DriverCtx) -> f64 {
         Driver::ShortageHousehold => s.shortage_frac(Sector::Household),
         Driver::ShortageRural => s.rural_shortage_frac(),
         Driver::ShortageFarm => s.shortage_frac_of(&[Sector::Agriculture, Sector::Livestock]),
-        Driver::ShortageIndustry => s.shortage_frac_of(&[Sector::Industry, Sector::Energy]),
+        Driver::ShortageIndustry => s.producer_shortage(&[Sector::Industry, Sector::Energy]),
         Driver::Health => (s.health.relative_risk - 1.0).clamp(-0.5, 3.0),
         Driver::Ecology => s.ecology_index - 0.5,
         Driver::Prosperity => ctx.growth_dev,

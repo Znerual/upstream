@@ -18,8 +18,8 @@ pub struct RegionPower {
     pub unit_states: Vec<Option<usize>>,
 }
 
-/// The state with most persons of every unit; a unit of the country without one takes that of the next unit downstream that
-/// has one. Columns of `economy/unit_states.csv`: unit, state (from 1), persons, ...
+/// The state with most persons of every unit; `None` for a unit without one ([`RegionPower::state_of`] then looks downstream).
+/// Columns of `economy/unit_states.csv`: unit, state (from 1), persons, ...
 fn unit_states(text: &str, downstream: &[Option<usize>], states: usize) -> Vec<Option<usize>> {
     let mut most: Vec<Option<(f64, usize)>> = vec![None; downstream.len()];
     for line in text.lines().skip(1) {

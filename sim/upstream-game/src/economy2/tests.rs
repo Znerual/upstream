@@ -758,7 +758,12 @@ fn the_default_is_the_measured_configuration() {
     let country = &cfg.economy2.as_ref().expect("economy2.toml").country;
     assert!(country.firm_network, "the preset of the firm network is on");
     assert!(network.iter().all(|s| s.get()));
-    let off = [&r.foreign.events, &r.shocks.stock_by_product];
+    // The link of the works' own water to output failed its test (docs/research/industrial-water.md).
+    let off = [
+        &r.foreign.events,
+        &r.shocks.stock_by_product,
+        &c.works_water,
+    ];
     assert!(off.iter().all(|s| !s.get()));
     assert!(!cfg.market.as_ref().expect("market.toml").country.enabled);
     assert!(cfg.news.is_none());
@@ -2205,4 +2210,47 @@ fn the_share_market_gets_link_losses_only_from_the_firm_network() {
     let links = model.link_losses(Some(&report));
     assert_eq!(links.len(), 1);
     assert!(links[0].firm == 0 && (links[0].points - 100.0 * 0.9f64.ln()).abs() < 1e-12);
+}
+
+/// The own water of the works keeps the volumes of the record; with the switch it follows output and generation.
+#[test]
+fn own_water_of_the_works_follows_output_only_with_its_switch() {
+    let run = |on: bool| {
+        let cfg = config(|r| r.couplings.works_water.value = on);
+        let last = play(&cfg, &projection(&cfg, 1), 24)
+            .pop()
+            .expect("a season")
+            .state;
+        let shadow = last.economy2.as_ref().expect("the model runs").works_shadow;
+        (works_factors(&cfg, &last), shadow)
+    };
+    let (off, shadow) = run(false);
+    assert_eq!(off, [1.0, 1.0]);
+    assert!(
+        shadow[0] != 1.0 && (0.5..1.5).contains(&shadow[0]),
+        "{shadow:?}"
+    );
+    let (on, same) = run(true);
+    assert_eq!((on, same), (shadow, shadow));
+}
+
+/// Twice the output of a product takes 2^e of its water; the trend acts on all.
+#[test]
+fn water_of_the_works_follows_elasticity_and_trend() {
+    let cfg = config(|_| ());
+    let e = cfg.economy2.as_ref().expect("economy2.toml");
+    let rules = e
+        .rules
+        .works_water
+        .as_ref()
+        .expect("[works_water] of Austria");
+    let names: Vec<String> = rules.volumes.value.keys().cloned().collect();
+    let at = |x: f64| -> Vec<(String, f64)> { names.iter().map(|n| (n.clone(), x)).collect() };
+    assert!((works::industry(rules, &at(1.0), 0.0) - 1.0).abs() < 1e-12);
+    let twice = works::industry(rules, &at(2.0), 0.0);
+    // `others` has no product of its own here and stays.
+    let others = rules.volumes.value["others"] / rules.volumes.value.values().sum::<f64>();
+    let want = (1.0 - others) * 2f64.powf(rules.elasticity.get()) + others;
+    assert!(twice <= 2f64.powf(rules.elasticity.get()) + 1e-12 && twice >= want - 1e-12);
+    assert!(works::industry(rules, &at(1.0), 10.0) < 0.95);
 }

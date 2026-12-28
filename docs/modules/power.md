@@ -1,9 +1,10 @@
-# Electricity grid between regions (tested twice on 2026-12-27, not built)
+# Electricity by region and over the borders (hourly grid not built; states of the record and borders by season built 2026-12-28)
 
 Stage 4 of the energy extension. The hourly balance (`docs/modules/hydropower.md`, section 4) treats Austria as one node. This note says
 what nine regions would add and how to solve them fast enough. **Decision of 2026-12-27: not built** (section 5.3). Sections 1 to 4 are the design
 as it stood before the test. Nothing of the grid is implemented; only the hand-over of the hours below is.
 A second round with transit, the lines to Germany and one internal bottleneck (section 6) met every rule at the border and failed inside the country: also not built.
+The third round (section 7, 2026-12-28) gave up hours and lines. The Energy window now shows the electricity of the nine states for 2005 to 2025, from the record, and the net flow over the six borders by season, which passed its test. A model of the states after 2025 failed two tests and is not built.
 
 ## 0. Hours of the balance for other models
 

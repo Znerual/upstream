@@ -85,7 +85,7 @@ pub fn output_gap(cfg: &Config, s: &SeasonSummary) -> f64 {
         .iter()
         .map(|sec| {
             let i = *sec as usize;
-            share[i] * wet[i] * sens[i] * s.shortage_frac(*sec)
+            share[i] * wet[i] * sens[i] * s.producer_shortage(&[*sec])
         })
         .sum::<f64>()
         .clamp(0.0, 1.0)

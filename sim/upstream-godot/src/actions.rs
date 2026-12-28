@@ -650,6 +650,9 @@ pub struct SeasonOutcome {
     pub safe_share: f64,
     /// What the season handed to the society model (supply, health, ecology, energy).
     pub summary: upstream_game::summary::SeasonSummary,
+    /// Own water of industry and power stations by unit, foreign units included.
+    #[serde(default)]
+    pub works: Vec<upstream_sim::water_use::works::WorksUse>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -738,6 +741,8 @@ pub struct Campaign {
     /// Saved economic migration factors of the dynamic population path.
     population: crate::population_path::PopulationState,
     model: WaterModel,
+    /// Own water of industry and power stations (`demand/works.csv` of the package); `None` without the table.
+    works: Option<crate::works_water::WorksTable>,
     state: CountryState,
     inputs: SimInputs,
     jobs: Vec<ResearchJob>,
@@ -1002,6 +1007,7 @@ impl Campaign {
             demand,
             population: crate::population_path::PopulationState::default(),
             model,
+            works: None,
             state,
             inputs,
             jobs: Vec::new(),
@@ -1238,6 +1244,16 @@ impl Campaign {
             if let Some(water) = game.basin().water.as_ref() {
                 campaign.model.add_transfers(water, transfers);
             }
+        }
+        // Works with their own water. A save from before them brings back a water system without them (`restore`).
+        campaign.works = crate::works_water::WorksTable::load(package_dir, &water_use)?;
+        if let (Some(t), Some(water)) = (&campaign.works, game.basin_mut().water.as_mut()) {
+            if t.places.iter().any(|p| p.unit >= units) {
+                return Err("demand/works.csv names a unit the package has not".into());
+            }
+            water.works = Some(upstream_sim::water_use::works::WorksSystem::new(
+                t.max_river_share,
+            ));
         }
         let own: Vec<bool> = (0..campaign.units)
             .map(|u| campaign.owners.is_own(u))
@@ -2797,6 +2813,16 @@ impl Campaign {
         for (u, node) in water.nodes.iter_mut().enumerate() {
             node.governed = self.owners.is_own(u);
         }
+        if let (Some(t), Some(works)) = (&self.works, water.works.as_mut()) {
+            t.open_season(
+                works,
+                f64::from(model.year),
+                (inputs.works_multiplier, inputs.permit_scale),
+                &self.params,
+                &self.mean_outflow_m3s,
+                |u| self.owners.is_own(u),
+            );
+        }
         if !self.owners.has_foreign() {
             model.set_season(water, &setup, &self.params);
             return;
@@ -3081,6 +3107,11 @@ impl Campaign {
         let treatment = self.treatment_levels(&rows);
         let (mut summary, safe_share) =
             self.summary(game, &rows, &report, &capital, &treatment, k, &nodes);
+        let works = (game.basin().water.as_ref())
+            .and_then(|w| w.works.as_ref())
+            .map(|w| w.season().to_vec())
+            .unwrap_or_default();
+        summary.works = crate::works_water::by_unit(&works, |u| self.owners.is_own(u));
         // Ecological status of the reaches: replaces the flow-based ecology index.
         if let Some(index) = self.score_ecology(game, &report, hydro_season.as_ref(), date) {
             summary.ecology_index = index;
@@ -3242,6 +3273,7 @@ impl Campaign {
             self.publish_facts(game);
         }
         self.last = Some(SeasonOutcome {
+            works,
             year: date.season_year(),
             season: date.season(),
             report,
@@ -4709,5 +4741,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record, region_power }
+    runtime { works, history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record, region_power }
 } }
