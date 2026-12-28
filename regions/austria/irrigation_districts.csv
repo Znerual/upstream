@@ -8,7 +8,8 @@
 # equipped_ha: land with irrigation equipment, the target of the shares since the fourth round (section 15 of the record): the fields
 # decide by the soil water whether they are irrigated. Mean of the surveys of 2016 and 2022 by state (Statistik Austria, farm structure
 # survey), split by irrigated_ha inside a state. Gaenserndorf: the Marchfeld is developed for irrigation as a whole (60,000 ha, AREAL);
-# its irrigable crops on the groundwater body are 41,152 ha. Lower Austria gets 67,215 ha (surveys: 74,396). Salzburg: all its irrigable crops (2,593 ha in the surveys). status: derived.
+# its irrigable crops on the groundwater body are 41,152 ha. Lower Austria gets 67,215 ha (surveys: 74,396).
+# Salzburg: all its irrigable crops (2,593 ha in the surveys). status: derived.
 district,zones,irrigated_ha,equipped_ha,status
 Neusiedl am See,107,15352,24805,verified
 Burgenland without Neusiedl,1,2251,3637,derived

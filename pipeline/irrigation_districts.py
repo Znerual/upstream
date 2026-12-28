@@ -2,7 +2,8 @@
 
 The class table of a region (`regions/<region>/irrigation.toml`) says which share of each crop is irrigated inside an
 irrigation district. This step scales those shares district by district so that the irrigated area of a district is the one
-of the record (`irrigation_districts.csv`; the land with equipment, `equipped_ha`, where the table has it), and writes the scale of every unit: `OUT.csv` with `unit,scale,level_rule,well_share`, read by
+of the record (`irrigation_districts.csv`; the land with equipment, `equipped_ha`, where the table has it), and writes the
+scale of every unit: `OUT.csv` with `unit,scale,level_rule,well_share`, read by
 `upstream-cli irrigation units --irrigable` and, through the package, by the game. A share never passes 1, so the scale of a
 district is found by bisection. Cells outside the districts (abroad) keep `default_unit_scale`.
 

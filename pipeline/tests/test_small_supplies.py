@@ -1,6 +1,11 @@
-"""Shares of the small supplies, the permitted land of the irrigation zones and the reduced groundwater."""
+"""Shares of the small supplies, and the permitted land of the irrigation zones."""
+
+import pathlib
+import sys
 
 import numpy as np
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from irrigation_districts import placed_by_permits
 from small_supplies import unit_shares
 
