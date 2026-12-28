@@ -58,7 +58,7 @@ Checked by a run with the old sizes (wells 0.8, river 0.5) and everything else n
 | | 2050 | 54.1 / 58.6 | 50.3 / 55.8 | 50.1, 50.3, 50.5 | 56.0, 55.5, 55.8 |
 | | 2100 | 53.7 / 60.1 | 49.7 / 57.4 | 49.5, 49.7, 49.8 | 57.6, 57.3, 57.3 |
 
-The title of a passive campaign on Austria falls from "fair" to "poor", that of the scripted one from "excellent" to "good" (seed 1) and "fair" (seeds 2, 3).
+`regions/common/modes.toml` needs no change: its default reference (60 / 70) is for packages that were not measured.
 
 **Package `austria-5km`.** **Not finished.** With `country-5km.toml` the step `irrigation` ran through, and the step `display` wrote every table (3.4 GB, with the economy, transport and avalanche tables that main's package of 2026-12-22 lacks) up to `export_well_limits`. That program plays a campaign to 1997 on 4,776 units and held 7.2 GB of memory; the limit for a session on this machine is 6 GB, so it was stopped after about 8 minutes.
 The level limits (`level_limits.csv`) and the flood record are therefore missing, and no campaign was played on the 5 km map. The program did load the package and play on it. The step needs about 8 GB of free memory.
