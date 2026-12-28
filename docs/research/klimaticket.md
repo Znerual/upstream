@@ -1141,3 +1141,64 @@ Weak: the Dutch trains grow by an even 1.9 % a year from 2015 on, which looks li
 
 As decided by the coordinator: all of (a), (b), (c), R1 to R5 (wider) and R6 (as amended) pass: the coupling and the recorded tickets go on. (b) fails: nothing goes on, diagnosis for a next round. Only (a) fails: nation and recorded state tickets may go on, a ticket without a record is refused. Only (c) fails: nothing goes on. **An open test is not a passed one (16.4), and (b) is open already, so nothing goes on by this round.** The tests are run all the same.
 Outcomes are read once after this commit, into `data/logs/mobility/ticket6/sealed`, with a log of each opening. Programs (SHA-256, first 16): `r5.py` ed6389b57c5faa92, `us_events.csv` c24de87199e21722, `world_events.csv` 7f5196912db4b24a, `a.py` 91e75171273f5467, `b.py` 083868abe4637f34, `c.py` 3e5ac73359446c3d, `panel/events.py` abf328bc0fc4e8c2.
+
+### 17.8 Results (outcomes read once, on 28 December 2026 after the amendment `9b8ad4bf`)
+
+| Test | Criterion | Result |
+|---|---|---|
+| **(a)** ticket without a record | record within half to twice of the model in 80 % of at least five cases | **failed**: 2 of 8 |
+| **(b)** price change of a pass | five cases; three of four signs; slope 0.5 to 2 | **open**: one case |
+| **(c)** railway abroad | mean absolute error at most 0.7 points a year, three countries | **failed**: 1.71, five countries |
+| R1 to R4 (known, run again) | as in 16.7 | passed, same figures |
+| **R5**, wider | 45 of 57 signs; slope 0.5 to 2, lower end above zero | **failed**: 32 of 57 signs; slope 0.54 [0.20, 0.91] |
+| R6 as amended | T2c and S8 before the record | passed: the curves of two introductions before the record are identical, for the nation and all states |
+
+**(a)**
+
+| Case | Count that decides | Model then | Record over model |
+|---|---|---|---|
+| Portugal, rail pass | 67,000 passes sold in September 2025 (month 11, "over") | 153,100 | 0.44 |
+| Geneva, under 25 free | 108,994 in 2025 | 51,000 | 2.14 |
+| Bari, pass for 20 EUR | 26,714 yearly passes in 2024 | 92,900 | 0.29 |
+| Scotland, free buses under 22 | 535,231 cards, October 2022 (month 9) | 131,800 | 4.06 |
+| Slovenia, pensioners free | 230,000 holders, September 2023 (press on ministry figures) | 59,600 | 3.86 |
+| Slovakia, free trains | 847,404 registered, November 2015 (press; ministry 845,692) | 740,700 | **1.14** |
+| Hungary, county and country pass | 616,565 passes sold in February 2024 (month 9) | 1,901,000 | 0.32 |
+| Seoul, Climate Card | 700,000 activated cards, January 2025 | 1,348,000 | **0.52** |
+
+Seoul has no count of monthly charges in month 9 or later, so its holders decide; the growth of the cumulative charges would give about 850,000 a month (0.63). Other readings (Portugal 54,000 as the mean of the year, Hungary 809,000 as the mean of 2024, about 100,000 active users in Slovenia) change the number of hits by one at most.
+
+**(b)** Madrid 2009: passes -10.6 % less the trend, prediction -2.5 %: direction right, four times as large, in a year of recession and of a new card that made a pass valid for 30 days from its first use. Reported only: Madrid 2013 on 2011 +0.7 % less the trend (-1.8 predicted), Mannheim 2015 +1.2 % (-1.9 predicted).
+
+**(c)** Error in points a year, model less record: Israel -0.51 and +0.14, Taiwan -1.93 and +1.43, Amtrak -0.85, Serbia 2009 to 2014 +0.86, South Korea 1994 to 1999 +4.83 (the crisis of 1998 lies in the window). Without South Korea the mean is 0.93, still above the limit. A guess with the people alone has 2.34. **The Netherlands dropped out**: Eurostat has no person-km for 2014 in the named series. The sum of its quarters gives -0.7, the reports of the Commission +1.9 % a year against +2.2 predicted; the test fails with either. Out by the rules, for information: Serbia 2014 to 2019 +9.96, South Korea 1999 to 2004 +2.47 and 2004 to 2009 +2.16.
+The program stopped once at an empty line for the Netherlands in the file of outcomes; a copy that skips empty lines gave the result, nothing else was changed.
+
+**R5** by group:
+
+| Group | Right signs | Slope [90 %] |
+|---|---|---|
+| known, 14 (13 of them cuts from 9 to 45 %) | 10 | 1.21 [0.05, 2.26] |
+| new, 43, all rises | **22** | 0.34 [0.04, 0.62] |
+| of these national railways, 14 | 9 | 0.57 [-0.17, 1.39] |
+| United States, 18 | 7 | 0.15 [-0.13, 0.44] |
+| other networks, 11 | 6 | 0.29 [-0.22, 0.52] |
+
+This is no narrow miss: a true law passes in 84 of 100 cases by the estimate of 17.3, and 22 of 43 is chance. Looked at afterwards, and so no test: the 21 rises of 20 % and more do no better (10 right) than the smaller ones (12 of 22), and events that touch the years 2008 to 2011 (14 of 27) no worse than the others (8 of 16). The law expects -5.7 % in the median event, the record has -1.0 %.
+Limits of the comparison: prices of the single ticket and the monthly pass stand for the mean fare in many US events; the comparison agencies may have had steps that were not found, which pulls the effect to zero; people and income of the cities are not in the US figures.
+
+### 17.9 Verdict: everything stays off
+
+(a), (c) and R5 failed, (b) is open. By 17.7 `passengers`, `tickets.enabled` and `state_tickets.enabled` stay off. No constant was changed. Every new outcome is spent now.
+
+### 17.10 Diagnosis for a seventh round
+
+These patterns were seen after the fact. They are ideas to test on other cases, not findings.
+
+1. **The reach is wrong in both directions, and price tells which.** Free tickets lie far above the model in three of four cases (2.1, 4.1, 3.9 times; Berlin 2019 in 16.8: 2.0), because `M = 2.489 x share of public transport` caps those who may hold one. A free card is taken by people who hardly ever travel; it needs no reach. Tickets with a price lie below it in all four cases (0.29, 0.32, 0.44, 0.52). In Hungary and Seoul the level came from the Austrian states; in Portugal and Bari the count before was very small, and the response to a cut of 59 and 92 % came out too strong. One factor of two cannot cover an error that has a sign. A next form needs two laws: registration for a free card, and purchase of a paid one, with a level that does not come from Austria alone and a response that flattens for deep cuts.
+2. **The response to a price that rises is weaker than the law, in travel.** The slope is a third for rises and about one for cuts, but the two sets differ in more than the sign (railways after 2019 against cities before it). An asymmetric law is a guess until it is tested on cuts and rises of the same networks. For passes almost nothing is known: over two rounds six observations, two with the right sign, most of them smaller than the noise.
+3. **The railway needs more than people, trains, income and fares.** The errors go both ways and are largest where a crisis, a rival line or a new timetable falls into the window. The limit of 0.7 points a year was met by Israel only. That the Austrian record is met (R2, R3) says less than it seems: the elasticity of the trains was fitted with the Austrian years 2004 to 2015.
+4. **The size of R4 rests on one source.** The effect of the national ticket (+7.5 %) is fitted to the Court of Audit and checked by nothing unseen.
+
+**What can go on without these laws:** the recorded tickets with their recorded holders need none of (a) and (b), but their effect on travel needs the coupling, and that fails with (c) and R5. The honest alternative is to show the holders, prices and public money of the recorded tickets as history, without any effect on travel. That is a new goal and needs a decision of the owner.
+
+**What a request of the owner would add** (no letter was sent): SBB or Alliance SwissPass, GA and Halbtax at the end of 2008 to 2010 (two cases for (b), since the windows of the four steps overlap); the Verkehrsverbund Rhein-Neckar, its price releases for 2015 and 2016 (one case, though its outcome is read now); the Toronto Transit Commission, Metropass sales 2005 to 2009; Carris, prices and sales of passes 2010 to 2012; the operators in Dresden and Cologne, price history; Ticino, the sales report Arcobaleno 1997 to 2010 (its page refuses programs); Lisbon, passes sold in 2018. With all of them (b) would have about five cases.

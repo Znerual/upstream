@@ -369,7 +369,7 @@ A view must say:
 - The travel of the years before 2024 grows too slowly against the record.
 - A fault on a single line is drawn, not predicted.
 - A line that opened after the base year has no single number of persons: one of the two tests on new lines failed.
-- Railway travel grows by 8.7 % from 2015 to 2019 (record 9.5 %) and by 13.2 % from 2008 to 2015 (16.8 %). The test on fares abroad failed: direction right in 10 of 14 steps, 11 needed (`klimaticket.md`, section 16).
+- Railway travel grows by 8.7 % from 2015 to 2019 (record 9.5 %) and by 13.2 % from 2008 to 2015 (16.8 %). The test on fares abroad failed: direction right in 10 of 14 steps, 11 needed, and on a wider set in 32 of 57, 45 needed (`klimaticket.md`, sections 16 and 17). In five countries that were never used for a fit the railway misses the record by 1.7 points a year on average (0.7 allowed).
 
 **National ticket** (`[tickets]` in `passengers.toml`, **off**, needs the coupling; method, tests and limits: `docs/research/klimaticket.md`). The law `national_ticket` has its price as level, 0 to 2,500 EUR a year in prices of 2020; 2,510 means no ticket.
 It is offered only with the switch (law window, "Public transport"). The recorded ticket comes into force by itself in winter 2022 and follows the recorded prices until the player changes it; a campaign that begins later has it from the start. The other camps neither propose nor repeal it.
