@@ -30,8 +30,9 @@
 #
 # Environment: GATE_THREADS (threads of a run: 3, in a set 1), CARGO_BUILD_JOBS (4), and the store: UPSTREAM_GATE_CACHE, _GB, _DAYS, _RUNS, _PROGRAMS.
 set -uo pipefail
+{ # Read as a whole before it runs: a merge that changes this file does not reach a set that is playing.
 root="$(cd "$(dirname "$0")/.." && pwd)"
-usage() { sed -n '2,37p' "$root/scripts/campaign_cache.sh" >&2; exit 2; }
+usage() { sed -n '2,31p' "$root/scripts/campaign_cache.sh" >&2; exit 2; }
 command="${1:-}"
 shift || true
 [[ "$command" == set ]] && threads="${GATE_THREADS:-1}"
@@ -202,3 +203,5 @@ wait
 prune
 echo "$which_set, seeds $seeds: $((SECONDS - start)) s, results in $out"
 [[ ! -e "$failed" ]]
+exit
+}

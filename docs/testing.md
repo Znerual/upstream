@@ -219,6 +219,17 @@ With main kept by `warm` or by another gate it took 1138 s after a merge that ch
 with nothing to compile (2026-12-26, load 13 to 19; the slow tier had grown to 191 to 208 s by then).
 With the short flood record of the sediment test the slow tier takes 41 to 54 s (2026-12-27, load 8 to 15).
 
+With the store of campaigns (2026-12-28, load 17 to 30, 3 threads, an empty store at the start):
+
+| Run | Identity | Whole merge tier |
+|---|---|---|
+| store empty, branch with the sources of main | 675 s: program of main 276 s, campaigns 36 + 232 + 128 s | 1,613 s with everything to compile (sum of two runs: 938 s, whose identity stopped at once on a fault of the new script, and the 675 s) |
+| the same head again | 3 s | 288 s |
+| the branch changes `sim/`, main in the store | 592 s: program 196 s, campaigns 43 + 244 + 106 s | not measured |
+
+Of the 232 and 244 s about 180 s are the flood record. The script before the store plays the campaigns of the branch at every gate: 173 s at the least load, median
+473 s. The states of the three campaigns equal those that the older script keeps for the same commit of main, byte by byte.
+
 Add for compiling after an edit about 2 minutes for the library and the tests, and about 130 s for the flood record of the Austria
 package when the sources of the library changed. When nobody has played this commit of main with this package yet, main is built and
 played too, with its own flood record; a new export of the package counts as a new package. Each option of the identity costs one

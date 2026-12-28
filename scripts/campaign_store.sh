@@ -38,7 +38,7 @@ discard() { local to; to="$(mktemp -d "$store/tmp/old.XXXXXX")" && mv "$1" "$to/
 locked() {
     local name="$1" start=$SECONDS
     shift
-    ( flock -n 9 || { flock 9; echo "waited $((SECONDS - start)) s for another run of the store ($name)"; }
+    ( flock -n 9 || { flock 9; ((SECONDS - start < 2)) || echo "waited $((SECONDS - start)) s for another run of the store (${name:0:20})"; }
       "$@" ) 9> "$store/locks/$name.lock"
 }
 open_store() { mkdir -p "$store"/{programs,runs,records,locks,tmp} && how="$(how_built)"; }
