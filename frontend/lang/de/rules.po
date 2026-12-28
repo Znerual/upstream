@@ -4608,6 +4608,30 @@ msgid "The government loses the election. Others now decide on laws and money."
 msgstr "Die Regierung verliert die Wahl. Über Gesetze und Geld entscheiden nun andere."
 
 #: regions/common/news.toml
+msgid "Election: {name} is to form the government"
+msgstr "Wahl: {1} soll die Regierung bilden"
+
+#: regions/common/news.toml
+msgid "The party has {size} % of the votes"
+msgstr "Die Partei hat {1} % der Stimmen"
+
+#: regions/common/news.toml
+msgid "The economy, the wear of office and much that nobody can name decided the vote. Water policy counted for little."
+msgstr "Die Wirtschaft, die Abnützung im Amt und vieles, was niemand benennen kann, haben die Wahl entschieden. Die Wasserpolitik zählte wenig."
+
+#: regions/common/news.toml
+msgid "The country has voted: {name} leads the next government"
+msgstr "Das Land hat gewählt: {1} führt die nächste Regierung"
+
+#: regions/common/news.toml
+msgid "{size} % of the votes went to the party"
+msgstr "{1} % der Stimmen gingen an die Partei"
+
+#: regions/common/news.toml
+msgid "Talks on partners and offices begin. Who runs the water administration depends on them."
+msgstr "Gespräche über Partner und Ämter beginnen. Davon hängt ab, wer die Wasserverwaltung führt."
+
+#: regions/common/news.toml
 msgid "In force: {name}"
 msgstr "In Kraft: {1}"
 

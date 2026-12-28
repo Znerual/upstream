@@ -19,13 +19,14 @@ use crate::rng;
 use crate::state::CountryState;
 use crate::summary::SeasonSummary;
 use crate::turn::Event;
+use crate::voters::coupling;
 use rules::{AttentionRules, Kind, Rules};
 use upstream_sim::water_use::allocate::Sector;
 
 /// Mixed into the seed of the campaign.
 const STREAM: u64 = 0x4E45_5753_2026_1225;
 /// The kinds of news that the code can write; the table has the texts of each.
-pub const KINDS: [&str; 18] = [
+pub const KINDS: [&str; 19] = [
     "flood",
     "shortage",
     "shortage_end",
@@ -35,6 +36,7 @@ pub const KINDS: [&str; 18] = [
     "entry",
     "election_won",
     "election_lost",
+    "election_held",
     "law",
     "repeal",
     "crisis",
@@ -299,6 +301,19 @@ fn choose(k: &Kind, items: &[Item], size: f64, goes_on: bool) -> u32 {
     fitting.min_by_key(|i| used(*i)).unwrap_or(0) as u32
 }
 
+/// The party that forms the government after the last national election, with its percent of the votes.
+fn leading(cfg: &Config, st: &CountryState) -> Option<Fact> {
+    let s = st.elections.as_ref()?;
+    let h = s.last_national()?;
+    let party = coupling::name(cfg.voters.as_ref()?, s, h.head, h.at);
+    Some(named(
+        "election_held",
+        100.0 * h.result[h.head],
+        1,
+        party.to_string(),
+    ))
+}
+
 /// The facts of the season.
 fn facts(
     cfg: &Config,
@@ -328,6 +343,8 @@ fn facts(
             Event::UseRestrictions { saving } => out.push(fact("drought", 100.0 * saving)),
             Event::PolicyInForce { id } => laws.push(law(id)),
             Event::PolicyRepealed { id, .. } => repeals.push(law(id)),
+            // With real parties the news name who forms the government: whether the player's party does is no news of the country.
+            Event::Election { .. } if st.elections.is_some() => out.extend(leading(cfg, st)),
             Event::Election { won, approval, .. } => {
                 let kind = if *won {
                     "election_won"
