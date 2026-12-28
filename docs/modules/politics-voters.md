@@ -501,6 +501,72 @@ Once, when the CC0 release of ParlGov can be downloaded (Harvard Dataverse, week
 4. `cargo run --release -p upstream-game --example voters_entry -- regions/common data/politics/panel test | tee data/logs/voters-entry-test.log` prints K1 to K4, or "NOT JUDGED". In that case nothing is decided and the test waits.
 5. Record the output here and in a validation entry, whatever it says. With K1 to K4 passed, set `elections = true` under `[coupling]` in `regions/austria/voters.toml`.
 
+### 15.5 Amendment: the test elections come from another source (2026-12-28, committed before any result was collected)
+
+**Why.** The first release of ParlGov with elections after 2023-11-04 is the release of 2026 (doi:10.7910/DVN/CZFMNF, CC0, in the archive since 2026-12-15, data to 2026-12-11). Harvard Dataverse answers programs with a check for robots, which this project does not go round. (The release of 2024, which section 15.4 also had in mind, ends in June 2023 and holds no test election.) The owner asked for other sources.
+
+**What does not change.** The frozen files (`git diff 4ce32ecd -- regions/common/voters_panel.toml regions/common/voters_entry.toml` prints nothing), the program `voters_entry test`, the criteria K1 to K4, the least numbers of a judgement (20 elections, 15 countries, 80 values), the 36 countries, Austria reported apart, one run. Only the source of the elections after June 2023 changes.
+
+**What the author knew.** The dates of the elections were looked up. No result was collected, and none was compared with an output of the model. As before, the author knows results in outline from general knowledge, so the rules below follow the published coding rules of ParlGov wherever there is one, and leave no choice by hand where possible.
+
+**Second check.** The test on the ParlGov release of 2026 may still be run, once, when somebody has downloaded it. It is reported beside this one. This test decides the switch; if the second one fails a criterion that this one passed, the owner is told and decides.
+
+**Period and elections.** National parliament (lower house), after 2023-11-04, to 2026-12-28. 32 elections of 27 countries are expected, and Austria 2024. The date is the last day of the vote (France: of the second round, with the votes of the first; Lithuania: of the first round), as in ParlGov.
+
+| Source: the authority that publishes the official result | Elections |
+|---|---|
+| Netherlands, Kiesraad | 2023-11-22, 2025-10-29 |
+| Portugal, Ministry of the Interior (SGMAI) or National Election Commission | 2024-03-10, 2025-05-18 |
+| Croatia, State Electoral Commission | 2024-04-17 |
+| Belgium, Federal Public Service Interior | 2024-06-09 |
+| Bulgaria, Central Election Commission | 2024-06-09, 2024-10-27, 2026-04-19 |
+| France, Ministry of the Interior (data.gouv.fr) | 2024-07-07 |
+| United Kingdom, House of Commons Library or Electoral Commission | 2024-07-04 |
+| Lithuania, Central Electoral Commission | 2024-10-13 |
+| Japan, Ministry of Internal Affairs and Communications | 2024-10-27, 2026-02-08 |
+| Ireland, Houses of the Oireachtas or Department of Housing | 2024-11-29 |
+| Iceland, Statistics Iceland or National Electoral Commission | 2024-11-30 |
+| Romania, Permanent Electoral Authority or Central Electoral Bureau | 2024-12-01 |
+| Germany, Federal Returning Officer | 2025-02-23 |
+| Canada, Elections Canada | 2025-04-28 |
+| Australia, Australian Electoral Commission | 2025-05-03 |
+| Norway, Directorate of Elections | 2025-09-08 |
+| Czechia, Czech Statistical Office | 2025-10-04 |
+| Slovenia, State Election Commission | 2026-03-22 |
+| Denmark, Statistics Denmark or Ministry of the Interior | 2026-03-24 |
+| Hungary, National Election Office | 2026-04-12 |
+| Cyprus, Ministry of the Interior | 2026-05-24 |
+| Malta, Electoral Commission | 2026-05-30 |
+| Sweden, Election Authority | 2026-09-13 |
+| Latvia, Central Election Commission | 2026-10-03 |
+| Israel, Central Elections Committee | 2026-10-27 |
+| New Zealand, Electoral Commission | 2026-11-07 |
+| Spain, Ministry of the Interior or Central Electoral Board | 2026-11-29 |
+
+**History.** The elections, cabinets, parties and families to June 2023 come from the ParlGov release of 2024 (CC0; the files of the repository `datasets/parlgov` with their checksums). Four elections between it and 2023-11-04 are needed as last results or for the families abroad and are collected in the same way: Spain 2023-07-23, Luxembourg 2023-10-08, New Zealand 2023-10-14, Switzerland 2023-10-22. They are not judged. Slovakia and Poland 2023 are left out, because no value of the test depends on them. Austria comes from the table of the game.
+
+**Licence.** A source is used when it states an open licence that allows commercial use, or when the result is an official text that the law of the country leaves free, or from Wikidata (CC0). If the authority cannot be reached or refuses programs, another official body of the country or Wikidata is used for the same official figures. An election without such a source is left out, and so is the next one of its country, whose last result would be missing. The licence decides this, never the result. Wikipedia is used to find sources only.
+
+**Rules for the votes** (codebook of ParlGov 2024, "Elections"):
+
+1. Percent of the valid votes. Mixed systems: votes for lists. Constituency systems: votes for the candidates of a party; first preferences; first round. Where the authority gives votes only, the share is computed.
+2. A list is recorded with at least 1.0 percent of the votes, or with two seats, or with one seat if it had an earlier result in ParlGov, or if it is the largest list without a seat and had an earlier result. Everything else, blank options and independent candidates included, falls to `other`.
+3. A party keeps its entry in ParlGov under a new name or as legal successor. After a merger or a split the largest predecessor's entry goes on when that party had at least 75 percent of the votes of all predecessors at the last election (merger), or with the part that keeps the organisation (split). Every other part is a new party.
+4. An alliance or joint list is one entry with all its votes, as in ParlGov. If it continues an alliance of the last election in ParlGov (most of the same parties), it keeps that entry. Else it takes the entry of its strongest member: the most seats won at this election, or, where the seats of the members are not published, the most votes at the last election. Votes are never divided by hand.
+5. France: the labels of the ministry are the lists. A label that existed in 2022 keeps the entry it has in ParlGov; a new label goes by rule 4.
+
+**Rules for the family.** An entry of ParlGov keeps its family. A new party gets the family of the largest predecessor under rule 3, if it comes from a merger. Else, in this order, the first that applies:
+
+1. Its European party, or without one its group in the European Parliament: PES soc; EPP chr; ALDE, EDP and Renew lib; Greens eco; PEL, ELA and The Left com; ID, Patriots, ESN nat; ECR nat if step 2 gives nat, else chr. EFA and the Christian movement ECPM: other and chr.
+2. The statements "political ideology" and "political alignment" in Wikidata on the day of collection. Each counts for one family by the words in its English label, in this order: *green, ecolog, environment* eco; *communis, marx, trotsky, socialis, left-wing populis, anti-capital, far-left* com, but *democratic socialism* soc; *social democra, labour, centre-left* soc; *nationalis, right-wing populis, national conserv, far-right, radical right, anti-immigration, identitarian, fascis* nat, but *left-wing nationalism* com and *civic nationalism* none; *christian, conservati, centre-right* chr; *liberal, libertarian* lib. The family with the most statements counts; on a tie the first in the order nat, com, eco, soc, chr, lib. *National liberalism* counts as nat by its word, *liberal conservatism* as chr.
+3. None: `other`.
+
+Agrarian, regional, ethnic and single-issue parties are `other` as in ParlGov when no step above gives a family.
+
+**Rules for the cabinets** (codebook, "Cabinets"): a new cabinet begins with an election, a new head of government or a change of the parties. Caretakers (resigned, dismissed, technical until an election) do not count, as in section 12. Parties that only support a cabinet are not in it. A head of government without a party has no camp. Source: Wikidata or the page of the government.
+
+**Data problems.** Errors of the table that are found before the run are corrected and written down. After the run nothing is corrected without saying so, with both results.
+
 ## 16. Elections of the game by the model (built 2026-12-27, off)
 
 Switch: `[coupling] elections` in `regions/<region>/voters.toml`. Rules: `regions/common/voters_coupling.toml`. Code: `voters/coupling.rs`, `voters/president.rs`, `politics/formation.rs`. State: `CountryState::elections`, absent when off. Report: `TurnResult::elections`.
