@@ -90,7 +90,7 @@ base = 0.00998
 per_degree_day = 0.0000271
 most_degree_days = 529.0
 years = 10
-status = "measured"
+status = "derived"
 source = "Own regression: monthly electricity consumption of 20 European countries, May to September 2008 to 2020 (Eurostat nrg_cb_em, CC BY 4.0), on the cooling degree days of Eurostat (nrg_chdd_m): 0.0165 + 0.000074 C, C at most 320. Eurostat's degree days of Austria are 0.605 of those of the game (2005 to 2023, r 0.99), so both constants are converted. Tested once on 2021 to 2026: the law has a smaller error than one response for all countries, and the daily load of Austria (energy-charts.info, CC BY 4.0) rises by 1.28 times the value of 2015 to 2019. The constants stay those of the freeze and are rather low."
 
 # Heat pumps after the record: their electricity for room heating joins the part of the consumption that follows the heating
