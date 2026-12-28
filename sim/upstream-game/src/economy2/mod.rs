@@ -83,6 +83,8 @@ pub struct Economy2 {
     pub renewal: costs::Renewal,
     /// Rules of the transport links (`transport.toml`); read only with the coupling `transport`.
     pub transport: Option<TransportRules>,
+    /// Renewal works on the lines (`transport_works.toml` of the region); `None` without them or with their switch off.
+    pub works: Option<transport::works::WorksRules>,
     /// Rules of the passenger travel (`passengers.toml`); read only with the couplings `transport` and `passengers`.
     pub passengers: Option<PassengerRules>,
     /// `None` until a package with `economy/` is loaded, and always when the region or the run does not want the model.
@@ -467,6 +469,7 @@ impl Economy2 {
                 country,
                 renewal,
                 transport: None,
+                works: None,
                 passengers: None,
                 model: None,
             }
@@ -477,6 +480,14 @@ impl Economy2 {
     pub fn with_transport(mut self, common: &str) -> Result<Self, String> {
         if self.rules.couplings.transport.get() && !common.is_empty() {
             self.transport = Some(transport::rules::parse(common)?);
+        }
+        Ok(self)
+    }
+
+    /// Reads the rules of the renewal works on the lines of a region when the coupling `transport` is on (empty text = none).
+    pub fn with_works(mut self, region: &str) -> Result<Self, String> {
+        if self.transport.is_some() {
+            self.works = transport::works::parse(region)?;
         }
         Ok(self)
     }
@@ -510,6 +521,9 @@ impl Economy2 {
                 Transport::load(&links, rules.clone())
                     .and_then(|t| model.join_transport(t))
                     .map_err(|e| format!("transport: {e}"))?;
+                if let Some(t) = &mut model.transport {
+                    t.works.clone_from(&self.works);
+                }
                 // A package without these tables plays without passenger travel.
                 if let (Some(rules), Some(t)) = (&self.passengers, &model.transport)
                     && links.join("passengers").is_dir()
@@ -1228,7 +1242,15 @@ pub fn step(
         let state = s
             .transport
             .get_or_insert_with(|| ClosureState::new(s.names_seed ^ STREAM.rotate_left(41)));
-        t.season(state, st.season as i32, &summary.transport, size, crowding)
+        let of_year = st.season_of_year() as usize;
+        t.season(
+            state,
+            st.season as i32,
+            of_year,
+            &summary.transport,
+            size,
+            crowding,
+        )
     });
     if lines.is_none() {
         s.transport = None;

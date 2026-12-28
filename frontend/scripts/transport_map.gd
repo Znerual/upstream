@@ -250,6 +250,16 @@ static func slowed_list(data: Dictionary) -> Array:
 	return out
 
 
+## The renewal works of a season, the largest first: `[link, entry of its works]`.
+static func works_list(data: Dictionary) -> Array:
+	var out := []
+	for l in data.get("links", []):
+		for w in l.get("works", []):
+			out.append([l, w])
+	out.sort_custom(func(a, b): return a[1]["value_meur"] > b[1]["value_meur"])
+	return out
+
+
 ## Lines that snow blocked for hours.
 static func blocked_count(data: Dictionary) -> int:
 	return data.get("links", []).filter(func(l): return not l.get("blocked", []).is_empty()).size()
