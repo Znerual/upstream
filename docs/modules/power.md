@@ -311,3 +311,30 @@ plants keep the shares of the last year, the other plants the mean of three. In 
 **Power.** Of the eight hindcasts H1 passes in 3 (limits: Styria before 2013, Carinthia in the dry year 2017), S1 in 7, S2 in 4 (0.74 to 0.89 of the state years), all of them with a last year of 2013 or later, and H2, S3 in all, S5 (one year, 2024) in 5 of 7. All rules together would hold in one hindcast of eight. So the test is hard to pass; the limits are those of 7.4 and are not changed for it.
 
 If the form passes, the constants of the game come from the same program with the last year 2025 (hydropower 2023, the end of the simulated record).
+
+### 7.7 Result of the second test (freeze `667015d2`, one run) and decision
+
+| Rule | Result | Met |
+|---|---|---|
+| H1 | Carinthia 12.2 %, the others 1.4 to 3.9 % (limit 12) | **no** |
+| H2 | 165 against 267 GWh | yes |
+| S1 | 635 GWh a year; Vienna 1,545 (limit 1,500) | **no** |
+| S2 | 48 of 54 (89 %) | yes |
+| S3 | 635 against 672 GWh | yes |
+| S4 | largest state 5.3 % | yes |
+| S5 | 2025: 805 GWh (limit 1,000), 7 of 9 right | yes |
+
+Both misses are narrow, and both count. **The states after the record are not built.** All state years of the record are now spent: a third form could only be tested on 2026 and later.
+
+**Built** (switch `enabled` in `regions/austria/power_regions.toml`, on):
+
+- `sim/upstream-game/src/power_regions.rs`: the shares of the record applied to the seasons played, and the flow over each border with the constants of the first freeze. After 2024 the border flows start from that year; the test covers that case only as B3 (1,082 GWh a year from a record five years old at most).
+- `sim/upstream-godot/src/power_regions.rs`: `UpstreamActions.power_regions()` and `power_unit_states()`. The figures are worked out from the saved seasons when the window asks (27 microseconds), so nothing is added to a season or a save, and a save made before shows them at once.
+- `frontend/scripts/energy_regions.gd`: the section "Federal states and borders" of the Energy window, and the balance of the states as colours on the map. Before 2005 and after 2025 the window says why there are no states, before 1990 why there are no borders. Packages of a catchment have no section.
+- Tables: `power_states.csv` and `power_borders.csv` in `regions/austria`, written by `pipeline/power_regions.py tables`.
+
+**Links.** Hydropower and consumption come from the season's mix, so weather, the economy and laws act on the states and borders through it; the player's plants and parks count in their own state. The cooling water of power stations (`water-use.md`, Works) has no link: a station short of water
+does not lower the thermal generation of the mix, and the split of thermal generation follows the record. Nothing acts back from the states or borders on the game.
+
+**Game against the record** (Austria from 1988 without decisions; no rule). Hydropower of a state is 178 GWh a year off in the mean of 2005 to 2025 (4 % in every state, the error of the country's total), its balance 169 GWh. The flow over a border is 83 GWh a year off in the mean of 1990 to 2024
+(Germany 201), which is the error of the net import of the country alone, because the year of each border is the record.
