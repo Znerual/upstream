@@ -81,6 +81,7 @@ mod quality_cmd;
 mod rain_cmd;
 mod sediment_cmd;
 mod transport_cmd;
+mod unit_days;
 mod unit_flow;
 mod waterbodies_cmd;
 mod weather_cmd;

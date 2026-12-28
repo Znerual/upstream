@@ -127,6 +127,53 @@ pub struct AutoReference {
     pub sum_m3s: Vec<f64>,
 }
 
+/// Exponent of the mean flow velocity on the discharge at a station, `v ~ Q^m`, `m = 0.34` (Leopold and
+/// Maddock 1953, USGS Professional Paper 252, average at-a-station relations, with width `b = 0.26` and
+/// depth `f = 0.40`).
+pub const STATION_VELOCITY_EXPONENT: f64 = 0.34;
+
+/// Steps per day of a local store whose velocity follows its flow.
+const LOCAL_STEPS: usize = 6;
+
+/// One day of the local store of a reach: `storage_m3` takes `runoff_m3` evenly over the day and gives
+/// back the returned volume, m3. `k_s` is the storage coefficient (length over the velocity of the
+/// parameter set). With `exponent = 0` or no reference flow the store is linear. Otherwise the velocity
+/// grows with the store's outflow, `v = v_set (Q / Q_ref)^m`, so `S = k Q_ref^m Q^(1-m)`: a flood leaves
+/// the hillslopes and small channels faster than the mean flow does. The store is solved in
+/// [`LOCAL_STEPS`] steps, each linear with the coefficient `S / Q` of its start (after half its inflow),
+/// so it never falls below zero and keeps the water exactly.
+pub fn local_store_day(
+    storage_m3: &mut f64,
+    runoff_m3: f64,
+    k_s: f64,
+    exponent: f64,
+    reference_m3s: f64,
+) -> f64 {
+    let linear = |s0: f64, inflow: f64, k: f64, dt: f64| {
+        let decay = (-dt / k).exp();
+        let s1 = s0 * decay + inflow / dt * k * (1.0 - decay);
+        (s0 + inflow - s1).max(0.0)
+    };
+    if exponent <= 0.0 || reference_m3s <= 0.0 {
+        let out = linear(*storage_m3, runoff_m3, k_s, DAY_S);
+        *storage_m3 = *storage_m3 + runoff_m3 - out;
+        return out;
+    }
+    let m = exponent.min(0.9);
+    let dt = DAY_S / LOCAL_STEPS as f64;
+    let inflow = runoff_m3 / LOCAL_STEPS as f64;
+    let mut total = 0.0;
+    for _ in 0..LOCAL_STEPS {
+        // Q / Q_ref = (S / (k Q_ref))^(1/(1-m)), so S / Q = k (S / (k Q_ref))^(-m/(1-m)).
+        let relative = (*storage_m3 + 0.5 * inflow) / (k_s * reference_m3s);
+        let k = k_s * relative.clamp(1e-3, 1e6).powf(-m / (1.0 - m));
+        let out = linear(*storage_m3, inflow, k.max(1.0), dt).min(*storage_m3 + inflow);
+        *storage_m3 = *storage_m3 + inflow - out;
+        total += out;
+    }
+    total
+}
+
 /// Exchanges of one reach on one day besides its local runoff.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ReachInput {
@@ -440,12 +487,17 @@ impl RiverNetwork {
                 // reservoir with the calibrated velocity (hillslope and small channels), before
                 // it joins the channel; the channel carries the water from upstream.
                 let k = (reach.length_km * 1000.0 / reach_velocity_ms.max(1e-6)).max(1.0);
-                let decay = (-DAY_S / k).exp();
-                let s0 = self.local_store_m3[i];
-                let s1 = s0 * decay + runoff / DAY_S * k * (1.0 - decay);
-                let out = (s0 + runoff - s1).max(0.0);
-                self.local_store_m3[i] = s0 + runoff - out;
-                runoff = out;
+                let (exponent, reference) = self.channel.as_ref().map_or((0.0, 0.0), |c| {
+                    let q = c.local_reference_m3s.get(i).copied().unwrap_or(0.0);
+                    (c.local_exponent, q)
+                });
+                runoff = local_store_day(
+                    &mut self.local_store_m3[i],
+                    runoff,
+                    k,
+                    exponent,
+                    reference,
+                );
             }
             let local = runoff + input.return_m3.max(0.0) + input.boundary_m3.max(0.0);
             let routed_in: f64 = if any_routed {
@@ -612,6 +664,14 @@ impl RiverNetwork {
     pub fn set_local_store(&mut self, on: bool) {
         if let Some(c) = self.channel.as_mut() {
             c.local_store = on;
+        }
+    }
+
+    /// Sets the exponent of the velocity of the local stores on their flow ([`local_store_day`]); nothing
+    /// without [`RiverNetwork::set_channel_routing`].
+    pub fn set_local_exponent(&mut self, exponent: f64) {
+        if let Some(c) = self.channel.as_mut() {
+            c.local_exponent = exponent.max(0.0);
         }
     }
 

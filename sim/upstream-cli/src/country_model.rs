@@ -1001,6 +1001,8 @@ pub(crate) struct Inputs {
     /// The own runoff of every routed reach passes its local store first (`--local-store 1`,
     /// `river::RiverNetwork::set_local_store`).
     local_store: bool,
+    /// Exponent of the velocity of the local stores on their flow (`--local-store-exponent`, `river::local_store_day`).
+    local_exponent: f64,
     /// The basin-wide glacier layer and the land parameters of its donor.
     glaciers: Option<(upstream_sim::glacier_layer::GlacierLayer, BasinParams)>,
     /// Weather of the units with ice when the glacier donor selects the radiation model.
@@ -1245,6 +1247,7 @@ pub(crate) fn load_inputs(
         )
         .filter(|&a| a > 0.0),
         local_store: options.get::<u8>("local-store", DEFAULT_LOCAL_STORE)? != 0,
+        local_exponent: options.get("local-store-exponent", 0.0)?,
         glaciers,
         glacier_weather,
         boundaries,
@@ -1420,6 +1423,7 @@ impl Inputs {
                 .collect();
             model.river.set_channel_routing(Some(a), &outlet);
             model.river.set_local_store(self.local_store);
+            model.river.set_local_exponent(self.local_exponent);
         }
         let positions: Vec<(f64, f64)> = units.iter().map(|&u| net.positions_km[u]).collect();
         crate::attach_hourly(&mut model, self.hourly.as_ref(), &positions);
@@ -1904,6 +1908,14 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         .0
         .contains_key("unit-flow-out")
         .then(|| crate::unit_flow::UnitFlow::new(&net.upstream_km2));
+    // Daily water of every unit (`--unit-days-out DIR`).
+    let mut unit_days = (options.0.get("unit-days-out"))
+        .map(|dir| {
+            let area = net.reaches.iter().map(|r| r.area_km2).collect();
+            crate::unit_days::UnitDays::new(dir, area)
+        })
+        .transpose()?;
+    model.basin.record_units = unit_days.is_some();
     let storage_out = options.0.get("reservoir-storage").cloned();
     let mut body_storage = vec![[0.0f64; 12]; net.reaches.len()];
     let mut body_capacity = vec![0.0f64; net.reaches.len()];
@@ -1947,6 +1959,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
                 s.push(d.sediment.as_ref().map_or(0.0, |x| x.outflow_t[g.unit]));
             }
         }
+        if let Some(out) = unit_days.as_mut() {
+            out.day(&d)?;
+        }
         outlet.push(d.outflow[main_outlet]);
         if let Some(flow) = unit_flow.as_mut() {
             let karst = model.basin.karst.as_ref();
@@ -1981,6 +1996,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             }
             body_days[m] += 1;
         }
+    }
+    if let Some(out) = unit_days {
+        out.finish()?;
     }
     if let Some(p) = &peaks {
         p.write(
