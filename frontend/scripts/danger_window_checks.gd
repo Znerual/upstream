@@ -221,8 +221,9 @@ func _figures() -> void:
 	for part in ["on %s of the days of the regions against %s in" % high, "on %s against %s, and" % later_four, "on %s against %s." % last_four]:
 		_check(DangerPanel.HIGH_SHARE.contains(part), "danger: the details do not say \"%s\"" % part)
 	var great: Array = table.get("Avalanches in South Tyrol, never used before: winters compared; greatest winters with less than half of the recorded number", ["", ""])
-	for part in ["19 winters", "in six of the seven greatest winters"]:
-		_check(DangerPanel.EVENTS_NOTE.contains(part) and great == ["19", "6 of 7"], "danger: the details do not say \"%s\"" % part)
+	var north: Array = table.get("Avalanches in Norway, never used before: winters compared; greatest winters with less than half of the recorded number", ["", ""])
+	for part in ["19 winters in South Tyrol", "33 winters in Norway", "six of the seven greatest winters in South Tyrol", "two of the seven in Norway"]:
+		_check(DangerPanel.EVENTS_NOTE.contains(part) and great == ["19", "6 of 7"] and north == ["33", "2 of 7"], "danger: the details do not say \"%s\"" % part)
 	for part in ["level 2 on %s of" % near[1].get_slice(";", 0), "level 3 on%s and" % near[1].get_slice(";", 1), "another level on%s." % near[1].get_slice(";", 2)]:
 		_check(DangerPanel.BETWEEN.contains(part), "danger: the details do not say \"%s\"" % part)
 

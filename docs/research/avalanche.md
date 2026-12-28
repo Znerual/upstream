@@ -1898,3 +1898,165 @@ The gain in Tyrol (0.63 against 0.55) did not carry over the main ridge. Looked 
 about 55 %. The snow cover there is thinner (0.7 against 1.25 m on days at level 2), and the bulletins give level 3 at half the new snow. The trees learned the snow of Tyrol. The present law stays, and it too gives level 3 or 4 much too rarely in South Tyrol. The **winter 2026/27 stays closed** for a later round.
 
 **Consequences.** The release law draws avalanches in the game, for information (switch `events`). Closures keep the snow rule, damages and level stay as they are. The records of the register, of the Sustenstrasse and of the levels of South Tyrol are spent. The older spent records (Swiss winters, Arlberg railway) were not run again with the new law.
+
+## 32. Great winters, closures by day, damages: diagnosis and protocol, fixed before the tests (2026-12-28)
+
+### What was seen when this was written
+
+- **Norway, register of slides (NVE):** the file was downloaded and only its form was read: 15,219 snow avalanches without the observations of regObs, the number of rows by precision of the time, precision of the place, institution and kind of damage (buildings 999, railway 510, other 1,200, any year). **No year, no month, no place.**
+- **British Columbia, closures (DriveBC):** the lines were split into two halves by map cell in an earlier work of another branch. Of the *fit half* everything was read. Of the *test half* only published totals are known: 1,658 closures in 20 years, more closures for blasting after 2015. No date and no count by winter or by line.
+- **All other records are spent:** Austrian cadastre, register of South Tyrol, Sustenstrasse, Arlberg. The winter 2026/27 of the bulletins was not opened.
+
+### Great winters: the cause is not the form of the law
+
+| Checked on Austria, winters left out | Result |
+|---|---|
+| Slope of record on law, by unit and day; by storm and group; by storm of the country; **by winter** | 0.99; 0.95; 1.09; **1.30** (90 % 1.06 to 1.55) |
+| Record over law by size of the storm | 0.81 to 0.96 for small storms, 1.10 to 1.28 for medium ones, 0.92 for the largest: no lack at the upper end |
+| Median over record in the seven largest winters, if the law were **right** (drawn from the law itself, sorted) | 0.31, 0.40, 0.47, 0.54, 0.63, 0.71, 0.86 |
+| The same, seen | 0.24, 0.28, 0.33, 0.34, 0.65, 0.98, 1.07 |
+| Largest winters of 62 in the draws (90 %) against the record | 92 to 288 against 192; 76 to 175 against 143; 67 to 136 against 138; 60 to 115 against 78 |
+| Winters inside the 90 % of their draws | 56 of 62; above it 1984, 1999, 2009 and 2019 |
+
+Winters are called great because their record is large, so a right law has a median below their record. This explains most of the gap. The draws of the game hold great winters of the right number and size; what the law cannot do is to say **which** winter they fall on. A second part is the record: 2005/06 and 2008/09 have hardly any avalanche with a size (139 of 142 and 200 of 203 are
+"unknown"), and since about 2012 some 40 % of the avalanches are rated extreme against 1 % before, so the practice of recording changed between the great winters. What remains is a spread between the winters that is too small by about 30 % (slope 1.30).
+
+**Repairs tried, 15 forms:** a factor from the expected avalanches of the last 1 to 30 days in the country (seven windows), in the country and the group (six), or with a power of the rate (two). When fitted on all winters the best one (10 days in the country, exponent 0.10 to 0.12) lowers the loss by 16 to 25 of 12,391. With winters left out every form fitted on the country is **worse** than no factor (loss +65 to +83 against +57 for the same procedure without
+a factor; the exponent lies between -0.02 and 0.24 in 90 % of the samples), and the four great winters that are far too low change by -0.01 to +0.03 of their record. Nothing is left to repair as a matter of form. **The law stays as it is**, and the texts say what it can do: number and size of great winters over decades, not the count of one winter.
+
+### Closures: what the 19 false alarms and 18 misses are
+
+- *False alarms:* all 19 are cold storms (27 to 66 mm in three days), most of them just above the limit; one had an avalanche on the road within a day. About nine lie within a week of a real closure.
+- *Misses:* 8 to 10 are warm or sunny days without new snow, two lie just under the limit. The model has no wet snow at the road on these days.
+- *Practice:* the road wardens were told to close earlier from about 2008 on, so one limit does not fit all winters.
+- *The weather decides more than the law.* With the reanalysis in place of the two stations the same law finds 25 instead of 32 of the 50 closures, with 21 instead of 19 false alarms, and the snowfall finds 20 instead of 28.
+
+**Laws of the decision, tried on the Sustenstrasse and the fit half of British Columbia:** 44 forms on the road alone, then 20 on both records (rate, snowfall of three days, warmth and sun, rain, drift, wetness, each with and without a lower limit to reopen) and 16 forms of persistence without a fitted coefficient. Three sources of weather were compared for Canada: reanalysis, snow stations, Daymet.
+
+| | British Columbia, fit half, 256 closures | | | Sustenstrasse, 50 closures | | |
+|---|---|---|---|---|---|---|
+| | found | false | rank | found | false | rank |
+| snowfall of three days | 0.36 | 0.63 | 0.60 | 0.56 | 0.36 | 0.83 |
+| **release rate, reanalysis** | 0.49 | 0.52 | 0.87 | 0.64 | 0.38 | 0.87 |
+| **release rate, Daymet** | 0.51 | 0.50 | 0.81 | | | |
+| rate and snowfall by day, fitted, other highways left out | 0.43 | 0.55 | 0.83 | 0.58 | 0.30 | 0.83 |
+| rate, reopens at half the limit | 0.61 | 0.48 | 0.82 | 0.72 | 0.34 | 0.83 |
+
+The last line looks best and is not used: it keeps the roads of British Columbia closed on 2,070 days where the record has 490. It finds closures by being closed. No law of the decision that was fitted does better abroad than the plain rate. **The candidate stays the release rate with one limit.**
+
+### Damages: why fewer were found
+
+The limit came from Austria and was too high for the dry province: 723 against 1,178 triggers. With the same number of triggers the unchanged rate finds 25.6 % against 21.9 % in South Tyrol. A second cause is the pause of three days after a trigger, which hides a second avalanche day of the same storm. Tried: 5 powers of the usual rate of a place, 4 lengths of the pause, one weight by the size of the avalanche (area under the curve 0.955 with and without, dropped).
+
+**Candidate:** the frozen release rate, a pause of **two** days, and a limit that gives **as many triggers as the present rule in the same region**. The limit follows from the weather alone and needs no record.
+
+| Same number of triggers | Present rule | Rate, pause 3 | Rate, pause 2 |
+|---|---|---|---|
+| Austria, winters left out | 35.4 % | 38.8 % | 46.2 % (more in all samples) |
+| South Tyrol (spent) | 21.9 % | 25.6 % | 27.9 % (more in 91 %) |
+
+### Danger level: why the gain of Tyrol did not transfer
+
+No new fit. (1) *Snow cover:* on days at level 2 it is 0.7 m deep south of the main ridge against 1.25 m in Tyrol, and the trees use depth and load as absolute numbers. (2) *Practice:* the bulletins of South Tyrol give level 3 at half the new snow; the same day has two levels on two sides of a border (section 28: services agree on about 60 % of the days). (3) *Fit:* more than 60 combinations of
+law and limits were compared on five winters of one service, so part of the gain was chance. (4) The order of the days did not improve either (0.788 against 0.800), so new limits would not have cured it.
+A law that transfers would need ratings of several services with their practice as a term of the law, features relative to what a region is used to, and stations at the height of the release areas. The present law and the display "2 to 3" stay.
+
+### Sources
+
+| Source | Content | Licence |
+|---|---|---|
+| NVE Skredhendelser (`gis3.nve.no`, SkredHendelser) | snow avalanches with day, place and damage | NLOD 2.0 |
+| NVDB type 824, road sections under avalanche paths | places of the squares | NLOD 2.0 |
+| MET Norway, seNorge_2018, 1 km, by day | precipitation and temperature 1993 to 2026 | NLOD 2.0 or CC BY 4.0 |
+| DriveBC event archive | closures with begin and cause | OGL British Columbia |
+| Daymet V4 R1 (ORNL DAAC, doi 10.3334/ORNLDAAC/2129), 1 km, by day | precipitation and temperature 1993 to 2024 | NASA open data |
+| ERA5-Land, 70 nodes in each country | wind, humidity, radiation; the winter days that the grids miss | Copernicus licence, in use |
+| Automated snow weather stations of British Columbia | compared only; three-day sums agree badly with the closures (found 0.40) | OGL British Columbia |
+| Canton of Uri, annex 10: avalanches on the road | diagnosis only | official document, no licence stated |
+| Not used: manual stations of the ministry in British Columbia (PCIC) | | terms not stated |
+| Nothing usable found: Trentino, French EPA, roads of Austria, Switzerland, Washington, Utah | | |
+
+Nothing of this ships; the repository holds no data of these sources.
+
+### Weather and terrain abroad (`pipeline/avalanche_abroad.py`)
+
+Norway: squares of 10 km (EPSG:25833) with an exposed road section, 901 of them, in three parts by northing (6,900 and 7,400 km), each with its own sun; squares with less than 2 km2 of release terrain are left out (602 stay). Precipitation of seNorge is corrected for the loss at the gauge (Lussana et al. 2019) and is divided by the snow factor of the model. British Columbia: lines of a highway in a cell of one
+degree with at least 60 exposed points, release terrain within 3 km. The edges of the bands keep their distance to the tree line (Alps 2,000 m; Norway 1,100 m at 61 degrees, 78 m less a degree; British Columbia 2,200 m at 49 degrees, 110 m less a degree). The wind of a node is brought to the mean of the Austrian units, where the drift was fitted. The laws are the frozen ones, unchanged.
+
+*Loss of quality:* wind and radiation are those of a reanalysis everywhere. The days of Daymet and the reanalysis agree with r 0.81 on the same day and 0.38 and 0.31 a day apart. The step from stations to the reanalysis cost 7 of 32 closures at the Sustenstrasse.
+
+### Tests, each once (`pipeline/avalanche_abroad_judge.py`)
+
+**Release, Norway,** winters 1993/94 to 2025/26, squares and days with an avalanche, November to April; entries whose time is given to the day or better. The reported share of every decade and part of the country is recorded over expected, as in Austria, and for every rival in the same way. Criteria R1b and R2 to R4 of section 29 as amended; R2 at the same share, 28 of 33 winters; R1 is reported and does not decide. The law was not changed, so this test decides about its reach and
+not about a switch: if it fails, the documents and the validation index call the law tested for the Alps only, and the coordinator is asked about the display of the avalanches.
+
+**Damages, Norway,** the same squares and winters; record: snow avalanches with damage to buildings, railway or other things (roads and forest left out, because the squares were chosen by roads and the rule of the game means works). The present rule has no limit of height there, because 1,200 m has no meaning; both rules are compared on the same squares and with the same number of triggers in each part of the country.
+
+| | Criterion |
+|---|---|
+| S1 | a larger share of the recorded avalanches found than by the present rule, in at least 95 % of the samples of winters |
+| S2 | at most 10 % more triggers, and not fewer found for each trigger |
+
+The share of 21.9 % belongs to South Tyrol and its number of triggers. **The equivalent on a new record is S1 with S2**; the figure itself is reported. With fewer than 100 square days with damage the test cannot be judged and nothing changes.
+
+**Closures, British Columbia, test half,** winters 2006/07 to 2017/18 (one format of the messages), closures for avalanches, blasting and avalanche danger; lines with at least ten closures; pauses of up to three days are one closure; Daymet; a limit for each line that gives its number of closures, for the rate and for the snowfall.
+
+| | Criterion |
+|---|---|
+| C1 to C3 | those of section 29, against the snowfall |
+| K1 | more than 56 % of the closures found |
+| K2 | alarms without a closure: at most 36 % |
+| K3 | rank correlation of the winters at least 0.825 |
+
+**All six must hold to switch the closures on.** The fit half says beforehand that K1 to K3 will probably fail (0.51, 0.50, 0.81) while C1 to C3 hold (131 against 101 found, 129 against 151 false, 0.81 against 0.65). The test is run all the same, because it is the only unseen record that can tell whether the rate is a better rule than the snowfall, and that question is put to the coordinator with its result. No criterion is changed.
+
+### Freeze
+
+The release law is `docs/research/avalanche-2026b/release.json`, unchanged (SHA-256 checked by `avalanche_forest.py`). Pause two days. Limits of the damages, from the weather alone: Norway 0.00092 south, 0.00170 middle, 0.00221 north (25,137, 8,984 and 7,092 triggers, the numbers of the present rule); for the game in Austria 0.003876 (25,562 triggers, winters left out).
+First 16 digits of the SHA-256 of the files behind the tests, all weather from 1993 to 2026 and from Daymet to 2024:
+
+| File below `data/logs/avalanche` (not in the repository) | |
+|---|---|
+| `no/south/m.f32` | `581992cc172037ee` |
+| `no/middle/m.f32` | `8147c105e0913e11` |
+| `no/north/m.f32` | `af89fe7366141327` |
+| `bc-day/m.f32` | `57a58721f8aca540` |
+| `raw/nve/events.json` | `384f824665e94b2c` |
+
+The dates of both records are taken as the sources give them, with no reading by hand. The test half of British Columbia is written by the script that wrote the fit half, with the half exchanged.
+
+## 33. Results of the tests of 2026-12-28: release passed in Norway, closures and damages failed
+
+Protocol 5da6a444, freeze 3bc15831. Every test was run once (logs in `data/logs/avalanche/r14/test_*.log`). One step was repaired after the freeze and before any outcome was seen: the script that writes the test half of British Columbia asked for the wrong half and stopped with an error; it now passes `test=True` to the reader. The file of the tests was called `avalanche_abroad_test.py` then; under this name the pipeline checks took it for unit tests and ran two of them again (same code, same files), so it was renamed afterwards.
+
+**Release, Norway:** 15,219 avalanches, 12,796 with a day, 4,275 days and squares from November to April, 33 winters. **Passed.**
+
+| | Result | Asked for | |
+|---|---|---|---|
+| R1 (does not decide) | 5 of 7 great winters within a factor of 2: 0.55, 0.42, 0.82, 0.67, 1.26, 0.33, 1.14 | 5 of 7 | met |
+| R1b | 6 of 7 inside the interval; width 12.5; logarithm of the chance -177.2 against -179.3 and -178.9 (snowfall), -180.7 (no weather) | 5; 20; largest | met |
+| R2 | 28 of 33 winters in the spread | 28 | met, at the limit |
+| R3 | area under the curve 0.866 against 0.805 (snowfall, with and without terrain), larger in all samples | above, 95 % | met |
+| R4 | rank correlation of the winters 0.664 against 0.612 | above | met |
+
+Two limits. R1 is easier here than in section 31, because the reported share of a decade is taken from all its winters, the great ones included. And the register nearly stops in 2018: 160 avalanche days in 2017/18, 8 in 2018/19 and in 2019/20. The share of the decade 2012 to 2021 cannot follow this, so these two winters lie outside the spread.
+
+**Closures, British Columbia, test half:** 7 lines, 247 closures, 12 winters. **Better than the snowfall, but failed.**
+
+| | Rate | Snowfall | Asked for | |
+|---|---|---|---|---|
+| C1 closures found | **131** | 88 | more, in 80 % of the samples (100 %) | met |
+| C2 alarms without a closure | **128** | 157 | not more | met |
+| C3 rank correlation of the winters | **0.714** | 0.394 | not below | met |
+| K1 share found | 53.0 % | 35.6 % | above 56 % | not met |
+| K2 share without a closure | 51.8 % | 63.6 % | at most 36 % | not met |
+| K3 rank correlation | 0.714 | 0.394 | 0.825 | not met |
+
+The rate finds more on five of the seven lines and the same number on two (7 of 25 and 2 of 11). The figures K1 to K3 come from a road with two snow stations beside it. With the weather of a reanalysis the same law reaches 50 and 42 % there, so the test abroad could hardly meet them. This was written down before the test and does not change the verdict: **the switch `release` stays off.**
+
+**Damages, Norway:** 99 days and squares with damage to buildings, railway or other things. **Failed.** One fewer than the 100 that a verdict needs, and the result points the wrong way: 15.2 % found against 20.2 % by the present rule (more in 8 % of the samples), with 41,213 triggers each.
+
+*Looked at afterwards, decides nothing:* over all 4,275 avalanche days the new trigger finds more (32.6 against 24.0 %, in all samples), as in Austria. The avalanches with damage are of another kind: a quarter of them fell with less than 4 mm of snowfall in three days, half with less than 17 mm (30 mm for all avalanches), and the rate orders their days hardly better than the snowfall (area 0.732 against 0.711). Slush and wet snow without new snow are likely, and the law was
+fitted to a cadastre that holds few of them. A trigger of damages needs a law for the avalanches that reach works, not the rate of all avalanches.
+
+**Consequences.** Nothing is switched on or off. The text on the avalanches in the panel names both registers. Spent now: the Norwegian register with its damages, both halves of the closures of British Columbia from 2006/07 to 2017/18. Still unseen: the closures there before 2006/07 (another format), the bulletins of the winter 2026/27, the cadastre of the canton of Bern (no connection).
