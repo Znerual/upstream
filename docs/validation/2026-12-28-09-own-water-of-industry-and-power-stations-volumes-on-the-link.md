@@ -38,6 +38,16 @@ Criteria were fixed and committed before each test: `docs/research/industrial-wa
 - GDP falls by 0.007 % before 2028. The cause is the water that single works miss. Water for households changes by less than 0.001 % where the course of politics is the same; in steady 2 one election and with it the later laws differ, which moves the household water by 8 %.
 - Electricity demand falls after 2028 because the winters of the game get warmer than the normal 1991-2020 and the heat pumps now answer that.
 - The times differ within the load of the machine (-2 to +6 %); no cost of the works can be seen. "loaded" marks pairs whose runs met different loads.
-- **The groundwater quota now costs output.** In the test campaign from 2023 with all laws half in force, works on wells miss 0.8 % of the industry's water in autumn 2028, and missing water stops output of 233 million EUR in that season. No standard strategy uses the quota.
+- **The groundwater quota now costs output.** In the test campaign from 2023 with all laws at 60 % of their range, works on wells miss 0.8 % of the industry's water in autumn 2028, and missing water stops output of 233 million EUR in that season. No standard strategy uses the quota.
 
-@SCENARIOS@
+**Scenario targets** (all six for Austria, passive and steady, seed 1, main and branch): no objective changes between met and missed, so no target needs a new value.
+
+| Largest move, main to branch | Value | Target |
+|---|---|---|
+| Flood damage, floods | 5,624 to 5,620 (passive), 5,558 to 5,553 (steady) million EUR | 5,300 |
+| Ecology of the rivers, clean-rivers passive | 0.5372 to 0.5375 | 0.548 |
+| Debt over GDP, recovery steady | 0.00372 to 0.00374 | 0.0032 |
+| Standing abroad, last-ice steady | 49.0 to 49.1 | 45 |
+| Score, any scenario | at most +0.2 points | |
+
+A first series of the runs of main showed 500 million EUR more flood damage. It had loaded its package while an export rewrote linked files, and later runs reused that flood record from the user cache. All runs of main were repeated; the table holds the repeats.
