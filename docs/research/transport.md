@@ -1524,3 +1524,78 @@ After the test, to understand it (nothing here is evidence for a rule):
 3. **Unseen evidence left:** Norwegian closures by rock and ice; protection works in South Tyrol; British Columbia from the yearly file of 2026, once the ministry publishes it; Swiss cantonal registers. Now spent: the Austrian cadastre to 2026 near the lines, Norwegian slides of snow and debris without a closure, the hydraulic register of South Tyrol on roads.
 
 **Decision.** No switch, no building action, no text, no table in the package. The closures of the game are those of main.
+
+## 26. Renewal works on the lines in use (fifth try, another question, protocol)
+
+Written on 2026-12-28, before any number of the model was fixed and before any record named "unseen" below was read. Order of the owner: work on every failed model until it is good enough for the game.
+
+**This is another question than sections 22 to 25.** Those asked where galleries and dams stand, what they prevent and whether they pay. That question stays failed: what it needs is at the end of section 25. This section asks what a player sees of works on roads and railways in an ordinary year: *they appear in the right regions, in the right order of size and cost, and the right body pays.* Passing the rules below does not pass the older ones.
+
+### Why the older rules failed: how often would a true law pass?
+
+Dry run with 2,000 to 20,000 drawn records of the size of the real ones, each drawn from the law that is then tested.
+
+| Old rule | a true law passes | verdict |
+|---|---|---|
+| B2, rank correlation 0.5, avalanches of Austria | 83 % (10 % when places outside the model are counted) | the rule was weak, and with places outside it could not be passed |
+| B2, Norway | 100 % (0 % with the 1,717 places outside) | the same |
+| B2, torrents of Austria and South Tyrol | 99 to 100 % | fair: the law of the place was wrong |
+| B3, at most a third on empty places | 87 % (Austria, avalanches), 100 % (torrents); 37 % when the law comes from a record as thin as that of South Tyrol | mixed |
+| A4, 0.8 to 1.25 | 73 % with 20 expected closures, 89 % with 50, 98 % with 100 | weak in section 23 only |
+| A5, worst tenth | 100 % | fair |
+| A6, days within a factor of 2 | about 77 % with 20 closures | weak |
+| C1, 64 to 94 % of 11 projects | 77 % | fair: one of 11 has a chance of 2 in 10 million under the rule |
+| C2, more often with works than without | 92 %; without any difference still 49 % | nearly no evidence |
+
+So four causes: (1) *structure*: the pay rule valued the road alone, but the projects protect houses; (2) *target record*: event registers are kept unevenly, so an early half does not foretell a late half; (3) *criterion*: places outside the model made two rules impossible; (4) *question*: no open record says where works are done, so exposure to hazards had to stand in for it, and most money for works does not follow hazards but the length of lines in use. Such a record exists now.
+
+### The records
+
+| Record | Coverage | Licence | Use |
+|---|---|---|---|
+| Core data of procurement (law BVergG 2018) of ASFINAG and ÖBB, provia.at and einkauf.oebb.at, through data.gv.at | every contract from 50,000 EUR since March 2019: title with road or place, value, dates; an index of 21,127 and 40,372 records | CC BY 4.0 | contracts concluded 2019 to 2021 open, **2022 to 2026 unseen** |
+| The same from the platform vemap | the road departments of Lower Austria | CC BY 4.0 | the same split |
+| Parliamentary answer 3264/AB XXV. GP, annex 2 | 182 works of ASFINAG above 0.5 MEUR on roads in use, 2012 to 2014, with km, state and cost | official work, free (copyright act, section 7) | open |
+| TED, award notices of Austria: tables 2006 to 2023 and the search interface from 2024 | works above the threshold of the EU by every buyer | reuse free, CC BY 4.0 | to 2015 open, **2016 to 2026 unseen** |
+| GIP, routing export | length, number, class, state and maintainer of every road and railway | CC BY 4.0 | input |
+| Construction cost index, road | 2016 to 2026 | CC BY 4.0, Statistics Austria | prices |
+
+Of ASFINAG and the railway only a part of the records is fetched (half, and for the railway a quarter from 2020 on), chosen by the hash of the record number. The raw records name contact persons and are not in the repository.
+
+Looked at and not used: Autobahn GmbH (present state only, no cost, no archive), SBB (no set on works; its interface is closed to robots), ÖBB framework plan (new lines, not works on lines in use), offenerhaushalt.at (terms for robots unclear), Tyrol's permits for road works (no cost). Refused: `ogd.ankoe.at`, which holds the core data of most states (robots.txt excludes this kind of client).
+
+### What had been seen when this was written
+
+The open records above, including first comparisons of laws for the place on them: a rate per km gives an overlap of 0.76 (list) and 0.72 (contracts) by motorway and 0.92 by state on the railway; traffic, climb and tunnels add nothing that holds in both open records. So the law of the place below is a choice made on open data. Also seen: maintenance spending of ASFINAG and all states (2024), and one TED notice of the railway of 2024. Of the unseen records only the number of rows and of filled fields is known.
+
+### The model
+
+1. **Who**: the body follows from the line. Motorway or expressway: ASFINAG. Railway: ÖBB-Infrastruktur. State road (B or L): the state in which it lies.
+2. **Where and how many**: contracts for works on lines in use come at a constant rate per km of the body's lines (Poisson).
+3. **How large**: a lognormal distribution above a least value, one for each body, in prices of 2024.
+4. **How long**: days from the contract to its end, a lognormal distribution for motorways and railways.
+
+A contract counts when it is for works (not services or goods), is no change of an older one, reaches 0.75 MEUR (state roads 0.075) in prices of 2024, and is no new line, building, power plant or yard by a fixed list of words. The motorways S7 and A26 and the S10 are left out of the place, because they were being built or extended.
+
+### Rules
+
+All on unseen records. "Overlap" is one minus half the sum of the absolute differences of the two sets of shares.
+
+| Rule | limit | a true law passes | a false law passes |
+|---|---|---|---|
+| P1 motorway contracts by road (about 30 roads), record against km | overlap at least 0.65 | 100 %; as uneven as the open records: see the freeze | roads interchanged or all alike: below 5 % |
+| P2 the same | km explains the record better (deviance) than all roads alike | 100 % | all alike: 0 % |
+| P3 railway contracts by state (9) | overlap at least 0.80 | above 95 % | states interchanged or all alike: below 5 % |
+| N1 contracts a year, 2022 to 2025, motorway and railway | model over record between 0.67 and 1.5 | above 95 % | three times or a third: 0 % |
+| S1 size, each of the three bodies | 25, 50 and 75 % points each within a factor of 1.6, 90 % point within 2 | 90 to 99 % | three times dearer: 0 % |
+| S2 order of size | median of the state roads below a quarter of the other two | 100 % | |
+| S3 money a year, 2022 to 2025, motorway and railway | within a factor of 2 | above 95 % | |
+| D1 days, motorway and railway | median within a factor of 1.6 | 100 % | |
+| W1 who pays: TED, titles with a number of a road, or railway works that are no tram or underground | the buyer is the body of the model in at least 80 %, in all together and for each of motorway, state road and railway with 10 notices or more | 98 % with 50 notices and 93 % with 10 at a true share of 90 % | at a share of 60 %: below 1 % with 50 |
+| W2 power | at least 50 notices in W1 | | |
+
+Rules that cannot be made: the place within a state (the departments of Lower Austria publish very unevenly on the open platform), days on state roads (no field), the effect on traffic (no open record of speeds at works). The effect will be a rule of ASFINAG and is said to be untested.
+
+**Pass:** all rules. Then the works are built into the game behind a switch, default on. **Fail:** nothing changes in the game.
+
+**Freeze.** Numbers from the open records only; constants, scripts' checksums and the dry run of all rules go into a commit before an unseen record is read. The test runs once. No rule changes after this commit.
