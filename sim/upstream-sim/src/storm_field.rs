@@ -26,6 +26,7 @@
 //!
 //! Units: km, km/h, hours.
 
+use crate::rain_cascade::LEVELS;
 use std::sync::OnceLock;
 
 /// Fixed-point scale of the lattice coordinates (1/65536 of a cell).
@@ -138,10 +139,14 @@ pub fn normal_table() -> &'static [f64] {
 /// Standard normal number from the top 24 bits of a hash (the GPU's precision of a uniform), by
 /// the table of [`normal_table`].
 pub fn normal_of(hash: u64) -> f64 {
+    normal_from(normal_table(), hash)
+}
+
+/// [`normal_of`] with the table at hand.
+fn normal_from(t: &[f64], hash: u64) -> f64 {
     let u = (hash >> 40) as usize;
     let k = u >> 14;
     let f = (u & 0x3FFF) as f64 / 16_384.0;
-    let t = normal_table();
     t[k] + f * (t[k + 1] - t[k])
 }
 
@@ -215,15 +220,27 @@ impl StormField {
         ((1.0 - n).sqrt(), n.sqrt())
     }
 
+    /// The field of day `day` (the day count) in `season`, for the numbers of many boxes.
+    pub fn day(&self, seed: u64, season: usize, day: u64) -> FieldDay {
+        FieldDay {
+            keys: std::array::from_fn(|level| field_key(seed, season, level, day)),
+            season,
+            shift: self.shift(season),
+            weights: self.weights(season),
+        }
+    }
+
     /// The smooth field `G` of `key` at the fixed-point lattice position `(xi, eta)`.
     pub fn smooth(key: u64, xi: i64, eta: i64) -> f64 {
         let (mx, wx) = axis(xi);
         let (my, wy) = axis(eta);
+        let table = normal_table();
         let mut sum = 0.0;
         for (b, wb) in wy.iter().enumerate() {
             let mut row = 0.0;
             for (a, wa) in wx.iter().enumerate() {
-                row += wa * normal_of(node_hash(key, mx + a as i64 - 1, my + b as i64 - 1));
+                let hash = node_hash(key, mx + a as i64 - 1, my + b as i64 - 1);
+                row += wa * normal_from(table, hash);
             }
             sum += wb * row;
         }
@@ -244,11 +261,7 @@ impl StormField {
         day: u64,
         hour: u64,
     ) -> f64 {
-        let key = field_key(seed, season, level, day);
-        let xi = i64::from(p.x[season]).wrapping_sub(self.shift(season).wrapping_mul(hour as i64));
-        let g = Self::smooth(key, xi, i64::from(p.y[season]));
-        let (wf, wn) = self.weights(season);
-        wf * g + wn * normal_of(own_hash(key, unit, hour))
+        self.day(seed, season, day).normal(p, unit, level, hour)
     }
 
     /// The uniform number `Phi(Z)` of [`StormField::normal`], in (0, 1).
@@ -264,6 +277,31 @@ impl StormField {
         hour: u64,
     ) -> f64 {
         normal_cdf(self.normal(seed, p, unit, season, level, day, hour)).clamp(1e-12, 1.0 - 1e-12)
+    }
+}
+
+/// The storm field of one day: what [`StormField::normal`] computes once for all its boxes.
+#[derive(Clone, Copy, Debug)]
+pub struct FieldDay {
+    keys: [u64; LEVELS.len()],
+    season: usize,
+    shift: i64,
+    weights: (f64, f64),
+}
+
+impl FieldDay {
+    /// [`StormField::normal`] of the day.
+    pub fn normal(&self, p: FieldPoint, unit: u64, level: usize, hour: u64) -> f64 {
+        let key = self.keys[level];
+        let xi = i64::from(p.x[self.season]).wrapping_sub(self.shift.wrapping_mul(hour as i64));
+        let g = StormField::smooth(key, xi, i64::from(p.y[self.season]));
+        let (wf, wn) = self.weights;
+        wf * g + wn * normal_of(own_hash(key, unit, hour))
+    }
+
+    /// [`StormField::uniform`] of the day.
+    pub fn uniform(&self, p: FieldPoint, unit: u64, level: usize, hour: u64) -> f64 {
+        normal_cdf(self.normal(p, unit, level, hour)).clamp(1e-12, 1.0 - 1e-12)
     }
 }
 
