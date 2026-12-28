@@ -1534,3 +1534,12 @@ Development data: development units of 19.1; for the holders also the eight cuts
 **Decision.** Travel passes with F1, F2, F3, B1 and the known tests; holders with P1 and U1, U2. Both pass: the coupling `passengers`, the national ticket and the state tickets go on, with the start before the record refused. One fails or is open: they stay off. The old criteria (a), (b), (c) and R5 are not met by this and stay failed; they are replaced because of 19.2, before any figure of the new tables was read.
 
 **Freeze.** Constants, predictions and power go into a commit; then the sealed outcomes are read once by the committed program. No criterion and no limit changes after this section.
+
+### 19.4 Amendment 1: events need a document (written after a look at development units only, before any sealed outcome is read)
+
+The rules of 19.3 find events in the accounts alone. The development units show that this mixes in artefacts, which would dilute the effect so that a true law fails: the French file calls Lyon and Arles free; small rural agencies in the United States move their fares into another account; in Japan a company that books pupils under another kind of ticket shows a "price" and a number of trips that move against each other by the same amount.
+
+- **An event counts only if a document says so**: rides free for everybody on all or nearly all lines (or charged again), with its month; in Japan the change of the list price of that kind of ticket in percent, which also replaces revenue over passenger-km as the price. Documented events that the accounts did not show are added. The documents are searched by assistants who are told to report no ridership.
+- **United States:** where the month is known, the years compared are the last full year before and the last year up to the third after the month; 2020 and 2021 are never an end. Rural reporters stay in.
+- **Japan:** consumer prices and the steps of the consumption tax are taken off by the comparison with companies without a step in the window (none of 4 % or more, documented or in the accounts). Steps count from 4 % real. A step in October or later belongs to the following fiscal year.
+- Everything else of 19.3 stays: split, estimator, criteria, power rule, decision.
