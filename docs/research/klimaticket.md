@@ -1432,7 +1432,9 @@ R5, (a), (b) and (c) failed. By 18.2 `passengers`, `tickets.enabled` and `state_
 4. **Windows of five years in whole areas show nothing about fares:** free travel for older people (Wales 2002, which I had named in 18.1), a boom of the railway or a crisis hides 10 to 20 % of price.
 5. **The criteria ask for more than such data can give.** With a true law and this scatter, R5 would pass in 3 and (c) in 5 of 100 tries (18.4). The failures therefore do not refute the long-run law of 0.22; they say that it cannot be proven with open data. That is no reason to switch it on.
 
-### 18.7 Proposal for an honest minimal version (not built; decision of the owner)
+### 18.7 Proposal for an honest minimal version (built on 2026-12-28)
+
+Built as proposed (`docs/modules/economy.md`, section 5e, "Tickets of the record"), with one correction: the 426 million EUR of 2024 are the whole expense and not the public one. The holders paid 244.05 of them and the federal budget 181.95 (Court of Audit 2025/38); the page shows all three.
 
 **Recorded tickets as history, without an effect.** The game shows what was counted and claims nothing else.
 

@@ -2,13 +2,15 @@ extends RefCounted
 ## Tab "Travel this season" of the Economy window (economy.gd; docs/modules/economy.md, "Window"): how much people travelled by car,
 ## railway and other public transport against a year ago, the hours they lost and by what, and the lines with the largest loss, each
 ## leading to its place on the map. It reads `UpstreamActions.economy_travel` and its neighbours through the cache of economy.gd and
-## changes nothing. A game without the travel of persons says so in one line. The flat-rate tickets (tickets.gd) stand below the ways to travel.
+## changes nothing. A game without the travel of persons says so in one line. The flat-rate tickets (tickets.gd) stand below the ways to travel;
+## a game without their model, which is the default, shows them as a record (ticket_history.gd).
 
 const Style := preload("res://scripts/style.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
 const TransportMap := preload("res://scripts/transport_map.gd")
 const TravelMap := preload("res://scripts/travel_map.gd")
 const Tickets := preload("res://scripts/tickets.gd")
+const TicketHistory := preload("res://scripts/ticket_history.gd")
 
 const MODES := {"car": "Car", "rail": "Railway", "transit": "Other public transport"}
 ## Hours lost: key of the accessor -> name and colour. Red only for closures, as on the map.
@@ -31,10 +33,12 @@ const BASE_YEAR := 2024.0
 static func fill(economy, body: Control) -> void:
 	if not economy.api.economy_travel_on():
 		Style.text(body, TravelMap.OFF, "body", true)
+		TicketHistory.fill(economy, body)
 		return
 	var data: Dictionary = economy._read("travel")
 	_modes(economy, body, data)
 	Tickets.fill(economy, body)
+	TicketHistory.fill(economy, body)
 	Style.gap(body, Style.SPACE_2)
 	_losses(economy, body, data)
 	Style.gap(body, Style.SPACE_2)

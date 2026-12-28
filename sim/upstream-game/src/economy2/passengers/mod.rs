@@ -22,6 +22,7 @@ mod state_ticket_tests;
 pub mod state_tickets;
 #[cfg(test)]
 mod tests;
+pub mod ticket_record;
 #[cfg(test)]
 mod ticket_tests;
 pub mod tickets;

@@ -82,6 +82,7 @@ pub mod subdaily_game;
 pub mod supply_quality;
 pub mod terrain;
 mod ticket_api;
+mod ticket_history_api;
 pub mod time;
 mod transport_api;
 mod travel_api;
