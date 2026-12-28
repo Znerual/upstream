@@ -459,6 +459,32 @@ pub struct UnitWater {
     pub delivered_m3: PerSector,
 }
 
+/// Own water of the industry and the power stations of a unit in the season (in this order), m3: not in the
+/// sector figures of the summary, which hold the water of the towns and farms and what they pay for.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct WorksWater {
+    pub unit: usize,
+    pub requested_m3: [f64; 2],
+    pub delivered_m3: [f64; 2],
+}
+
+/// Unserved share of a volume, 0 without demand.
+pub fn unserved_share(requested_m3: f64, delivered_m3: f64) -> f64 {
+    if requested_m3 > 0.0 {
+        (1.0 - delivered_m3 / requested_m3).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// Share that lacks at least one of two supplies which run short independently.
+pub fn either(a: f64, b: f64) -> f64 {
+    if b == 0.0 {
+        return a;
+    }
+    1.0 - (1.0 - a) * (1.0 - b)
+}
+
 /// Summary of one simulated season.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SeasonSummary {
@@ -488,6 +514,9 @@ pub struct SeasonSummary {
     /// the save, without it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unit_supply: Vec<UnitWater>,
+    /// Works with their own water by unit; empty without them.
+    #[serde(default)]
+    pub works: Vec<WorksWater>,
     /// Share of the season's capacity that large outages close by cell of the economic model (`state * products +
     /// product`, `outage::EconomyOutage::closed_cells`); empty, and absent from the save, without an outage or the model.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -548,6 +577,7 @@ impl SeasonSummary {
             energy: crate::energy::EnergySummary::default(),
             food: crate::food::FoodSummary::default(),
             unit_supply: Vec::new(),
+            works: Vec::new(),
             power_closed: Vec::new(),
             power_served: Vec::new(),
             transport: Triggers::default(),
@@ -573,6 +603,21 @@ impl SeasonSummary {
         } else {
             (1.0 - self.delivered_m3[s as usize] / r).clamp(0.0, 1.0)
         }
+    }
+
+    /// Unserved share of a sector with its own works: a producer stands still without the water of the town or
+    /// without its own.
+    pub fn producer_shortage(&self, sectors: &[Sector]) -> f64 {
+        let (mut asked, mut got) = (0.0, 0.0);
+        for w in &self.works {
+            for (k, s) in [Sector::Industry, Sector::Energy].iter().enumerate() {
+                if sectors.contains(s) {
+                    asked += w.requested_m3[k];
+                    got += w.delivered_m3[k];
+                }
+            }
+        }
+        either(self.shortage_frac_of(sectors), unserved_share(asked, got))
     }
 
     /// Unserved share of rural household demand; falls back to the household sector.
@@ -794,6 +839,7 @@ impl SummaryBuilder {
             power_served: Vec::new(),
             transport: Triggers::default(),
             line_warming_k: 0.0,
+            works: Vec::new(),
             unit_supply: self
                 .units
                 .unwrap_or_default()
@@ -812,6 +858,25 @@ impl SummaryBuilder {
 mod tests {
     use super::*;
     use upstream_sim::water_use::allocate::ClaimResult;
+
+    /// A producer needs the water of the town and its own; without works nothing changes.
+    #[test]
+    fn a_producer_stands_still_without_its_own_water() {
+        let mut s = SeasonSummary::calm(1.0e6);
+        let before = s.producer_shortage(&[Sector::Industry]);
+        assert_eq!(before, s.shortage_frac_of(&[Sector::Industry]));
+        s.works = vec![WorksWater {
+            unit: 0,
+            requested_m3: [100.0, 0.0],
+            delivered_m3: [75.0, 0.0],
+        }];
+        let own = s.producer_shortage(&[Sector::Industry]);
+        assert!((own - (1.0 - 0.75 * (1.0 - before))).abs() < 1e-12);
+        assert_eq!(
+            s.producer_shortage(&[Sector::Energy]),
+            s.shortage_frac_of(&[Sector::Energy])
+        );
+    }
 
     fn claim(
         node: usize,

@@ -568,6 +568,17 @@ pub fn export_demand(
     } else {
         crate::package_manifest::note_absent(&zones);
     }
+    // Works with their own water (`pipeline/works_water.py`).
+    let works = catchment.join("works").join(crate::works_water::FILE);
+    if works.exists() {
+        let text = crate::package_manifest::read_to_string(&works)
+            .map_err(|e| format!("{}: {e}", works.display()))?;
+        crate::works_water::WorksTable::parse(&text, units)?;
+        crate::package_manifest::write(target.join(crate::works_water::FILE), text)
+            .map_err(|e| e.to_string())?;
+    } else {
+        crate::package_manifest::note_absent(&works);
+    }
     let text = crate::package_manifest::read_to_string(water_use)
         .map_err(|e| format!("cannot read {}: {e}", water_use.display()))?;
     consumptive_fractions(&text)?;

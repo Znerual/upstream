@@ -366,7 +366,8 @@ source = "No source retrieved; 0.1 for services, small industry and farms on pub
 [industry]
 # Self-supplied industry and large single users are not in the public-supply ratios above.
 # [BOKU2021] excludes self-supply of trade, industry and agriculture. No facility list for the
-# Ybbs catchments has been compiled; per-unit self-supplied demand is an input (none here).
+# Ybbs catchments has been compiled; per-unit self-supplied demand is an input (none here). The country package has the
+# works with their own water in `demand/works.csv` (section [works] at the end).
 self_supplied_m3_day_per_unit = 0.0
 status = "estimated"
 source = "Not retrieved. Large users (paper mills, hydropower) are not listed; check HZB/Wasserbuch for withdrawals."
@@ -413,3 +414,12 @@ source = "Range 0.09-0.22 l/head/day (extension services)."
 value = 1.0
 status = "estimated"
 source = "Drinking water is consumed; manure return neglected (demand.rs)."
+
+# Industry and power stations that take their own water, as in `demand/works.csv` of the package (pipeline/works_water.py from
+# works_water.toml; docs/modules/water-use.md, "Works"). They are served after the towns and farms, pay no tariff, and their water returns
+# to the river of the unit on the next day. `enabled = false` takes them out of new runs; a save keeps what it was made with.
+# max_river_share: largest part of yesterday's outflow of a reach that they take in a day. status: estimated (game design; permits
+# leave a residual flow, and a daily step would otherwise dry a small river every other day).
+[works]
+enabled = true
+max_river_share = 0.5

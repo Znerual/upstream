@@ -10,6 +10,7 @@ gdp = { value = true, status = "game design", source = "Decision of the project 
 shocks = { value = true, status = "game design", source = "As gdp. Replaces the national output gaps of floods and shortages by the losses in the supply chains." }
 firms = { value = true, status = "game design", source = "As gdp. Failures and entry of firms change output." }
 industrial_water = { value = true, status = "game design", source = "As gdp." }
+works_water = { value = false, status = "measured", source = "The link of the own water of industry and power stations to output and thermal generation failed its test on held-out years (docs/research/industrial-water.md, section 7): the volume of the last year of the record stays; the figure of the link is reported only." }
 electricity = { value = true, status = "game design", source = "As gdp. The hourly electricity balance takes it when it runs; without that balance the figure is only reported." }
 water_fund = { value = true, status = "game design", source = "As gdp. The levy is a share of GDP." }
 prices = { value = true, status = "game design", source = "Decision of the project owner, 2026-12-23: prices act through the costs and failures of firms, wages, the interest rate and demand." }

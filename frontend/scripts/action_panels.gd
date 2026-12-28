@@ -1291,6 +1291,28 @@ static func law_cost(q: Dictionary, controller, level_text: String) -> String:
 	return Style.units(text + " In force %d seasons after the next one, costs %s." % [q["delay_seasons"], controller.meur(q["money_meur"])])
 
 
+## Industry and power stations that take their own water: how much of it came, from where, and what the tested link to output
+## would say (it is a figure to read only, docs/modules/water-use.md, Works).
+func _fill_works(works: Array) -> void:
+	if works.is_empty():
+		return
+	_label(_window_body, "Industry and power stations with their own water", 15)
+	for w in works:
+		var share: float = w["delivered_m3"] / w["requested_m3"]
+		var taken: float = maxf(w["river_m3"] + w["wells_m3"], 1.0)
+		var row := _row(_window_body)
+		_cell(row, w["name"], 170)
+		row.add_child(_meter(share, 1.0, GOOD if share > 0.99 else WARN, 150))
+		_cell(row, "%.1f %%  (%s of %s)" % [100.0 * share, _volume(w["delivered_m3"]), _volume(w["requested_m3"])], 280, GOOD if share > 0.99 else WARN)
+		_label(_window_body, "   %.0f %% from rivers, %.0f %% from their own wells" % [100.0 * w["river_m3"] / taken, 100.0 * w["wells_m3"] / taken], 11, DIM_TEXT, true)
+	_label(_window_body, "They pay no water tariff, and nearly all of the water returns to the river. The volumes follow the national record.", 11, DIM_TEXT, true)
+	if works.any(func(w): return w["link"] > 0.0 and absf(w["link"] - 1.0) >= 0.005):
+		var parts := PackedStringArray()
+		for w in works:
+			parts.append("%s %+.0f %%" % [w["name"], 100.0 * (w["link"] - 1.0)])
+		_label(_window_body, "If this water followed output and power generation, it would differ by: %s. The record does not bear this link out, so the game does not use it." % ", ".join(parts), 11, DIM_TEXT, true)
+
+
 func _fill_supply() -> void:
 	var o: Dictionary = api.outcome()
 	if o.is_empty():
@@ -1328,10 +1350,11 @@ func _fill_supply() -> void:
 			for r in s["reasons"].slice(0, 2):
 				reasons.append("%s (%.0f m3)" % [r["text"], r["m3"]])
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
-	if economy_panel != null:
-		economy_panel.add_supply_line(_window_body, self)
 	if not idle.is_empty():
 		_label(_window_body, "No demand this season: %s." % ", ".join(idle), 11, DIM_TEXT, true)
+	_fill_works(o.get("works", []))
+	if economy_panel != null:
+		economy_panel.add_supply_line(_window_body, self)
 	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "By unit (worst first)", 15)
