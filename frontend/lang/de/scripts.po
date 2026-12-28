@@ -1844,24 +1844,24 @@ msgid "Simulated danger level of every warning region on a day of the last winte
 msgstr "Simulierte Gefahrenstufe jeder Warnregion an einem Tag des letzten Winters, mit den Gründen, und die Straßen und Bahnstrecken unter Lawinenstrichen. Kein amtlicher Lagebericht."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level matches the official bulletins of past winters on about 56 % of days. It does not predict single avalanches."
-msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
+msgid "The level matches the official bulletins of past winters on about 62 % of days. It does not predict single avalanches."
+msgstr "Die Stufe stimmt an etwa 62 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
 
 #: frontend/scripts/danger_panel.gd
-msgid "In a winter that was never used before, January to April 2024, the level was the same on about 55 % of the days of the regions, and only 24 of the 81 days at level 4 were found."
-msgstr "In einem zuvor nie verwendeten Winter, Jänner bis April 2024, stimmte die Stufe an etwa 55 % der Tage der Regionen überein, und nur 24 der 81 Tage mit Stufe 4 wurden gefunden."
+msgid "That figure is from the winters 2021/22 to 2025/26. Each of them was judged by a law that was fitted without it. Of the 1,760 days at level 4 in the official bulletins 1,071 were found."
+msgstr "Diese Zahl stammt aus den Wintern 2021/22 bis 2025/26. Jeder davon wurde mit einem Gesetz beurteilt, das ohne ihn angepasst war. Von den 1.760 Tagen mit Stufe 4 in den amtlichen Lageberichten wurden 1.071 gefunden."
 
 #: frontend/scripts/danger_panel.gd
-msgid "In the winter 2024/25, also never used before, the level was the same on about 58 % of the days of the regions, and 41 of the 87 days at level 4 were found. Level 3 or 4 came about twice as often as in the official bulletins, on 21.0 % of the days of the regions against 10.7 %. This is a known limit of the simulation."
-msgstr "Im Winter 2024/25, ebenfalls nie zuvor verwendet, stimmte die Stufe an etwa 58 % der Tage der Regionen überein, und 41 der 87 Tage mit Stufe 4 wurden gefunden. Stufe 3 oder 4 kam etwa doppelt so oft vor wie in den amtlichen Lageberichten, an 21,0 % der Tage der Regionen gegenüber 10,7 %. Das ist eine bekannte Grenze der Simulation."
+msgid "From 1 November to 22 December 2026, on days that were never used before, the level was the same on about 62 % of the days of the regions. Level 3 or 4 came on 37.8 % of them, against 33.3 % in the official bulletins, and only 27 of the 106 days at level 4 were found."
+msgstr "Vom 1. November bis 22. Dezember 2026, an zuvor nie verwendeten Tagen, stimmte die Stufe an etwa 62 % der Tage der Regionen überein. Stufe 3 oder 4 kam an 37,8 % dieser Tage vor, in den amtlichen Lageberichten an 33,3 %, und nur 27 der 106 Tage mit Stufe 4 wurden gefunden."
 
 #: frontend/scripts/danger_panel.gd
-msgid "In the winter 2025/26, also never used before, the level was the same on about 58 % of the days of the regions. Level 3 or 4 came on 23.7 % of them, against 25.0 % in the official bulletins, and only 158 of the 529 days at level 4 were found."
-msgstr "Im Winter 2025/26, ebenfalls nie zuvor verwendet, stimmte die Stufe an etwa 58 % der Tage der Regionen überein. Stufe 3 oder 4 kam an 23,7 % dieser Tage vor, in den amtlichen Lageberichten an 25,0 %, und nur 158 der 529 Tage mit Stufe 4 wurden gefunden."
+msgid "The same law was compared with the bulletins of Norway in six winters that were never used before. The level was the same on about 62 % of the days of the regions there."
+msgstr "Dasselbe Gesetz wurde mit den Lageberichten Norwegens in sechs zuvor nie verwendeten Wintern verglichen. Die Stufe stimmte dort an etwa 62 % der Tage der Regionen überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "2 to 3 stands where the simulation lies close to the limit between the levels 2 and 3 and cannot tell them apart well. In the winter 2025/26 the official bulletins had level 2 on 54 % of these days, level 3 on 32 % and another level on 14 %. The days without this mark can be wrong as well."
-msgstr "2 bis 3 steht dort, wo die Simulation nahe an der Grenze zwischen den Stufen 2 und 3 liegt und sie nicht gut unterscheiden kann. Im Winter 2025/26 hatten die amtlichen Lageberichte an 54 % dieser Tage Stufe 2, an 32 % Stufe 3 und an 14 % eine andere Stufe. Auch Tage ohne dieses Zeichen können falsch sein."
+msgid "2 to 3 stands where the simulation lies close to the limit between the levels 2 and 3 and cannot tell them apart well. In the winters 2021/22 to 2025/26 the official bulletins had level 2 on 61.6 % of these days, level 3 on 28.7 % and another level on 9.7 %. The days without this mark can be wrong as well."
+msgstr "2 bis 3 steht dort, wo die Simulation nahe an der Grenze zwischen den Stufen 2 und 3 liegt und sie nicht gut unterscheiden kann. In den Wintern 2021/22 bis 2025/26 hatten die amtlichen Lageberichte an 61,6 % dieser Tage Stufe 2, an 28,7 % Stufe 3 und an 9,7 % eine andere Stufe. Auch Tage ohne dieses Zeichen können falsch sein."
 
 #: frontend/scripts/danger_panel.gd
 msgid "Moderate to considerable danger"
@@ -1884,32 +1884,32 @@ msgid "The level itself closes nothing, but avalanches of the same snow model ca
 msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 56 % of days."
-msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Strecken sperren. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+msgid "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 62 % of days."
+msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Strecken sperren. Sie stimmt an etwa 62 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
-msgstr "Die Stufe sperrt keine Straße und keine Bahnstrecke; Sperren folgen im Spiel einer eigenen Regel. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+msgid "The level itself closes and damages nothing, but avalanches of the same snow model can damage works. Closures in the game follow a rule of their own."
+msgstr "Die Stufe selbst sperrt und beschädigt nichts, aber Lawinen desselben Schneemodells können Anlagen beschädigen. Sperren folgen im Spiel einer eigenen Regel."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level closes no line. From level 3 on, avalanches can damage works. The level matches the official bulletins on about 56 % of days."
-msgstr "Die Stufe sperrt nichts. Ab Stufe 3 können Lawinen Anlagen beschädigen. Die Stufe stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+msgid "The level itself does nothing, but avalanches of the same snow model can damage works. It matches the official bulletins on about 62 % of days."
+msgstr "Die Stufe selbst bewirkt nichts, aber Lawinen desselben Schneemodells können Anlagen beschädigen. Sie stimmt an etwa 62 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
-msgstr "Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+msgid "The level itself closes and damages nothing, but avalanches of the same snow model can close roads and railways below avalanche paths and damage works."
+msgstr "Die Stufe selbst sperrt und beschädigt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren und Anlagen beschädigen."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Avalanches of the same snow model can close lines and, from level 3 on, damage works. The level matches the official bulletins on about 56 % of days."
-msgstr "Lawinen desselben Schneemodells können Strecken sperren und ab Stufe 3 Anlagen beschädigen. Die Stufe stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+msgid "The level itself does nothing, but avalanches of the same snow model can close lines and damage works. It matches the official bulletins on about 62 % of days."
+msgstr "Die Stufe selbst bewirkt nichts, aber Lawinen desselben Schneemodells können Strecken sperren und Anlagen beschädigen. Sie stimmt an etwa 62 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 56 % of days."
-msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 62 % of days."
+msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 62 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "From November 2021 to December 2023 level 4 came too often, on 3.1 % of the days of the regions against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. In the winter 2024/25 it came about as often as there, on 0.6 % against 0.5 %, and in the winter 2025/26 too rarely, on 1.5 % against 2.8 %."
-msgstr "Von November 2021 bis Dezember 2023 kam Stufe 4 zu oft vor, an 3,1 % der Tage der Regionen gegenüber 2,5 % in den amtlichen Lageberichten, am stärksten in Nieder- und Oberösterreich. Im Winter 2024/25 kam sie etwa so oft vor wie dort, an 0,6 % gegenüber 0,5 %, und im Winter 2025/26 zu selten, an 1,5 % gegenüber 2,8 %."
+msgid "In the winters 2021/22 to 2025/26 level 4 came about as often as in the official bulletins, on 2.0 % of the days of the regions against 1.9 %, but in Lower Austria too often, on 2.1 % against 0.5 %. Level 3 or 4 came a little too often, on 23.2 % against 20.4 %."
+msgstr "In den Wintern 2021/22 bis 2025/26 kam Stufe 4 etwa so oft vor wie in den amtlichen Lageberichten, an 2,0 % der Tage der Regionen gegenüber 1,9 %, in Niederösterreich aber zu oft, an 2,1 % gegenüber 0,5 %. Stufe 3 oder 4 kam etwas zu oft vor, an 23,2 % gegenüber 20,4 %."
 
 #: frontend/scripts/danger_panel.gd
 msgid "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."

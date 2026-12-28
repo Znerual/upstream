@@ -161,7 +161,7 @@ impl UpstreamActions {
         sim.game.as_ref().is_some_and(|g| g.has_avalanche_release())
     }
 
-    /// Whether avalanches damage works by the danger level of the snow model (switch `damage`), in place of the rule of the hazards.
+    /// Whether avalanches damage works by a law of the snow model (switch `damage`), in place of the rule of the hazards.
     #[func]
     fn avalanches_damage_works(&self) -> bool {
         let Some(sim) = self.sim.as_ref() else {

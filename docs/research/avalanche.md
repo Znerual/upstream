@@ -2269,3 +2269,30 @@ The law puts closures on the right days and lines, better than the snow rule in 
 | N4 level 4 | right on 42.6 % of the 258 days shown, given on 2.0 %; 27.0 % found | met |
 
 **Consequences.** The new level law and the new trigger of the damages go into the game. Spent now: all slides on Norwegian roads, the closures of British Columbia to 2023/24, the Norwegian warnings to April 2026, and the Austrian ratings of the winter 2026/27 to 22 December.
+
+## 39. The laws in the game (2026-12-28)
+
+**Damages.** The frozen law gives a rate; the game needs a limit. It is 0.004459, the value with as many trigger days in Austria, November to April 1961/62 to 2022/23, as the snowfall rule of `hazards.toml` (25,562; the Rust model gives 25,565 with the rounded limit), each followed by two quiet days. No damage in Austria entered the choice.
+
+| | Snowfall rule | Law |
+|---|---|---|
+| trigger days November; December; January; February; March; April | 4,322; 4,977; 5,489; 4,204; 4,146; 2,424 | 697; 2,867; 6,776; 7,042; 6,078; 2,102 |
+| units with any | 295 | 422 |
+| trigger days a winter, least; median; most | 75; 379; 1,109 | 23; 318; 1,522 |
+| days of the Austrian cadastre with a trigger (**used in the fit**, so no test) | 35.4 % | 47.9 % |
+
+**Level.** The Rust model gives the levels of the frozen file on all 7,280 region days from 1 November to 22 December 2026, for the forests and for the ordered law. The display "2 to 3" marks a level 2 or 3 whose chance of level 3 or more lies within 0.150427 of the limit 0.45: 22 % of the region days of Tyrol in the winters 2021/22 to 2024/25, each left out of the fit. On all region days of 2021/22 to 2025/26 it marks 18.4 %, the bulletins have level 2 on 61.6 %, level 3 on 28.7 % and another level on 9.7 % of them, and the bulletin lies in the shown range on 69.1 % of all region days. This display was not tested on unseen days.
+
+**What the closures need.** The laws put closures on the right days and lines. Not settled are the number by valley (Norway) and the spread of the winters (British Columbia: twelve winters gave a variance between winters at its lower limit, and one of five test winters had twice the closures expected). A wider spread can be fitted at once but needs a test on winters not used here, at least five with a dated cause "avalanche". No open archive with these was found. Sources that only the owner can ask for or register with:
+
+| Source | What it has | What is needed |
+|---|---|---|
+| ASFINAG, provinces, ÖBB-Infrastruktur | closures of Austrian roads and railways by avalanche danger | request; no archive is open |
+| DriveBC, British Columbia | closures from 2024/25 on, open licence | only time: the weather of Daymet for 2025 and 2026 |
+| Colorado, CDOT and CAIC | closures and avalanches at roads by day, decades | records request or account |
+| Trafikverket, Sweden | road closures | key for the interface |
+| Vegagerðin and the Icelandic Meteorological Office | closures and avalanches at roads | request; no archive and no licence stated |
+| Cantons of Uri and Bern | closures and event cadastre | request (Bern: the server has not answered since 2026-12-26) |
+| France, EPA (INRAE) | avalanche events since 1900 | licence for commercial use |
+| Trentino, Valle d'Aosta | event registers | licence unclear |
+| SLF | older bulletins as data, for the level | request |
