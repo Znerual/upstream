@@ -676,6 +676,13 @@ fn other_gwh(e: &EnergyConfig, h: &HistoryYear) -> f64 {
         .max(0.0)
 }
 
+impl EnergyConfig {
+    /// Generation of a season that the mix does not name (coke-oven and blast-furnace gas), GWh.
+    pub fn unnamed_gwh(&self, cfg: &Config, year: i32) -> f64 {
+        other_gwh(self, &self.year(year, cfg)) / Q
+    }
+}
+
 /// What the seasonal mix `m` hands to the hourly balance.
 fn drivers(
     cfg: &Config,

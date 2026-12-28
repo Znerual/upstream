@@ -1,0 +1,48 @@
+# Electricity by federal state and over the borders (sim/upstream-game/src/power_regions.rs, docs/modules/power.md, section 7).
+# Shows figures only: nothing of it acts on the game.
+
+# The section "Federal states and borders" of the Energy window (false: hidden).
+enabled = true
+# Federal states (names as in economy/states.csv of the package) in the order of their codes 1 to 9 (power_states.csv, economy/unit_states.csv of the package).
+states = ["Burgenland", "Kärnten", "Niederösterreich", "Oberösterreich", "Salzburg", "Steiermark", "Tirol", "Vorarlberg", "Wien"]
+status = "derived"
+source = "pipeline/power_regions.py fit, frozen on 2026-12-28 (docs/research/power-grid/frozen-regions-2026-12-28.json): response from the changes from year to year 1990 to 2012 (Eurostat, nrg_ti_eh and nrg_te_eh, CC BY 4.0), pattern of the seasons 2018 to 2022 (Fraunhofer ISE, energy-charts.info, CC BY 4.0). Passed on unseen years (validation 2026-12-28)."
+
+# Borders: code (column of power_borders.csv), change of the net import over the border for each GWh of the country, and what a
+# season has above a quarter of the year (winter, spring, summer, autumn; GWh). The responses add up to 1, a pattern to 0.
+
+[[borders]]
+code = "CZ"
+name = "Czechia"
+response = 0.185855
+season_gwh = [8.37, -121.34, -60.92, 173.89]
+
+[[borders]]
+code = "DE"
+name = "Germany"
+response = 0.401197
+season_gwh = [445.98, -30.31, -340.14, -75.53]
+
+[[borders]]
+code = "IT"
+name = "Italy"
+response = 0.009069
+season_gwh = [-4.34, 2.04, -12.11, 14.40]
+
+[[borders]]
+code = "HU"
+name = "Hungary"
+response = 0.056334
+season_gwh = [-92.27, 11.25, 49.34, 31.68]
+
+[[borders]]
+code = "SI"
+name = "Slovenia"
+response = 0.188375
+season_gwh = [6.76, 56.98, 52.84, -116.57]
+
+[[borders]]
+code = "CH"
+name = "Switzerland"
+response = 0.159171
+season_gwh = [-364.50, 81.37, 311.00, -27.87]
