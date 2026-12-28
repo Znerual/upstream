@@ -1747,7 +1747,7 @@ All powers from read records. With all rules of a part together a true law passe
 
 Frozen on 2026-12-28. The rest of the records of 2019 to 2021 was loaded after the protocol (3,071 of ASFINAG, 8,266 of ÖBB) and belongs to the development set.
 
-**Railway law**, fitted on 545 development contracts with a place, 2019 to 2026:
+**Railway law**, fitted on 469 development contracts with a place, 2019 to 2026:
 
 | Law | free numbers | deviance, each year left out in turn | all years | overlap |
 |---|---|---|---|---|
