@@ -2153,3 +2153,7 @@ Damage in Norway, as many triggers as the present rule: 31.4 % found by the pres
 | weather right, all squares alike | 0 | 24 % |
 
 **If closures pass:** the switch `release` goes on with the new law, `closures_per_release` set so that the Arlberg keeps 0.7 closures a winter. **If damages pass:** the switch `damage` goes on with the new law and the limit that gives as many triggers in Austria as the present rule. **What fails stays off.** Every test is run once; no criterion changes after this commit.
+
+### Freeze
+
+`docs/research/avalanche-2026c/closed.json` (SHA-256 `607d5d31e8bc5f87…`) and `damage.json` (`f74ddc33a546f140…`), whole hashes in `pipeline/avalanche_roads.py`, which refuses other files. Variances of the clusters (winter, storm, group): closures 0.22, 1.10, 1.03; damages 1.11, 1.90, 1.91. Expected in the test at the scale of the winters since 2008/09: 657 days with a closure, 233 with damage.

@@ -45,7 +45,10 @@ SLIDES = {
     "sealed": "4fc9963837e5b74e9868c8f00e9799b8401b54b0a9236c64e5dbe454c32c52d8",
 }
 # SHA-256 of the frozen laws; the test refuses other ones.
-LAWS = {"closed": "", "damage": ""}
+LAWS = {
+    "closed": "607d5d31e8bc5f8798f191c2d64327a3915599338ae70d177cf3bc438f258546",
+    "damage": "f74ddc33a546f140e347bdb876506e9cd3adfb849c5387b2a2f82644bdfa5077",
+}
 NAMES = sorted(set(af.TREES + af.LINE + af.COUNTRY))
 LINE, TREES = af.LINE + af.COUNTRY, af.TREES + af.COUNTRY
 SETS = ("no", "at", "st", "su", "bc")
