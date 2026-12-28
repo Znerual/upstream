@@ -23,7 +23,22 @@ Further record and 14 new criteria, written before any change: `docs/research/ir
 - **Cause of 19 and 20:** one limit level for a unit, taken from the model's own campaign from 1970 to 1997. The authority closes sub-regions by their gauges.
 - **Criterion 16** (people short of water in Lower Austria in the summer of 2015, 2.5 %) passes, but the same units are short in wet years too. It shows weak wells, not villages that run dry in a drought.
 
-@EFFECTS@
+**What else moved** (main dde7f138 against this branch).
+
+| | Before | After |
+|---|---|---|
+| Household water not delivered, passive to 2100, seeds 1 to 3 | 0.000 % | 0.006, 0.018, 0.015 % |
+| Wells and reservoirs that the steady strategy builds to 2100, seeds 1 to 3 | 6, 5, 2 wells; 1 reservoir each | 79, 90, 85 wells; 5, 6, 5 reservoirs |
+| Groundwater level, mean 2002 to 2023, m | | Marchfeld -0.05, Seewinkel +0.01, Parndorfer Platte and Heideboden +0.37, Weinviertel +0.14 |
+| Lowest 7-day flow of summer, mean 2002 to 2023, m3/s | March at its mouth 70.4, two streams of the Marchfeld 0.44 and 0.45 | 69.9, 0.34, 0.36 |
+| Groundwater nitrate, mg N/L (measured) | Marchfeld 14.20 (10.97), Seewinkel 19.12 (7.50), Heideboden 16.72 (4.83) | 14.04, 19.10, 16.73 |
+| Losses of the solver, mean 2002 to 2023, million EUR a year | 6 | 9 |
+| GDP, mean to 2100, six campaigns | | -0.02 to 0.00 %, worst season -0.32 % |
+| Play time of a season | | +1.7 % (1950 to 1965, three runs each), no difference 2012 to 2020 |
+
+- **The wells of the steady strategy follow a real need now.** Round 1 left 7 works at most; the 10,187 wells before it answered a false shortage. 0.02 % of the household water is a small need, and it lies in few units.
+- **The scores rise by 3 points on Austria, and the reason is weak.** The share of people with safe water goes from 95.7 to 96.7 %. In a few units with groundwater just above the nitrate limit (50 mg/l) the town no longer has the spare wells of the farms, takes part of its water from the river, and the mixture falls just below the limit.
+  Examples in 1964: a unit of the southern Vienna Basin from 55.9 to 47.7 mg/l, one in the Seewinkel from 53.5 to 48.5. Two units go the other way. This is a threshold on a nitrate level that is itself wrong in the Seewinkel, not better water management.
 
 **Old saves.** A save of main after round 1 (summer of 2003) loads and plays on. Its 6,414 fields keep area, start and season limit exactly; the farms get their own wells and the town keeps its own part. Limits by groundwater level do not act in such a game, because its fields carry no standing under the rule.
 
@@ -41,8 +56,20 @@ Further record and 14 new criteria, written before any change: `docs/research/ir
 
 In "The last of the ice" the passive run delivers 0.999 and loses on the standing abroad (37.9 against 45); its targets are unchanged, like those of the floods and "The rivers come back". The scripted run meets every new target in every seed.
 
-@REFS@
+**References of the scores** (passive / scripted, means of seeds 1 to 3; protocol of entry 2026-12-27-22, 96 runs, all ended with return code 0; the six Austrian campaigns of main were played again and gave the values of that entry):
 
-**Open.** (1) An irrigated area that answers the weather of the year. (2) Limit levels by sub-region. (3) Nitrate: denitrification in the reduced gravels of the Seewinkel. (4) `austria-5km` has not been rebuilt.
+| Package | To | Before | Now | Now: passive seeds 1, 2, 3 | Now: scripted seeds 1, 2, 3 |
+|---|---|---|---|---|---|
+| Ybbs at Greimpersdorf | 2000 | 62.0 / 70.4 | 62.2 / 70.4 | 62.2, 62.2, 62.2 | 70.4, 70.4, 70.4 |
+| | 2050 | 64.5 / 73.4 | 64.9 / 73.4 | 64.9, 64.9, 64.9 | 73.4, 73.6, 73.3 |
+| | 2100 | 63.1 / 73.5 | 63.7 / 73.5 | 63.7, 63.7, 63.7 | 73.8, 74.2, 72.6 |
+| Ybbs at Opponitz | all | | unchanged | | |
+| Austria | 2000 | 48.8 / 51.8 | 50.1 / 53.3 | 49.8, 49.5, 50.9 | 53.4, 52.8, 53.7 |
+| | 2050 | 51.2 / 55.9 | 54.1 / 58.6 | 53.6, 53.9, 54.7 | 58.5, 58.4, 58.9 |
+| | 2100 | 50.3 / 57.2 | 53.7 / 60.1 | 53.2, 53.6, 54.3 | 59.8, 60.3, 60.3 |
+
+The delivered-water targets bind: with the environmental flow law at its highest level alone, the summer of 2003 delivers 0.938 and the dry years 0.964, against a target of 0.99. The old targets would have passed.
+
+**Open.** (1) An irrigated area that answers the weather of the year. (2) Limit levels by sub-region. (3) Nitrate: denitrification in the reduced gravels of the Seewinkel. (4) A town that mixes river water into nitrate-rich groundwater should pay for its treatment. (5) `austria-5km` has not been rebuilt.
 
 @GATE@

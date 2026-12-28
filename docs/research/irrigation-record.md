@@ -267,7 +267,7 @@ The quota was changed after its first run failed criterion 22 (a fall of 2 to 3 
 | 20 | The same in 2018, 2019, 2020 | at most 5 % | no rule | 0, 0, 18 % | **fails** (2020) |
 | 21 | Area with the programme, ha | at most 155,084 | 131,000 more | 117,979 | passes |
 | 22 | Quota: irrigation of the first summer | -10 to -65 % | not run | -55 % (summer of 2003: -66 %) | passes |
-| 23 | Play time of a season | at most +5 % | | @T@ | @TR@ |
+| 23 | Play time of a season | at most +5 % | | +1.7 % | passes |
 
 - **The spread between years is still too small** (2, 11, 12). The fields of vegetables and potatoes reach the season limit almost every year, and the irrigated area is constant. In the record the area itself swings by 2.6 times. An area that answers the weather of the year is the next step; the season limit must then be examined with it.
 - **The rule by level closes too much of the Seewinkel** (19, 20). Each unit has one level; the authority closes 4 of 18 sub-regions. The limit is the lowest month of the model's own campaign from 1970 to 1997, because no gauge stands for a unit.
