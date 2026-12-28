@@ -522,3 +522,7 @@ With it, criterion 38 fails (0.04 % of the state, bound 2.1 to 8.6), 39 passes (
 **Second form.** Half of the yield after a dry season of three months, so a half-life of 90 days for Molasse, Flysch and carbonate rock; crystalline rock and gravels stay at 185. Status: derived, from one sentence on one group of springs. The reserve is fitted again on Upper Austria in 2018 alone. There is one run and no third form, whatever it gives.
 
 **Not blind.** The second form was chosen after criteria 38 to 40 had been seen for the first. The reason for it is the fitted number, not these criteria, but they count as seen from here on.
+
+**Result of the second form** (one run). Reserve 12.5, still far above a size that anybody plans; it stands for all that the model has not (second sources, tanks, thrift, a summer peak of the demand). 38 fails (0.04 % of the state), 39 fails (rank correlation 0.73, but 2016 is the largest year and not 2003), 40 passes (5.8).
+No third form. The two records contradict each other in this model: 6.6 % of the suppliers of Upper Austria in 2018, but about 40 % of the people on small supplies of Lower Austria in 2015. One number for the size cannot give both.
+The part stays in the game, because it puts the shortage in the right years and places of the country (rank correlation) and at the size of the one survey; it says nothing about how many are short in Lower Austria.
