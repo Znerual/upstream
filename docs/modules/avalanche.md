@@ -289,6 +289,8 @@ The entries on the danger level against bulletins up to 2025/26 speak of the ord
 
 ## 8. Cost
 
+**With the forests of the level and the law of the damages**, 2026-12-28, model alone at load 30, winter season on one thread, two runs each: 0.72 s, without the forests 0.61 s, without forests and events 0.51 s. That is about a sixth more than before on the same machine at the same load; with 3 threads on a quieter machine about 0.03 s more than the 0.19 s below, so **the budget of 0.2 s is slightly exceeded**. It was not measured on a quiet machine.
+
 **With the events**, 2026-12-27, model alone, winter season with 3 threads at load 15, three runs: 0.189 s against 0.146 s without them. The budget of 0.2 s is kept with little to spare; under more load it is exceeded.
 
 **On the way of the game**, 2026-12-26, without the events, with the memory of the snow depth, the snowfall of each day and the law of level 4: a winter season (December to February) takes **0.15 to 0.24 s, mean 0.19 s**: the winters 2023/24 and 2024/25 in six runs with **3 threads** at load 10 to 12 on 16 cores. That covers all that the game does with the model at the end of the season, levels and reasons included. The budget of 0.2 s is kept in the mean and exceeded in two of the six. March to May takes 0.13 to 0.19 s, autumn 0.07 to 0.15 s, summer 0.02 to 0.04 s.
