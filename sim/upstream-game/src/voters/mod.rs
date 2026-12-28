@@ -13,6 +13,7 @@ pub mod fit;
 pub mod founding;
 pub mod lists;
 pub mod model;
+pub mod names;
 pub mod panel;
 pub mod persons;
 pub mod president;

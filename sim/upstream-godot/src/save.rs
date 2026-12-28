@@ -142,6 +142,7 @@ impl SavedCampaign {
         let fail = |e: String| format!("the save does not fit this package: {e}");
         campaign.restore(self.campaign).map_err(fail)?;
         campaign.rebuild_population_path().map_err(fail)?;
+        campaign.sync_party_names();
         game.restore(self.game).map_err(fail)?;
         if let (Some(nested), Some(sd)) = (self.cpu_nested, game.basin_mut().subdaily.as_mut()) {
             sd.nested = nested;

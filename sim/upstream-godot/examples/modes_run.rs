@@ -283,7 +283,7 @@ impl Strategy {
         let levied = levied
             || self.has("laws") && c.state().debt_meur < -limit && lower(c, "water_tax", 0.3, 0.3);
         let summit = g.climate.as_ref().is_some_and(|cl| cl.summit_open());
-        if self.has("climate") && summit {
+        if self.has("climate") && summit && c.in_office() {
             // Each summit one step of the carbon price, if the country and parliament bear it.
             let governs = c.state().opposition_since.is_none();
             let step = governs
@@ -309,6 +309,10 @@ impl Strategy {
             if let Some((id, level)) = next {
                 let _ = c.plan_policy(&id, level, None);
             }
+        }
+        if !c.in_office() {
+            // The government without the player builds and pays.
+            return;
         }
         let upkeep = tuning("MAINTENANCE", MAINTENANCE);
         if (c.state().maintenance_level - upkeep).abs() > 1e-9 {
@@ -843,6 +847,31 @@ fn main() {
                     .map(|(k, (n, x))| format!("{k} {n} {x:.0}"))
                     .collect();
                 println!("    works {from}-{to}: {}", v.join(", "));
+            }
+        }
+        if let Some(e) = c.state().elections.as_ref() {
+            let own = s.samples.iter().filter(|x| !x.in_opposition).count();
+            println!(
+                "    water administration: {own} of {n} seasons, changes {}",
+                e.office.changes.len().saturating_sub(1)
+            );
+            for away in [false, true] {
+                let part: Vec<_> = s
+                    .samples
+                    .iter()
+                    .filter(|x| x.in_opposition == away)
+                    .collect();
+                let of = |f: &dyn Fn(&modes::ScoreSample) -> f64| {
+                    part.iter().map(|x| f(x)).sum::<f64>() / part.len().max(1) as f64
+                };
+                println!(
+                    "    {}: {} seasons, safe {:.4} eco {:.3} debt/gdp {:.5}",
+                    if away { "without" } else { "with" },
+                    part.len(),
+                    of(&|x| x.safe_share),
+                    of(&|x| x.ecology),
+                    of(&|x| x.debt_meur / x.gdp_meur_year)
+                );
             }
         }
         let defeats: Vec<i32> = s

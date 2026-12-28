@@ -25,6 +25,8 @@ pub(super) fn is_event(e: &Event) -> bool {
             | Event::Compromise { .. }
             | Event::PromiseKept { .. }
             | Event::PromiseBroken { .. }
+            | Event::Administration { .. }
+            | Event::GovernmentFalls { .. }
             | Event::CoalitionEnded { .. }
     )
 }
@@ -200,7 +202,7 @@ impl Campaign {
     }
 
     /// "autumn 1987" for a season index of the country.
-    fn season_label(&self, season: u32) -> String {
+    pub(super) fn season_label(&self, season: u32) -> String {
         let year = self.state.start_year + (season / SEASONS_PER_YEAR) as i32;
         // Season 0 is a spring; winter counts to the year of its January.
         match season % SEASONS_PER_YEAR {
@@ -246,6 +248,7 @@ impl Campaign {
                 st.political_capital -= capital;
                 Ok(())
             }
+            PoliticsAction::ElectionCampaign => politics::office::campaign(&self.cfg, st),
         }
     }
 
@@ -269,7 +272,7 @@ impl Campaign {
                     |o| matches!(o, PoliticsAction::Compromise { support, .. } if support == bill),
                 )
             }
-            PoliticsAction::Accept { .. } => false,
+            PoliticsAction::Accept { .. } | PoliticsAction::ElectionCampaign => false,
         };
         if clash {
             return Err("you cannot support and fight the same bill".into());
@@ -289,6 +292,10 @@ impl Campaign {
     pub fn unplan_politics(&mut self, a: &PoliticsAction) -> bool {
         let n = self.plan_politics.len();
         self.plan_politics.retain(|o| o != a);
+        if !self.in_office() {
+            // The answer to an offer was taken back, and with it the administration.
+            self.drop_office_orders();
+        }
         self.plan_politics.len() != n
     }
 
@@ -444,8 +451,8 @@ impl Campaign {
             .collect();
         // Government first, then by seats.
         camps.sort_by(|a, b| b.governs.cmp(&a.governs).then(b.seats.cmp(&a.seats)));
-        let government = |role: Role, camps: &[String]| {
-            let names = text::camps(t, camps);
+        let government = |role: Role, camps: &[String], season: u32| {
+            let names = self.camps_at(t, camps, season);
             let key = match role {
                 Role::Alone => "who.alone",
                 Role::Coalition => "who.coalition",
@@ -460,7 +467,7 @@ impl Campaign {
             camps,
             seats: politics::chamber(t, &self.state).0,
             majority: politics::chamber(t, &self.state).1,
-            government: government(now.role, &now.camps),
+            government: government(now.role, &now.camps, self.state.season),
             bills: st
                 .politics
                 .bills
@@ -495,7 +502,7 @@ impl Campaign {
                 .iter()
                 .map(|h| Line {
                     when: self.season_label(h.from),
-                    text: government(h.role, &h.camps),
+                    text: government(h.role, &h.camps, h.from),
                 })
                 .collect(),
             fallen: now
@@ -509,7 +516,7 @@ impl Campaign {
                         (false, true) => "fallen.weakened.yours",
                         (false, false) => "fallen.weakened",
                     };
-                    let names = text::camps(t, &f.camps);
+                    let names = self.camps_at(t, &f.camps, f.season);
                     Line {
                         when: self.season_label(f.season),
                         text: text::fill(t, key, &[("law", name), ("camps", &names)]),
@@ -570,7 +577,7 @@ impl Campaign {
                 .cfg
                 .policy(&f.law)
                 .map_or_else(|| f.law.clone(), |d| d.name.clone()),
-            camps: text::camps(t, &f.camps),
+            camps: self.camps_at(t, &f.camps, f.season),
             when: self.season_label(f.season),
             repealed: f.repealed,
             fresh: 1.0 - f64::from(st.season - f.season) / f64::from(REMEMBERED + 1),
@@ -618,6 +625,7 @@ impl Campaign {
                 "order.compromise",
                 &[("dropped", &bill(drop)), ("supported", &bill(support))],
             ),
+            PoliticsAction::ElectionCampaign => "Election campaign of your party".into(),
         }
     }
 

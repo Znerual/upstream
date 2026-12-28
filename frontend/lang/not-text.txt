@@ -186,11 +186,14 @@ faults.hours must be positive and rise
 weather: a factor must not be negative
 demand: elsewhere must not lie below usable
 tickets: price, spread and prices must be positive
-tickets: holders and adults must be shares
+tickets: holders, adults and switched must be shares
+tickets: reach must be positive, public a share, and the holders fewer than those reached
 tickets: reduced must be positive and first a share
-tickets: join must be a share
+tickets: join and response_join must be shares
 tickets: effect must rise from zero or more, and model_effect be positive
 state_tickets: they need tickets.enabled
-state_tickets: spread must be positive
+state_tickets: spread and cut_spread must be positive
+state_tickets: response_join must be a share
 state_tickets: effect must rise from zero or more, and model_effect be positive
 own
+secondary

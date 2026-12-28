@@ -39,6 +39,7 @@ const KIND_COLORS := {
 ## Short state after the figures of the top line, by role (politics.gd).
 const ROLE_TEXT := {"coalition": "In coalition", "minority": "No majority", "junior": "Junior partner", "opposition": "In opposition"}
 const CAPITAL_TEXT := "Political capital: laws and treaties cost it, approval brings it back. Click: politics and government."
+const NO_OFFICE_TEXT := "Your party does not run the water administration. You propose laws, and parliament votes on them party by party. A proposal costs half the political capital of a law, and the capital is spent whatever the vote. What passes is a compromise between the present law and yours."
 const JUNIOR_TEXT := "You are junior partner in the government. You pass the laws on water supply and water rights yourself. For all other laws you table motions. What passes then is a compromise between the present law and yours."
 
 var controller
@@ -597,6 +598,11 @@ func show_preview() -> void:
 
 
 ## Opens one of the windows: research, law, supply, budget.
+## Moves the open window to a place of its content.
+func scroll_window(to: int) -> void:
+	(_window.get_meta("scroll") as ScrollContainer).scroll_vertical = to
+
+
 func open_window(id: String) -> void:
 	if id == "economy" and not (economy_panel != null and economy_panel.unlocked()):
 		return
@@ -1068,7 +1074,9 @@ func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: D
 func _fill_law() -> void:
 	var t: Dictionary = api.treasury()
 	_label(_window_body, "In force: " + t["law"], 13, GOOD, true)
-	if t["in_opposition"]:
+	if not t["administers"]:
+		_label(_window_body, NO_OFFICE_TEXT, 13, WARN, true)
+	elif t["in_opposition"]:
 		var until: int = t["next_election_year"]
 		_label(_window_body, "You are in opposition%s. You still build, research, pay and enforce, but the government passes the laws. Table a motion: it costs less political capital than a law, the capital is spent whatever the vote, and it passes more often when your approval is high and the groups want the change. What passes is a compromise between the present law and yours." % (
 			" until the election before spring %d at least" % until if until > 0 else ""), 13, WARN, true)
@@ -1276,6 +1284,8 @@ static func law_cost(q: Dictionary, controller, level_text: String) -> String:
 	if not q["motion"]:
 		return Style.units("Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])])
 	var text := "A motion costs %.1f political capital (you have %.0f); the government adopts it with a chance of %.0f %%." % [q["capital"], q["have_capital"], 100.0 * q["chance"]]
+	if q.has("blocks"):
+		text = "The proposal costs %.1f political capital (you have %.0f); parliament adopts it with a chance of %.0f %%." % [q["capital"], q["have_capital"], 100.0 * q["chance"]]
 	if level_text != "":
 		text += " It would pass: %s." % level_text.trim_suffix(".")
 	return Style.units(text + " In force %d seasons after the next one, costs %s." % [q["delay_seasons"], controller.meur(q["money_meur"])])

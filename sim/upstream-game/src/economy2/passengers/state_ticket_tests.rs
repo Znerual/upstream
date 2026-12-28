@@ -1,7 +1,8 @@
 //! The tickets of the states in the small country of [`super::tests`], and their laws.
 
 use super::demand::MOST_AREAS;
-use super::state_tickets::{Area, StateTicketRules, StateTickets};
+use super::holders::{Basis, Counts, middle};
+use super::state_tickets::{Area, Row, StateTicketRules, StateTickets};
 use super::tests::{RULES, close, input, small_country, some_rules};
 use super::tickets::{TicketRules, Tickets, default_law};
 use super::*;
@@ -10,7 +11,21 @@ use crate::state::PolicyState;
 
 const PASSES: &str = include_str!("../../../../../regions/austria/passengers/state_passes.csv");
 const TABLE: &str = include_str!("../../../../../regions/austria/passengers/state_tickets.csv");
+const COUNTS: &str = include_str!("../../../../../regions/austria/passengers/holders.csv");
 const LAWS: &str = include_str!("../../../../../regions/austria/state_tickets.toml");
+
+fn constant(share: f64) -> Counts {
+    Counts::new(vec![(2024.0, share)]).unwrap()
+}
+
+fn table(name: &str) -> Result<String, String> {
+    Ok(match name {
+        "state_passes.csv" => PASSES,
+        "holders.csv" => COUNTS,
+        _ => TABLE,
+    }
+    .to_string())
+}
 
 fn national() -> Tickets {
     Tickets {
@@ -19,6 +34,7 @@ fn national() -> Tickets {
             ..some_rules().tickets
         },
         record: vec![(2022, 0, 900.0)],
+        counts: [constant(0.035), constant(0.05)],
         fares: vec![(2010.0, 1.0), (2024.0, 1.0)],
     }
 }
@@ -32,18 +48,33 @@ fn own_rules() -> StateTicketRules {
 
 /// Two states: the first with an old pass, the second without one.
 fn small() -> Passengers {
+    small_with(national())
+}
+
+fn small_with(national: Tickets) -> Passengers {
     let rows = vec![
-        (
-            1,
-            1000.0,
-            300.0,
-            Some(500.0),
-            vec![(2012, 2, 400.0), (2022, 0, 300.0)],
-        ),
-        (2, 500.0, 20.0, None, vec![(2022, 1, 350.0)]),
+        Row {
+            state: 1,
+            people: 1000.0,
+            tickets: 300.0,
+            old: None,
+            before: Some(500.0),
+            record: vec![(2012, 2, 400.0), (2022, 0, 300.0)],
+            counts: constant(0.364),
+            public: 0.3,
+        },
+        Row {
+            state: 2,
+            people: 500.0,
+            tickets: 20.0,
+            old: None,
+            before: None,
+            record: vec![(2022, 1, 350.0)],
+            counts: constant(0.0485),
+            public: 0.1,
+        },
     ];
-    let (rules, national) = (own_rules(), national());
-    let states = StateTickets::new(&rules, &national, 2024, rows).unwrap();
+    let states = StateTickets::new(&own_rules(), &national, 2024, rows).unwrap();
     small_country(some_rules(), Some(national), Some(states))
 }
 
@@ -82,8 +113,11 @@ fn the_base_year_holds_the_recorded_tickets() {
     let r = play(&p, 4, &|_| Some(900.0), &recorded);
     for m in [CAR, TRAIN, TRANSIT] {
         let base: f64 = p.matrix.cells.iter().map(|c| c.trips[m]).sum::<f64>() * 91.0 / 1e6;
-        assert!((r[0].trips[m] / base - 1.0).abs() < 2e-3, "{m}: {r:?}");
+        let x: Vec<f64> = r.iter().map(|r| r.trips[m] / base - 1.0).collect();
+        assert!(x.iter().all(|x| x.abs() < 1e-3), "{m}: {x:?}");
     }
+    let t = &r[3].state_tickets[0];
+    assert!((t.holders / 300.0 - 1.0).abs() < 1e-3 && t.basis == Basis::After);
     // Only cells with both ends in one state are marked.
     let marked: Vec<_> = p.matrix.cells.iter().map(|c| c.area).collect();
     assert_eq!(marked, [Some(0), Some(0), Some(0), None, None]);
@@ -98,14 +132,17 @@ fn nobody_counts_twice() {
     let with = play(&p, long, &|_| Some(900.0), &recorded);
     let alone = play(&p, long, &|_| None, &recorded);
     for (k, a) in states.areas.iter().enumerate() {
-        let wanted = a.wanted(states.rules.spread.get(), recorded(0, a.state)) * a.people * adults;
         let (x, y) = (
             &with.last().unwrap().state_tickets[k],
             &alone.last().unwrap().state_tickets[k],
         );
         assert!(x.national > 0.0 && y.national == 0.0);
-        assert!((x.holders + x.national - wanted.max(x.national)).abs() < 1e-3 * wanted);
-        assert!((y.holders - wanted).abs() < 1e-3 * wanted);
+        // The count is that of the people without the national ticket, whose holders are spread evenly over those who may hold a ticket: without
+        // it this part of them takes the ticket of the state.
+        let part = x.national / (a.reached * a.people * adults);
+        assert!((x.holders / (y.holders * (1.0 - part)) - 1.0).abs() < 1e-3);
+        assert!(x.holders + x.national <= a.reached * a.people * adults);
+        assert!(x.basis == Basis::After && y.basis == Basis::Response);
     }
     // A free national ticket that spreads over a state full of its own tickets: never more holders than adults.
     let free = play(&p, 24, &|n| (n > 7).then_some(0.0), &|_, _| Some(1.0));
@@ -149,11 +186,9 @@ fn too_many_holders_after_several_prices_leave() {
     let p = small();
     let price = |n: i32| Some(200.0 + 20.0 * f64::from(n.min(12)));
     let r = play(&p, 60, &|_| None, &|n, _| price(n));
-    let states = p.state_tickets.as_ref().unwrap();
-    let adults: f64 = national().rules.adults.value.iter().sum();
-    for (a, t) in states.areas.iter().zip(&r[59].state_tickets) {
-        let wanted = a.wanted(states.rules.spread.get(), price(59)) * a.people * adults;
-        assert!((t.holders / wanted - 1.0).abs() < 1e-3);
+    let settled = play(&p, 100, &|_| None, &|_, _| price(59));
+    for (a, b) in r[59].state_tickets.iter().zip(&settled[99].state_tickets) {
+        assert!((a.holders / b.holders - 1.0).abs() < 1e-3);
     }
 }
 
@@ -195,21 +230,15 @@ fn without_the_switch_the_save_has_no_field() {
 fn the_tables_of_the_region_give_the_tickets_of_the_base_year() {
     let mut rules = some_rules();
     rules.state_tickets.enabled = true;
-    let read = |name: &str| {
-        Ok(if name == "state_passes.csv" {
-            PASSES
-        } else {
-            TABLE
-        }
-        .to_string())
-    };
-    let t = StateTickets::parse(&rules, Some(&national()), read);
+    let t = StateTickets::parse(&rules, Some(&national()), table);
     let t = t.unwrap().unwrap();
     assert!(t.areas.len() == 9 && t.areas.len() <= MOST_AREAS);
     let at = |code: u32| -> &Area { t.areas.iter().find(|a| a.state == code).unwrap() };
     assert_eq!(at(9).recorded(2012, 1), None);
     assert_eq!(at(9).recorded(2020, 0), Some(365.0));
-    assert!(at(2).before.is_none() && at(2).wanted(0.5, None) == 0.0);
+    // The counted passes for a route stand before the law; two states have no count.
+    assert!(at(2).before.is_none() && close(at(2).wanted(0.5, None), at(2).old.unwrap()));
+    assert!(at(1).old.is_none() && at(1).wanted(0.5, None) == 0.0);
     let price = at(7).price_for(0.5, 0.2);
     assert!(close(at(7).wanted(0.5, Some(price)), 0.2));
     // Off: the tables are not read.
@@ -265,15 +294,7 @@ fn every_law_comes_with_its_record() {
     let cfg = config(true);
     let mut rules = some_rules();
     rules.state_tickets.enabled = true;
-    let read = |name: &str| {
-        Ok(if name == "state_passes.csv" {
-            PASSES
-        } else {
-            TABLE
-        }
-        .to_string())
-    };
-    let t = StateTickets::parse(&rules, Some(&national()), read);
+    let t = StateTickets::parse(&rules, Some(&national()), table);
     for a in &t.unwrap().unwrap().areas {
         let mut own = cfg.policies.iter().filter(|p| p.state == Some(a.state));
         let def = own.next().unwrap();
@@ -301,29 +322,82 @@ fn bad_rules_are_refused() {
     };
     let on = "[state_tickets]\nenabled = true";
     assert!(bad("[state_tickets]\nenabled = false", on).contains("tickets.enabled"));
-    assert!(bad("spread = { value = 0.575", "spread = { value = 0.0").contains("spread"));
+    assert!(bad("spread = { value = 0.453", "spread = { value = 0.0").contains("spread"));
     let p = StateTickets::new(
         &own_rules(),
         &national(),
         2024,
-        vec![(1, 10.0, 20.0, None, vec![])],
+        vec![Row {
+            state: 1,
+            people: 10.0,
+            tickets: 20.0,
+            old: None,
+            before: None,
+            record: vec![],
+            counts: constant(0.1),
+            public: 0.1,
+        }],
     );
     assert!(p.is_err());
+}
+
+#[test]
+fn a_ticket_of_a_state_follows_its_count_and_an_earlier_one_is_drawn() {
+    let mut rules = some_rules();
+    (rules.tickets.enabled, rules.state_tickets.enabled) = (true, true);
+    let states = StateTickets::parse(&rules, Some(&national()), table);
+    let states = states.unwrap().unwrap();
+    let p = small_country(some_rules(), Some(national()), Some(states));
+    let states = p.state_tickets.as_ref().unwrap();
+    let run = |law: &dyn Fn(i32, u32, &Area) -> Option<f64>| {
+        let mut s = State::default();
+        let mut one = |n: i32| {
+            let time = (2010 + n / 4, n as u32 % 4);
+            let own = |state: u32| {
+                let a = states.areas.iter().find(|a| a.state == state).unwrap();
+                law(time.0, time.1, a)
+            };
+            let mut x = input(time.0, time.1);
+            x.ticket = p.tickets.as_ref().unwrap().recorded(time.0, time.1);
+            x.state_ticket = &own;
+            p.season(&mut s, &x).state_tickets
+        };
+        (0..80).map(&mut one).collect::<Vec<_>>()
+    };
+    let adults: f64 = national().rules.adults.value.iter().sum();
+    let record = run(&|y, s, a| a.recorded(y, s));
+    for (n, r) in (0..).zip(&record) {
+        let (year, season) = (2010 + n / 4, n as u32 % 4);
+        for (a, t) in states.areas.iter().zip(r) {
+            let time = middle(year, season);
+            if a.recorded(year, season).is_some() && time < a.counts.end() {
+                let share = t.holders / (a.people * adults);
+                assert!(
+                    (share - a.counts.at(time)).abs() < 1e-9,
+                    "{year} {}",
+                    a.state
+                );
+                assert_eq!(t.basis, Basis::Record);
+            }
+        }
+    }
+    let early = run(&|y, s, a| a.recorded(y, s).or(Some(400.0)));
+    for (a, t) in states.areas.iter().zip(&early[7]) {
+        let [low, high] = t.range.unwrap();
+        assert!(t.basis == Basis::Range && low <= t.holders && t.holders <= high);
+        assert!(
+            high <= a.reached.max(0.0) * a.people * adults * 1.001,
+            "{}",
+            a.state
+        );
+    }
 }
 
 #[test]
 fn no_recorded_price_of_a_state_ticket_lies_outside_the_evidence() {
     let mut rules = some_rules();
     rules.state_tickets.enabled = true;
-    let read = |name: &str| {
-        let table = if name == "state_passes.csv" {
-            PASSES
-        } else {
-            TABLE
-        };
-        Ok(table.to_string())
-    };
-    let t = StateTickets::parse(&rules, Some(&national()), read);
+    let t = StateTickets::parse(&rules, Some(&national()), table);
     let t = t.unwrap().unwrap();
     let from = t.evidence_from();
     // Vienna in 2025.

@@ -757,7 +757,7 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     let page = b.travel(&change, &rules);
     assert!(page.text.contains("28.2") && page.text.contains("+0.4 %"));
     // Known failures of the model stand on the page.
-    assert!(page.text.contains("20 %") && page.text.contains("17 %"));
+    assert!(page.text.contains("8.7 %") && page.text.contains("9.5 %"));
     assert!(page.figures[1].value.contains("3.20") && page.figures[1].value.contains("3.30"));
     assert_eq!(page.links.len(), 5);
     assert_eq!(
@@ -770,7 +770,7 @@ fn the_travel_of_a_year_has_a_page_with_its_causes() {
     let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
     assert_eq!(
         evidence[..3],
-        ["set for the game", "estimated", "from the literature"]
+        ["set for the game", "estimated", "estimated"]
     );
     // The national ticket is a cause only with its switch, and the page says that its effect is not proven.
     let mut on = rules;
@@ -816,7 +816,20 @@ fn the_national_ticket_has_a_page_with_ranges() {
     assert_eq!(page.links[1].value, "0 to 550 million km");
     assert_eq!(page.links[2].value, "0 to 190 million km");
     assert!(page.figures[0].value.starts_with("885 EUR"));
-    assert!(page.text.contains("not proven") && page.text.contains("That test failed"));
+    assert!(page.text.contains("not proven") && page.text.contains("abroad failed"));
+    // What stands behind the holders.
+    assert!(page.figures[3].value == "Counted" && page.figures.len() == 4);
+    use upstream_game::economy2::passengers::holders::Basis;
+    let mut own = t.clone();
+    (own.basis, own.recorded) = (Basis::Response, 300.0);
+    assert!(
+        b.ticket(&own, &rules, 885.0).figures[4]
+            .value
+            .contains("300")
+    );
+    (own.basis, own.range) = (Basis::Range, Some([90.4, 361.6]));
+    let drawn = b.ticket(&own, &rules, 885.0);
+    assert!(drawn.figures[3].value.contains("90 to 362"));
     assert!(!page.text.contains("less than 885 EUR"));
     assert!(texts(&page).iter().all(|x| !x.contains(['{', '['])));
     (t.price, t.beyond_evidence) = (Some(200.0), true);
@@ -833,7 +846,7 @@ fn the_national_ticket_has_a_page_with_ranges() {
     );
     // Without the model there is no page.
     assert!(cause(&ctx, "ticket").is_none());
-    // The tickets of the states: the largest first, both tests and the mark of a cheap one.
+    // The tickets of the states: the largest first, the test of the range and the mark of a cheap one.
     use upstream_game::economy2::passengers::state_tickets::StateTicketReport;
     let small = StateTicketReport {
         holders: 60.0,
@@ -852,7 +865,7 @@ fn the_national_ticket_has_a_page_with_ranges() {
         (2, "Large")
     );
     assert!(page.figures[0].value.contains("860") && page.figures[1].value.contains("20"));
-    assert!(page.text.contains("This test failed") && page.text.contains("still open"));
+    assert!(page.text.contains("One case is too few") && page.text.contains("just outside"));
     assert!(!page.text.contains("below 285 EUR"));
     let cheap = StateTicketReport {
         beyond_evidence: true,

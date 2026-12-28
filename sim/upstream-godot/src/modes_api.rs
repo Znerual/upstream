@@ -326,6 +326,8 @@ impl UpstreamActions {
         d.set("no_loss", s.no_loss());
         d.set("in_opposition", c.state().in_opposition());
         d.set("role", crate::politics_api::role_id(c.state()));
+        // With real parties the player runs the water administration only while the own party governs.
+        d.set("administers", c.in_office());
         d.set("simple_elections", s.setup.simple_elections);
         d.set(
             "next_election_year",
@@ -375,7 +377,8 @@ impl UpstreamActions {
     }
 
     /// The debrief of a run, also while it goes on: `ended`, `lost` (cause id or ""), `won`,
-    /// `headline`, `opposition_seasons`, `causes` (lines), `events` (`when`, `kind`, `text`), `points`, `grade`,
+    /// `headline`, `opposition_seasons`, with real parties `office` (`yours`, `seasons` and the means `safe_percent`, `ecology`,
+    /// `debt_percent` of the seasons with and without the water administration), `causes` (lines), `events` (`when`, `kind`, `text`), `points`, `grade`,
     /// `grade_text`, `passive_points` and `played_points` (the measured runs of the grade, only
     /// for campaigns), `components` (`name`, `value` 0 to 1, `weight`, `points`, `detail`),
     /// `series` (per season: `t`, `safe_percent`, `ecology`, `debt_percent`, `standing`,
@@ -403,6 +406,31 @@ impl UpstreamActions {
         d.set("points", score.points);
         let out = s.samples.iter().filter(|x| x.in_opposition).count();
         d.set("opposition_seasons", out as i64);
+        if c.state().elections.is_some() {
+            let parts: VarArray = [false, true]
+                .iter()
+                .filter_map(|away| {
+                    let list = s.samples.iter().filter(|x| x.in_opposition == *away);
+                    let n = list.clone().count();
+                    let mean = |f: &dyn Fn(&modes::ScoreSample) -> f64| {
+                        list.clone().map(f).sum::<f64>() / n.max(1) as f64
+                    };
+                    (n > 0).then(|| {
+                        let mut e = VarDictionary::new();
+                        e.set("yours", !away);
+                        e.set("seasons", n as i64);
+                        e.set("safe_percent", 100.0 * mean(&|x| x.safe_share));
+                        e.set("ecology", mean(&|x| x.ecology));
+                        e.set(
+                            "debt_percent",
+                            100.0 * mean(&|x| x.debt_meur / x.gdp_meur_year),
+                        );
+                        e.to_variant()
+                    })
+                })
+                .collect();
+            d.set("office", &parts);
+        }
         crate::politics_api::history(&mut d, c);
         if let Some(gr) = end.and_then(|e| rules.grade.iter().find(|x| x.id == e.grade)) {
             d.set("grade", &g(&gr.name));

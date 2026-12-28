@@ -13,7 +13,7 @@ use super::*;
 use upstream_language::german::german_catalogue;
 
 /// Number of variants of [`Event`].
-const VARIANTS: usize = 43;
+const VARIANTS: usize = 45;
 
 /// The number of a variant. No wildcard: a new event does not compile here until it has a number, and the test
 /// fails until [`samples`] has it.
@@ -62,12 +62,26 @@ fn number(e: &Event) -> usize {
         Event::Unrest => 40,
         Event::GameLost { .. } => 41,
         Event::RunCompleted { .. } => 42,
+        // Only with real parties: `elections_tests.rs` translates their sentences.
+        Event::Administration { .. } => 43,
+        Event::GovernmentFalls { .. } => 44,
     }
 }
 
 /// Every event with every name and every branch of its sentence.
-fn samples(cfg: &Config) -> Vec<Event> {
+pub(super) fn samples(cfg: &Config) -> Vec<Event> {
     let mut out = vec![
+        Event::Administration {
+            player: true,
+            holder: "soc".into(),
+            camps: vec!["soc".into()],
+            debt_meur: 12.0,
+            building: 3,
+        },
+        Event::GovernmentFalls {
+            camps: vec!["soc".into()],
+            seasons: 4,
+        },
         Event::WorldEvent { id: "x".into() },
         Event::FoodPriceSpike {
             year: 1973,

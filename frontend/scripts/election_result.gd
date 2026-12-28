@@ -12,13 +12,20 @@ const T := {
 	"seats": "Seats",
 	"small": "Small lists",
 	"water": "Your water policy moved {party} by {n} points. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance.",
+	"campaign": "Your election campaign moved {party} by {n} points. The water policy counted for the party that ran the water administration. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance.",
 	"outlook": "The next election",
 	"lead": "{party} leads the next government in {p} of 100 cases. The bars show where 80 of 100 results of the model lie. This is a spread and no poll.",
 	"range": "{a} to {b} %",
+	"states": "Elections in the states",
+	"states_note": "They change no office of the nation. Select a state to see its parties. The bars show where 80 of 100 results of the model lie. The spread takes the nation as it stands today.",
+	"next": "next in {year}",
+	"first": "{party} {n} %",
 	"president": "Federal President",
 	"next_president": "The next election is in {year}.",
 	"judged": "This part of the model could not be judged: the record has only four second rounds.",
 }
+## State shown with its parties; "none" when the player closed it.
+static var open_state := ""
 const NAME_WIDTH := 190.0
 const CELL := 80.0
 const BAR := Vector2(330.0, 14.0)
@@ -40,6 +47,7 @@ static func fill(panels, body: VBoxContainer, api) -> void:
 	var o: Dictionary = api.election_outlook()
 	if not o.is_empty():
 		_outlook(panels, body, o, party)
+	_states(panels, body, api.state_elections())
 	_president(panels, body, e["president"])
 
 
@@ -74,7 +82,10 @@ static func _result(panels, body: VBoxContainer, h: Dictionary, party: String) -
 		_number(panels, row, "%.1f %%" % x["share"])
 		_number(panels, row, _signed(x["share"] - x["before"]), Style.INK_2)
 		_number(panels, row, "%d" % x["seats"])
-	panels._label(body, say("water", {"party": party, "n": _signed(h["water"])}), 12, Style.INK_2, true)
+	var cause := "water"
+	if h.get("out_of_office", false):
+		cause = "campaign"
+	panels._label(body, say(cause, {"party": party, "n": _signed(h["water"])}), 12, Style.INK_2, true)
 
 
 static func _outlook(panels, body: VBoxContainer, o: Dictionary, party: String) -> void:
@@ -89,10 +100,78 @@ static func _outlook(panels, body: VBoxContainer, o: Dictionary, party: String) 
 			continue
 		var row: HBoxContainer = panels._row(body)
 		panels._cell(row, x["name"] if x["name"] != "" else T["small"], NAME_WIDTH)
-		var bar := Spread.new()
-		bar.values = [x["p10"] / most, x["p25"] / most, x["p50"] / most, x["p75"] / most, x["p90"] / most]
-		row.add_child(bar)
-		panels._cell(row, say("range", {"a": "%.0f" % x["p10"], "b": "%.0f" % x["p90"]}), 110.0, Style.INK_2)
+		_spread(panels, row, x, most)
+
+
+## Nine rows: the last election, its strongest parties and the year of the next; the open state shows its parties with their spread.
+static func _states(panels, body: VBoxContainer, states: Array) -> void:
+	if states.is_empty():
+		return
+	_head(body, T["states"])
+	panels._label(body, T["states_note"], 12, Style.INK_2, true)
+	if not states.any(func(x): return x["id"] == open_state or open_state == "none"):
+		open_state = states.reduce(func(a, b): return a if a["next_year"] <= b["next_year"] else b)["id"]
+	for x in states:
+		var open: bool = x["id"] == open_state
+		var row: HBoxContainer = panels._row(body)
+		var name := Button.new()
+		name.theme_type_variation = "QuietButton"
+		name.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name.text = "%s  %s" % ["▾" if open else "▸", x["name"]]
+		name.custom_minimum_size = Vector2(NAME_WIDTH, 0)
+		name.pressed.connect(func():
+			open_state = "none" if open else x["id"]
+			panels.refresh())
+		row.add_child(name)
+		var first := PackedStringArray()
+		for y in x["lists"].filter(func(y): return y["name"] != "").slice(0, 3):
+			first.append(say("first", {"party": y["name"], "n": "%.0f" % y["share"]}))
+		panels._cell(row, "%d" % x["year"], 60.0, Style.INK_2)
+		panels._cell(row, ", ".join(first), 330.0)
+		panels._cell(row, say("next", {"year": x["next_year"]}), 120.0, Style.INK_2)
+		if open:
+			_state(panels, body, x)
+
+
+static func _state(panels, body: VBoxContainer, x: Dictionary) -> void:
+	var inset := MarginContainer.new()
+	inset.add_theme_constant_override("margin_left", 24)
+	inset.add_theme_constant_override("margin_bottom", Style.SPACE_2)
+	body.add_child(inset)
+	var box := VBoxContainer.new()
+	inset.add_child(box)
+	var top: HBoxContainer = panels._row(box)
+	panels._cell(top, T["party"], NAME_WIDTH - 24.0, Style.INK_2)
+	var known: bool = x["lists"][0]["seats"] >= 0
+	for k in ["share", "seats"] if known else ["share"]:
+		_number(panels, top, T[k], Style.INK_2)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(Style.SPACE_2, 0)
+	top.add_child(gap)
+	panels._cell(top, say("next", {"year": x["next_year"]}), BAR.x, Style.INK_2)
+	var most := 10.0
+	for y in x["lists"]:
+		most = maxf(most, y["p90"])
+	for y in x["lists"]:
+		if y["share"] < 0.05 and y["p50"] < 0.05:
+			continue
+		var row: HBoxContainer = panels._row(box)
+		panels._cell(row, y["name"] if y["name"] != "" else T["small"], NAME_WIDTH - 24.0)
+		_number(panels, row, "%.1f %%" % y["share"])
+		if known:
+			_number(panels, row, "%d" % y["seats"])
+		gap = Control.new()
+		gap.custom_minimum_size = Vector2(Style.SPACE_2, 0)
+		row.add_child(gap)
+		_spread(panels, row, y, most)
+
+
+## The bar of a list and its range in words.
+static func _spread(panels, row: Control, x: Dictionary, most: float) -> void:
+	var bar := Spread.new()
+	bar.values = [x["p10"] / most, x["p25"] / most, x["p50"] / most, x["p75"] / most, x["p90"] / most]
+	row.add_child(bar)
+	panels._cell(row, say("range", {"a": "%.0f" % x["p10"], "b": "%.0f" % x["p90"]}), 110.0, Style.INK_2)
 
 
 static func _president(panels, body: VBoxContainer, p: Dictionary) -> void:

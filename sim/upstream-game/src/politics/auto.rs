@@ -4,7 +4,7 @@
 
 use super::agenda::{check_compromise, compromise_chance};
 use super::coalition::{Offer, Promise, open_demands, undoes_a_law};
-use super::{PoliticsAction, Role};
+use super::{PoliticsAction, Role, office};
 use crate::data::Config;
 use crate::policy;
 use crate::state::CountryState;
@@ -65,11 +65,16 @@ pub fn orders(cfg: &Config, st: &CountryState) -> Vec<PoliticsAction> {
             .into_iter()
             .collect();
     }
+    let mut out = Vec::new();
+    // Before an election, with capital to spare.
+    if office::check_campaign(cfg, st).is_ok_and(|c| 3.0 * c <= st.political_capital) {
+        out.push(PoliticsAction::ElectionCampaign);
+    }
     if p.role != Role::Opposition {
-        return Vec::new();
+        return out;
     }
     let mine = |law: &String| !p.government_laws.contains(law);
-    let mut out = Vec::new();
+    let campaign = out.len();
     for drop in p.bills.iter().filter(|b| b.kind.cuts() && mine(&b.law)) {
         let trade = p
             .bills
@@ -88,7 +93,7 @@ pub fn orders(cfg: &Config, st: &CountryState) -> Vec<PoliticsAction> {
         }
     }
     // One at a time: the capital of the others is checked again next season.
-    out.truncate(1);
+    out.truncate(campaign + 1);
     out
 }
 

@@ -15,6 +15,7 @@ const RULES: &str = include_str!("../../../regions/common/passengers.toml");
 const RECORD: &str = include_str!("../../../regions/austria/passengers/tickets.csv");
 const STATES: &str = include_str!("../../../regions/austria/passengers/state_tickets.csv");
 const PASSES: &str = include_str!("../../../regions/austria/passengers/state_passes.csv");
+const COUNTS: &str = include_str!("../../../regions/austria/passengers/holders.csv");
 const HISTORY: &str = include_str!("../../../regions/austria/passengers/history.csv");
 
 fn line(id: &str, mode: usize) -> Line {
@@ -48,19 +49,23 @@ fn with_states(tickets: bool, states: bool) -> Passengers {
     rules.tickets.enabled = tickets;
     rules.state_tickets.enabled = states;
     let history = Csv::parse("history", HISTORY).unwrap();
-    let t = Tickets::parse(&rules.tickets, || Ok(RECORD.into()), &history).unwrap();
+    let read = |name: &str| {
+        Ok(match name {
+            "state_passes.csv" => PASSES,
+            "state_tickets.csv" => STATES,
+            "holders.csv" => COUNTS,
+            _ => RECORD,
+        }
+        .to_string())
+    };
+    let t = Tickets::parse(&rules.tickets, read, &history).unwrap();
     let lines = vec![line("road:a-b", ROAD), line("rail:a-b", RAIL)];
     // 18,700 of 28,000 seats a day are taken in the base year: crowded, not full.
     let rows = vec![
         ((0, 1), 0, [20_000.0, 11_000.0, 300.0], [80.0; 3]),
         ((0, 1), 2, [16_000.0, 7_700.0, 300.0], [80.0; 3]),
     ];
-    let s = StateTickets::parse(&rules, t.as_ref(), |name| {
-        Ok(match name {
-            "state_passes.csv" => PASSES.into(),
-            _ => STATES.into(),
-        })
-    });
+    let s = StateTickets::parse(&rules, t.as_ref(), read);
     Passengers::with_state_tickets(
         rules,
         Network::new(2, lines).unwrap(),
@@ -179,6 +184,40 @@ fn a_state_has_an_outlook_of_its_own() {
     assert!(whole.holders[0] > 0.0 && whole.others >= dear.holders[0]);
 }
 
+/// The factor that the campaign draws for a ticket before its record shows in no outlook: both ends are the same for every seed.
+#[test]
+fn the_outlook_of_a_ticket_without_a_record_is_a_range() {
+    let p = country(true);
+    let ends = |seed: u64| {
+        let x = Input {
+            year: 2015,
+            seed,
+            ticket: None,
+            ..from(0)
+        };
+        let mut s = State::default();
+        p.season(&mut s, &x);
+        let now = Input {
+            ticket: Some(900.0),
+            ..x
+        };
+        let o = outlook(&p, &s, &now, Which::National).unwrap();
+        assert_eq!(o.basis, Basis::Range);
+        let holders: f64 = o.holders.iter().sum();
+        (holders, o.spread.unwrap().map(|f| f * holders))
+    };
+    let ((a, [low, high]), (b, [least, most])) = (ends(1), ends(2));
+    assert!(a != b && low < a && a < high);
+    assert!((low / least - 1.0).abs() < 0.02 && (high / most - 1.0).abs() < 0.02);
+    assert!((high / low - 4.0).abs() < 1e-6);
+    assert_eq!(
+        outlook(&p, &played(&p), &from(0), Which::National)
+            .unwrap()
+            .spread,
+        None
+    );
+}
+
 #[test]
 fn the_percent_stands_against_the_travel_without_the_ticket() {
     let rules = country(true).tickets.unwrap().rules;
@@ -189,8 +228,8 @@ fn the_percent_stands_against_the_travel_without_the_ticket() {
     let [low, high] = percent(scale.map(|x| x * own), without + own, 1.0, &rules);
     assert!(low == 0.0 && (high - 18.0).abs() < 1e-9, "{high}");
     // Travel avoided: the travel with the ticket is the smaller one.
-    let [_, high] = percent([0.0, 0.18 / 0.083 * 0.1], 9.9, -1.0, &rules);
-    assert!((high - 100.0 * 0.18 / 0.083 * 0.1 / 10.0).abs() < 1e-9);
+    let [_, high] = percent([0.0, scale[1] * 0.1], 9.9, -1.0, &rules);
+    assert!((high - 100.0 * scale[1] * 0.1 / 10.0).abs() < 1e-9);
     assert_eq!(percent([0.0; 2], 0.0, 1.0, &rules), [0.0; 2]);
 }
 

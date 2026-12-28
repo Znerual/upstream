@@ -6,6 +6,7 @@ use std::path::Path;
 use godot::prelude::*;
 
 use upstream_game::data::Config;
+use upstream_game::voters::Range;
 use upstream_game::voters::coupling::{self, Held, LISTS, State};
 use upstream_game::voters::founding::Choice;
 use upstream_game::voters::persons::{self, Office};
@@ -41,7 +42,7 @@ fn lists(v: &Voters, s: &State, h: &Held) -> Array<VarDictionary> {
         .map(|i| {
             let mut x = VarDictionary::new();
             x.set("id", list_id(i));
-            x.set("name", coupling::name(v, s, i));
+            x.set("name", coupling::name(v, s, i, h.at));
             x.set("share", 100.0 * h.result[i]);
             x.set("before", 100.0 * h.before[i]);
             x.set("expected", 100.0 * h.expected[i]);
@@ -50,6 +51,23 @@ fn lists(v: &Voters, s: &State, h: &Held) -> Array<VarDictionary> {
             x
         })
         .collect()
+}
+
+/// The spread of a list: `id`, `name`, `p10`, `p25`, `p50`, `p75`, `p90` in percent.
+fn spread(v: &Voters, s: &State, r: &Range, at: i32) -> VarDictionary {
+    let mut x = VarDictionary::new();
+    x.set("id", list_id(r.camp));
+    x.set("name", coupling::name(v, s, r.camp, at));
+    for (k, q) in [
+        ("p10", r.p10),
+        ("p25", r.p25),
+        ("p50", r.p50),
+        ("p75", r.p75),
+        ("p90", r.p90),
+    ] {
+        x.set(k, 100.0 * q);
+    }
+    x
 }
 
 fn election(v: &Voters, s: &State, h: &Held) -> VarDictionary {
@@ -62,6 +80,7 @@ fn election(v: &Voters, s: &State, h: &Held) -> VarDictionary {
     d.set("lists", &lists(v, s, h));
     d.set("seats", i64::from(h.seats.iter().sum::<u32>()));
     d.set("water", h.water);
+    d.set("out_of_office", h.out_of_office);
     d
 }
 
@@ -102,14 +121,15 @@ impl UpstreamActions {
             }
         };
         let v = cfg.voters.as_ref().expect("offered");
+        let at = upstream_game::voters::date(year as i32 * per);
         let parties: Array<VarDictionary> = list
             .iter()
             .map(|p| {
                 let mut x = VarDictionary::new();
-                let party = v.party(p.camp);
+                let (short, long) = v.party_at(p.camp, at);
                 x.set("id", list_id(p.camp));
-                x.set("name", party.map_or("", |p| p.short.as_str()));
-                x.set("long", party.map_or("", |p| p.name.as_str()));
+                x.set("name", short);
+                x.set("long", long);
                 x.set("share", 100.0 * p.share);
                 x.set("seats", i64::from(p.seats));
                 x.set("governs", p.governs);
@@ -161,7 +181,7 @@ impl UpstreamActions {
         };
         let mut party = VarDictionary::new();
         party.set("id", list_id(s.party));
-        party.set("name", coupling::name(v, s, s.party));
+        party.set("name", coupling::name(v, s, s.party, c.quarter()));
         party.set("founded", &g(&c.founding_text()));
         d.set("party", &party);
         let last = s.last_national();
@@ -190,7 +210,8 @@ impl UpstreamActions {
             .flat_map(|h| &h.entries)
             .map(|e| {
                 let mut x = VarDictionary::new();
-                x.set("name", coupling::name(v, s, e.camp));
+                let at = held.map_or(0, |h| h.at);
+                x.set("name", coupling::name(v, s, e.camp, at));
                 x.set("first", 100.0 * e.first);
                 x.set("second", e.second.map_or(-1.0, |x| 100.0 * x));
                 x.set("sitting", e.sitting);
@@ -227,23 +248,50 @@ impl UpstreamActions {
             .iter()
             .take(LISTS)
             .filter(|r| r.p90 > 0.0)
-            .map(|r| {
-                let mut x = VarDictionary::new();
-                x.set("id", list_id(r.camp));
-                x.set("name", coupling::name(v, s, r.camp));
-                for (k, q) in [
-                    ("p10", r.p10),
-                    ("p25", r.p25),
-                    ("p50", r.p50),
-                    ("p75", r.p75),
-                    ("p90", r.p90),
-                ] {
-                    x.set(k, 100.0 * q);
-                }
-                x
-            })
+            .map(|r| spread(v, s, r, c.quarter()))
             .collect();
         d.set("lists", &lists);
         d
+    }
+
+    /// The elections of the states, one entry each: `id`, `name`, `year` and `season` of the last one (of the record before the first of
+    /// the campaign), `next_year`, `next_season`, `head` (party that leads the state) and `lists` by votes with `id`, `name`, `share`
+    /// (percent), `seats` (-1: not in the tables) and the spread of the next election `p10` to `p90`. Changes nothing.
+    #[func]
+    fn state_elections(&self) -> Array<VarDictionary> {
+        let campaign = self.campaign.as_ref();
+        let Some((c, (v, s))) = campaign.and_then(|c| Some((c, c.elections()?))) else {
+            return Array::new();
+        };
+        let all = coupling::state_outlooks(c.config(), c.state());
+        all.iter()
+            .map(|o| {
+                let mut d = VarDictionary::new();
+                d.set("id", &g(&v.areas[o.area].id));
+                d.set("name", &g(&v.areas[o.area].name));
+                let ((year, season), (next_year, next_season)) = (when(o.last), when(o.next));
+                d.set("year", i64::from(year));
+                d.set("season", i64::from(season));
+                d.set("next_year", i64::from(next_year));
+                d.set("next_season", i64::from(next_season));
+                d.set("head", coupling::name(v, s, o.head, c.quarter()));
+                let mut order: Vec<usize> = (0..LISTS)
+                    .filter(|i| o.result[*i] > 0.0 || o.lists[*i].p90 > 0.0)
+                    .collect();
+                order.sort_by(|a, b| o.result[*b].total_cmp(&o.result[*a]));
+                let lists: Array<VarDictionary> = order
+                    .into_iter()
+                    .map(|i| {
+                        let mut x = spread(v, s, &o.lists[i], c.quarter());
+                        x.set("share", 100.0 * o.result[i]);
+                        let seats = o.seats.as_ref().map_or(-1, |n| i64::from(n[i]));
+                        x.set("seats", seats);
+                        x
+                    })
+                    .collect();
+                d.set("lists", &lists);
+                d
+            })
+            .collect()
     }
 }

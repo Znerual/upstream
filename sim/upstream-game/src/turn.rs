@@ -27,7 +27,7 @@ use crate::groups::{self, ApprovalChange, DriverCtx, Shock};
 use crate::mandatory::{self, FloodDamage, GrantStep};
 use crate::opposition::{self, Ask};
 use crate::policy::{self, SimInputs};
-use crate::politics::{self, PoliticsAction, Role, agenda, coalition, formation};
+use crate::politics::{self, PoliticsAction, Role, agenda, coalition, formation, office};
 use crate::power_balance::season::LeverRun;
 use crate::projects::{self, BuildOrder};
 use crate::rng;
@@ -250,6 +250,20 @@ pub enum Event {
         law: String,
         capital: f64,
     },
+    /// Another party runs the water administration from now on, or the player's does again (real parties).
+    Administration {
+        player: bool,
+        /// Party that holds the water portfolio.
+        holder: String,
+        camps: Vec<String>,
+        debt_meur: f64,
+        building: u32,
+    },
+    /// A disaster under a government without the player: it falls, an early election follows.
+    GovernmentFalls {
+        camps: Vec<String>,
+        seasons: u32,
+    },
     /// The partner left; an early election follows.
     CoalitionEnded {
         camp: String,
@@ -378,6 +392,7 @@ fn decide_politics(
             PoliticsAction::Compromise { drop, support } => {
                 agenda::compromise(cfg, st, *drop, *support).map(|e| events.push(e))
             }
+            PoliticsAction::ElectionCampaign => office::campaign(cfg, st),
         };
         if let Err(r) = done {
             reject(events, "politics", r);
@@ -391,6 +406,7 @@ fn decide_politics(
             events.push(coalition::government_event(st, t));
         }
     }
+    office::note(cfg, st, events);
 }
 
 /// Resolve one season. Pure apart from the seeded generator inside the state.
@@ -497,6 +513,7 @@ pub fn resolve_turn_with(
         st.maintenance_level = m.clamp(0.0, 1.0);
     }
     decide_politics(cfg, &mut st, &decisions.politics, &mut events);
+    let administers = office::administers(cfg, &st);
     for a in &decisions.policies {
         let by_motion = match a {
             PolicyAction::Enact { id, .. } | PolicyAction::Repeal { id } => {
@@ -885,9 +902,10 @@ pub fn resolve_turn_with(
     let why = groups::update_approvals(cfg, &mut st.groups, summary, &ctx, &stances, &shocks);
     let mean = why.mean_after;
 
-    // 8. Political capital and credibility.
-    let gain =
-        groups::capital_gain(cfg, mean, st.credibility) * opposition::capital_gain_factor(cfg, &st);
+    // 8. Political capital and credibility. Without the administration the player gains by what the country holds against it.
+    let heard = if administers { mean } else { 100.0 - mean };
+    let gain = groups::capital_gain(cfg, heard, st.credibility)
+        * opposition::capital_gain_factor(cfg, &st);
     st.political_capital = (st.political_capital + gain).min(cfg.rules.capital.cap);
     st.credibility = (st.credibility + cfg.rules.capital.credibility_recovery).min(100.0);
 
@@ -965,7 +983,11 @@ pub fn resolve_turn_with(
         lost.get_or_insert(LoseReason::Unrest);
     }
 
-    let trouble = agenda::trouble(cfg, &st, summary, flood_damage, outbreak, debt_years);
+    let mut trouble = agenda::trouble(cfg, &st, summary, flood_damage, outbreak, debt_years);
+    if !administers && office::over_the_limit(cfg, &st) {
+        trouble.debt = true;
+        office::answer_debt_again(&mut st);
+    }
     agenda::react(cfg, &mut st, trouble, &mut events);
 
     // Real parties: the state elections and the President by the voter model, off by default.
@@ -1038,6 +1060,11 @@ pub fn resolve_turn_with(
         st.summit_open = true;
         events.push(Event::Summit { year: st.year() });
     }
+    if !administers && lost.take().is_some() {
+        office::government_falls(&mut st, &mut events);
+    }
+    office::fade(cfg, &mut st);
+    office::note(cfg, &mut st, &mut events);
     if let Some(r) = lost.filter(|_| !decisions.no_loss) {
         st.status = GameStatus::Lost(r);
         events.push(Event::GameLost { reason: r });
