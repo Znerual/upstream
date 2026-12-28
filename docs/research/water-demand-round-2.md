@@ -113,6 +113,9 @@ Eurostat, energy-charts.info (Fraunhofer ISE) and GeoSphere Austria: CC BY 4.0. 
 - *Stations.* The response is there in every unseen country, and rather stronger (0.59) than the frozen 0.36. The constant stays 0.36, as frozen, so the game shows too small a change rather than too large a one.
 - *Air conditioning.* All unseen responses lie above the law in the mean (1.36), Austria's by 1.28: the stock of devices grew faster after 2020 than the climate alone explains. The frozen law is therefore low. Greece (0.084 against 0.040) carries much of C3.
 
+**An error of the implementation, found after the test and corrected.** Section 2.3 converts the degree days of the game into those of Eurostat with 0.605. That factor belongs to the units of Austria. The first version in the game took the weather links' own mean, which weights every unit of the map by its household
+demand; 44 % of that weight lies abroad, and the normal is 25 instead of 33 degree days. The response came out a fifth too small. The rule now reads the units of the country alone. No constant, criterion or test value changed: the test ran on the data of Eurostat, energy-charts and GeoSphere, not on the game's weather. The old rule keeps its mean over all units.
+
 ## 8. Data that a further round needs
 
 1. **Industry**: yearly water and output of single works, not of countries. Austria: the survey of Statistik Austria (Gütereinsatzstatistik, about 2,700 plants) by branch and state for the years 2008 to 2022, on request. Germany: the older reports of the survey of non-public water supply by branch and state (the archive refuses programs; a

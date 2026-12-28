@@ -142,7 +142,7 @@ consumption, wind and solar, biomass and waste, the fossil generation by fuel an
   consumption by its amount times `dHDD / HDD_n` and does not raise the total, whose growth (`demand_growth`) holds it already.
   Campaigns saved before keep the old response (`EnergyState::heat_pumps`). The hourly balance keeps its load shape.
   Cooling takes `D / 365.25 (0.00998 + 0.0000271 C) dCDD` instead of `cooling_share` (`[weather.cooling_growth]`, since 2026-12-28), with `C` the mean yearly
-  cooling degree days of the last ten years (at most 529): in a warmer country more people own devices. Today that is the old response (`C` = 51), at `C` = 200 it is
+  cooling degree days of the last ten years (at most 529), both `C` and `dCDD` over the units of the country alone (the old response weights the units abroad too): in a warmer country more people own devices. Today that is the old response (`C` = 51), at `C` = 200 it is
   1.4 times as large. Fitted on the monthly consumption of 20 countries to 2020, tested once on 2021 to 2026 and on Austria's daily load
   (`docs/research/water-demand-round-2.md`, part C); the unseen responses are 1.36 times the law in the mean, so the law is rather low. The rule acts on the anomaly
   of a season only. Campaigns saved before keep `cooling_share` (`EnergyState::cooling_growth`).

@@ -84,7 +84,7 @@ source = "Toeglhofer, Habsburg-Lothringen, Prettenthaler, Rogler and Themessl 20
 
 # Air conditioning: the response of the consumption to a cooling degree day (share of a mean day's consumption) grows with the mean
 # yearly degree days of the last years, because a warmer country owns more devices (docs/research/water-demand-round-2.md, part C).
-# It takes the place of `cooling_share`, which campaigns saved before keep. Removing the section brings the constant share back.
+# The degree days are those of the units of the player's country alone. It takes the place of `cooling_share`, which campaigns saved before keep. Removing the section brings the constant share back.
 [weather.cooling_growth]
 base = 0.00998
 per_degree_day = 0.0000271

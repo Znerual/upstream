@@ -437,9 +437,11 @@ pub struct EnergySummary {
     /// Electricity a year of the heat pumps added since the record, GWh; it follows the heating degree days.
     #[serde(default)]
     pub heat_pump_gwh: f64,
-    /// Cooling degree days of the season itself, K d.
+    /// Cooling degree days of the season itself and against their reference, K d, both over the units of the player's country alone.
     #[serde(default)]
     pub cdd_season: f64,
+    #[serde(default)]
+    pub cdd_home_anomaly: f64,
     /// Mean yearly cooling degree days of the last years, K d (`EnergyState::cooling_climate`); 0: the cooling share stays.
     #[serde(default)]
     pub cooling_climate: f64,
@@ -465,7 +467,7 @@ pub fn weather_demand_gwh(p: &EnergyParams, annual_gwh: f64, s: &EnergySummary) 
     };
     let cooling = match &w.cooling_growth {
         Some(g) if s.cooling_climate > 0.0 => {
-            g.response(s.cooling_climate) * s.cdd_anomaly / 365.25
+            g.response(s.cooling_climate) * s.cdd_home_anomaly / 365.25
         }
         _ => term(w.cooling_share, s.cdd_anomaly, s.cdd_normal_year),
     };
@@ -1130,6 +1132,7 @@ mod tests {
         assert_eq!(old.cooling_climate(e, 2041, record), 0.0);
         let hot = |climate: f64| EnergySummary {
             cdd_anomaly: 30.0,
+            cdd_home_anomaly: 30.0,
             cdd_normal_year: 33.3,
             cooling_climate: climate,
             ..summary(2, 0.0, 0.0)

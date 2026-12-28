@@ -42,6 +42,8 @@ fn unit_temp(p: &Package, d: usize, u: usize) -> f64 {
 pub struct WeatherNormals {
     /// Weight of every unit (sum 1).
     weights: Vec<f64>,
+    /// The same for the units of the player's country alone, when the package has others.
+    home: Option<Box<WeatherNormals>>,
     /// Weighted heating and cooling degree days of every record day.
     obs: Vec<(f64, f64)>,
     /// Per season (winter to autumn): mean temperature and mean daily degree days of the normal.
@@ -91,6 +93,7 @@ impl WeatherNormals {
             .collect();
         let mut out = Self {
             weights,
+            home: None,
             ..Self::default()
         };
         let record_days = record_days.min(p.dates.len());
@@ -123,6 +126,26 @@ impl WeatherNormals {
             out.cdd_year = days.iter().map(|d| out.obs[*d].1).sum::<f64>() / years;
         }
         out
+    }
+
+    /// Keeps the normals of the player's country alone, `own` says which units are its own.
+    pub fn with_home(
+        mut self,
+        p: &Package,
+        own: impl Fn(usize) -> bool,
+        period: (i32, i32),
+    ) -> Self {
+        let weights: Vec<f64> = (self.weights.iter().enumerate())
+            .map(|(u, w)| if own(u) { *w } else { 0.0 })
+            .collect();
+        self.home = (weights != self.weights && weights.iter().sum::<f64>() > 0.0)
+            .then(|| Box::new(Self::new(p, self.obs.len(), &weights, period.0, period.1)));
+        self
+    }
+
+    /// The normals of the player's country: the electricity consumption there answers the weather there.
+    pub fn home(&self) -> &Self {
+        self.home.as_deref().unwrap_or(self)
     }
 
     /// Weighted mean air temperature of package day `d`, degrees C.
@@ -297,6 +320,27 @@ mod tests {
             .map(|d| short.degree_days(&p, d).0)
             .sum();
         assert!((s.hdd - (own - normal_days)).abs() < 1e-6);
+    }
+
+    /// The degree days at home leave out the units abroad; a package without any keeps one set of normals.
+    #[test]
+    fn the_country_has_normals_of_its_own() {
+        let mut p = crate::climate_game::tests::package();
+        let units = p.units();
+        let day = p.dates.partition_point(|d| d.month < 7);
+        for (u, t) in [30.0, 10.0, 10.0].into_iter().enumerate() {
+            let i = (day * units + u) * VARIABLES;
+            p.forcing[i + 1] = t;
+            p.forcing[i + 2] = t;
+        }
+        let days = p.dates.len();
+        let normals = || WeatherNormals::new(&p, days, &[1.0, 1.0, 1.0], 1990, 1994);
+        let split = normals().with_home(&p, |u| u == 0, (1990, 1994));
+        assert!((split.degree_days(&p, day).1 - 3.0).abs() < 1e-6);
+        assert!((split.home().degree_days(&p, day).1 - 9.0).abs() < 1e-6);
+        assert!(split.home().record_cdd(&p, p.dates[day].year) >= Some(9.0));
+        let whole = normals().with_home(&p, |_| true, (1990, 1994));
+        assert_eq!(whole.home(), &whole);
     }
 
     #[test]
