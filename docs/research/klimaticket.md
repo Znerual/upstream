@@ -1747,3 +1747,15 @@ Refused on the way and not tried again: single pages of tokyu.co.jp, tetsudo-ch.
 5. Deutschlandticket sales by month from April 2026 (ministry or VDV): one more year of a price step that is known to the day.
 6. SBB or Alliance SwissPass: GA and Halbtax with prices 2012 to 2025 (the workbook exists; robots.txt keeps a program out, a person can ask for it).
 7. An account for Destatis GENESIS (table 46181, passengers by quarter).
+
+## 20. Ninth round: a law with the place in it
+
+### 20.1 Reservation (committed before any new outcome is read, before any fit and before the protocol)
+
+Round 8 failed because one number cannot hold a rise of 28 % in American cities and of more than 100 % in French towns, and because the errors of school and work passes cancelled. This round looks for a law that takes the size from the place, and tests holders by who pays.
+
+**New cases,** none of them used in rounds 3 to 8: free or much cheaper public transport in Europe outside France before 2017, in Poland and its neighbours, in Brazil, Canada, Australia, Korea and Taiwan; passes whose price changed, by payer (holder, employer, school, student). Assistants collect events, inputs and outcomes from the same brief (`data/logs/ticket-travel-9/COLLECT.md`). Outcomes go into sealed files that I open once, after the freeze. The assistants write the number of outcome rows and their years into an open file, so no sealed file is touched before.
+
+**Not blind:** from general knowledge I expect large gains in Hasselt, Templin and Dunkirk and a small effect in Luxembourg and Malta. The protocol will be written after the cases are collected, with the inputs in view, and before any fit. **After its commit it is not amended.** If it proves wrong, the round stops with a report.
+
+**All data of rounds 3 to 8 are development data now.**
