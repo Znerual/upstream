@@ -30,7 +30,8 @@ default_unit_scale = 0.07
 # irrigation programme. status: verified.
 irrigable_ha = 155084
 # Volume of the permits, mm a year at the well: 20.84 Mm3 on the 15,700 ha that may be irrigated in the Seewinkel (Rechnungshof,
-# III-169, 2020, pp. 22 to 23), used for the country. It binds only under a pumping quota. status: derived.
+# III-169, 2020, pp. 22 to 23), used for the country. The farms of a unit stop when the volume of the year is drawn; a pumping
+# quota cuts it. The season limits below allow 153 mm on the mean of all crops, more than a farm may draw. status: derived.
 permit_mm_year = 133
 
 # Place of the irrigated land inside a district (pipeline/irrigation_districts.py): the share of a field is weighted by the
@@ -56,6 +57,11 @@ season_limit_mm = 100.0
 # 70 mm) again on every day it passes the trigger, and the water report counted 49 to 70 % of every summer as
 # unserved (docs/research/irrigation-record.md). status: derived (from the capacity of the farm wells).
 max_net_mm_day = 7.5
+# Depth of one pass, mm at the well: a started irrigation runs until it is applied, then the field waits for the trigger
+# again. 27.5: middle of the 25 to 30 mm that peas get (BMLFUW study of 2011, table 4-8, cooperative Zwerndorf and Stripfing);
+# crops with a value of their own in the same table have it below. status: derived; soybean, sunflower, vines, orchards and
+# grassland are not in the table and take this value.
+pass_mm = 27.5
 
 # Water a crop gets, where it differs from [rule]. The season limits are the depths of the cooperatives of the Marchfeld,
 # mm at the well (BMLFUW study of 2011, table 4-8: beet 150, potatoes 150 to 200, onions 150 to 200, maize 130 to 200,
@@ -68,15 +74,25 @@ max_net_mm_day = 7.5
 [crop_rule.field_vegetables]
 start_at_usable_capacity = 0.45
 season_limit_mm = 150.0
+pass_mm = 16.0
+# Vegetables for processing are mostly peas, spinach and beans with one short season: 50 mm at the well in the cooperative
+# Zwerndorf and Stripfing, 20 in the Eferdinger Becken (BMLFUW study of 2011, tables 4-8 and 4-7). status: derived.
+[crop_rule.green_peas]
+start_at_usable_capacity = 0.45
+season_limit_mm = 37.5
+pass_mm = 27.5
 [crop_rule.potato]
 start_at_usable_capacity = 0.45
 season_limit_mm = 150.0
+pass_mm = 25.0
 [crop_rule.sugar_beet]
 start_at_usable_capacity = 0.30
 season_limit_mm = 112.0
+pass_mm = 30.0
 [crop_rule.maize_grain]
 start_at_usable_capacity = 0.30
 season_limit_mm = 150.0
+pass_mm = 40.0
 [crop_rule.soybean]
 start_at_usable_capacity = 0.30
 [crop_rule.sunflower]
@@ -84,15 +100,17 @@ start_at_usable_capacity = 0.30
 [crop_rule.winter_wheat]
 start_at_usable_capacity = 0.30
 season_limit_mm = 67.0
+pass_mm = 25.0
 [crop_rule.spring_cereal]
 start_at_usable_capacity = 0.30
 season_limit_mm = 67.0
+pass_mm = 25.0
 
 # Limits by the groundwater level (upstream_sim::water_use::level_rule): the rule of the district Neusiedl am See, in force since
 # the end of the 1990s (Land Burgenland, reports of 23 April and 16 December 2020, round table of 26 September 2022).
 # First calendar year of a restrictive phase: no water for cereals, sunflower, rape, peas and vines without drip lines (rape
-# and peas are not simulated); from the second year on only drip lines. The limit and warning levels of the units come from
-# `export_well_limits` (package file landscape/irrigation/level_limits.csv). status: verified; from_year derived.
+# and peas are not simulated); from the second year on only drip lines. In the Seewinkel every sub-region of the permits has its own
+# limit (irrigation_zones.csv); the levels come from `export_well_limits` (package file landscape/irrigation/level_limits.csv). status: verified; from_year derived.
 [restriction]
 from_year = 1998
 districts = ["107"]     # municipality code prefixes, read by pipeline/irrigation_districts.py
@@ -112,11 +130,32 @@ share = 1.0
 
 [soil]
 # Loam, midpoints of FAO-56 table 19: FC 0.20-0.30, WP 0.07-0.17, REW 8-10 mm, Ze 0.10 m.
-# One soil for the region; a soil raster is the next refinement (open issue).
+# The mean soil of the rainfed fields; the irrigated fields are split by [[soil_class]].
 theta_fc = 0.25
 theta_wp = 0.12
 evaporation_depth_m = 0.10
 rew_mm = 9.0
+
+# Soils of the irrigated fields: three equal parts with 120, 160 and 200 mm of usable water per metre. Ends: sandy loam and silt
+# loam of Gross-Enzersdorf in the Marchfeld (Zenodo 23202621, 2025, CC BY 4.0, abstract). SoilGrids 2.0 with Saxton and Rawls
+# (2006) gives a mean of 145 on the irrigated land; its 250 m map is too smooth for the spread between fields. A field on deep
+# soil gets no water in a wet year, so the irrigated area follows the weather. theta_fc, theta_wp inside the ranges of FAO-56
+# table 19 for sandy loam, loam and silt loam. status: derived; the equal shares are estimated.
+[[soil_class]]
+name = "sandy loam"
+share = 0.3333
+theta_fc = 0.23
+theta_wp = 0.11
+[[soil_class]]
+name = "loam"
+share = 0.3334
+theta_fc = 0.28
+theta_wp = 0.12
+[[soil_class]]
+name = "silt loam"
+share = 0.3333
+theta_fc = 0.33
+theta_wp = 0.13
 
 [method.sprinkler]
 efficiency = 0.75       # estimated: application efficiency of sprinkler/reel-gun irrigation (FAO IWMTM 4, Brouwer et al. 1989), value not retrieved
@@ -157,12 +196,12 @@ method = "sprinkler"
 irrigated_share = 0.9
 [[class]]
 name = "FELDGEMÜSE VERARBEITUNG EINKULTURIG"
-crop = "field_vegetables"
+crop = "green_peas"
 method = "sprinkler"
 irrigated_share = 0.9
 [[class]]
 name = "FELDGEMÜSE VERARBEITUNG MEHRKULTURIG"
-crop = "field_vegetables"
+crop = "green_peas"
 method = "sprinkler"
 irrigated_share = 0.9
 [[class]]

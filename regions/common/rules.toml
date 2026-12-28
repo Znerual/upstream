@@ -224,6 +224,10 @@ eur_per_m3 = 0.21
 # investment of works_eur_per_m3d below (2 % maintenance and repair, 1 % staff; energy is already in eur_per_m3).
 # The works of the start year are not charged: the network line above is calibrated to the supply of 1950.
 works_eur_per_m3d_year = 9.0
+# Treatment of the public water taken from rivers and reservoirs, on the works line: the cost of the treatment trains
+# (sim/upstream-sim/src/quality/treatment.rs, USD per m3: coagulation and filtration 0.08, UV 0.03) at the mean rate of 2020,
+# 1.142 USD per EUR (ECB, recalled). Groundwater and springs pay nothing extra: their treatment is in eur_per_m3.
+surface_treatment_eur_per_usd = 0.876
 status = "estimated"
 source = "Mains length per connected person derived: 81,240 km of public water mains at the end of 2025 (BMLUK, Oeffentlicher Kanal- und Wasserleitungsbestand, read) for about 8.6 million people on the public supply (93 to 94 %, BMLUK and OeVGW Benchmarking 2025, read) gives 9.4 m per person. The two cost rates are estimates set so that the network of 1950 (about 2.4 million people connected, about 143 million m3 billed in the game) costs the 60 million EUR a year of the earlier flat value, split half by length and half by volume; the per-km rate was then lowered from 1,300 to 1,130 EUR (86.8 %, the pipe share of the supply assets, source in [grants]) because the staff and maintenance of the waterworks, that were inside it, are now charged on the works line (works_eur_per_m3d_year), so growth of the works is not charged twice; the per-m3 rate (energy, chemicals, metering) follows the volume and holds no capacity cost; no Austrian operating-cost benchmark per km or per m3 was found (the OeVGW benchmarking report 2025 was read and holds none). works_eur_per_m3d_year (9 EUR per m3/day and year of added capacity) is an estimate: 3 % of the investment per m3/day of the waterworks (works_eur_per_m3d in [grants]); no sourced Austrian or German operating cost per unit of capacity was found (BKWasser 2001 gives only the share of running costs in the total cost of a utility, 62 to 75 %)."
 

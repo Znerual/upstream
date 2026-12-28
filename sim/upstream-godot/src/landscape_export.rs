@@ -14,7 +14,7 @@
 //! | `wetlands` | `wetlands.csv` (unit, share: present extent), `wetlands.toml` (store parameters), optional `potential.csv` (unit, share: restoration potential, the upper bound of restoring) | `wetlands/units-<n>/` tables and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json`, optional `ice-albedo.csv` (late-summer bare-ice albedo per outline and year, display only) | `glaciers/units-<n>/`, `albedo/ice-albedo.csv` |
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
-//! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `nitrogen-units.csv`, `deposition-units.csv`, `roads-units.csv` and `industry.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
+//! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `nitrogen-units.csv`, `deposition-units.csv`, `redox-units.csv`, `roads-units.csv` and `industry.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
 //! | `irrigation` | `class_areas.csv` (unit, class, ha), `crops.toml`, `irrigation.toml` | `irrigation/crops.bin` with the unit labels and the tables passed as arguments |
 //! | `sediment` | `units.csv` (unit, group, share, kls, klsd, k, channel_slope, lithology_factor), `sediment.toml`, optional `boundaries.csv` (sediment ratings of the boundary inflows) | `sediment/units-<n>/` (`upstream-cli sediment prepare`) and the table passed as argument |
 //!
@@ -363,6 +363,7 @@ pub fn export_landscape(
         for optional in [
             "nitrogen-units.csv",
             "deposition-units.csv",
+            "redox-units.csv",
             "roads-units.csv",
             "industry.csv",
         ] {
@@ -432,6 +433,11 @@ pub fn export_landscape(
         let scale = catchment.join("irrigation/unit_scale.csv");
         if present(&scale) {
             write(&dir.join("unit_scale.csv"), &read(&scale)?)?;
+        }
+        // Sub-regions of the limits by groundwater level, read by `export_well_limits`.
+        let zones = catchment.join("irrigation").join(crate::landscape::LEVEL_ZONES);
+        if present(&zones) {
+            write(&dir.join(crate::landscape::LEVEL_ZONES), &read(&zones)?)?;
         }
         parts.push("irrigation".into());
     }

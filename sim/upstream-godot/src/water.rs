@@ -859,6 +859,15 @@ pub struct WaterModel {
     /// Capacity of the farms' own wells, m3/day: it follows the irrigated area up and never down.
     #[serde(default)]
     farm_well_m3d: Vec<f64>,
+    /// Capacity of the town's wells, spring catchment and river intake over the demand of the unit, as the
+    /// game began ([`WaterParams`]); a save from before it was kept has the factors of that time.
+    #[serde(default = "old_intake_factors")]
+    intake_factors: [f64; 3],
+}
+
+/// Wells, springs and river intakes over the demand in the games saved before [`WaterModel`] kept the factors.
+fn old_intake_factors() -> [f64; 3] {
+    [0.8, 1.2, 0.5]
 }
 
 /// Bit of the farms in [`Node::link_sectors`], and the bits of all others.
@@ -906,17 +915,23 @@ impl WaterModel {
             desalination_source: Vec::new(),
             farm_source: vec![None; units],
             farm_well_m3d: vec![0.0; units],
+            intake_factors: [
+                params.water.baseline_well_factor,
+                params.water.baseline_spring_factor,
+                params.water.baseline_river_factor,
+            ],
         };
+        let [well, spring, river] = m.intake_factors;
         for (u, row) in start.iter().enumerate() {
             let demand =
                 row.public_withdrawal() + row.household_self + row.industry_self + row.livestock;
             let cap = |factor: f64| (factor * demand).max(params.water.baseline_intake_min_m3d);
-            m.baseline_well_m3d[u] = cap(params.water.baseline_well_factor);
+            m.baseline_well_m3d[u] = cap(well);
             m.town_well_m3d[u] = m.baseline_well_m3d[u];
             if karst_share.get(u).is_some_and(|k| *k > 0.0) {
                 sources.push(big_source(
                     SourceKind::Spring(u),
-                    cap(params.water.baseline_spring_factor),
+                    cap(spring),
                 ));
                 m.spring_source[u] = Some(sources.len() - 1);
             }
@@ -927,7 +942,7 @@ impl WaterModel {
             m.aquifer_source[u] = sources.len() - 1;
             sources.push(big_source(
                 SourceKind::River { reach: u },
-                cap(params.water.baseline_river_factor),
+                cap(river),
             ));
             m.river_source[u] = sources.len() - 1;
         }
@@ -1247,6 +1262,7 @@ impl WaterModel {
         params: &ActionParams,
         (farm_wells, farm_pumps): (&[f64], &[f64]),
     ) -> Vec<f64> {
+        let [well, spring, river] = self.intake_factors;
         let mut added = vec![0.0; self.river_source.len()];
         if self.farm_source.is_empty() {
             // A save from before the farms had wells of their own counted them to the town's.
@@ -1259,7 +1275,7 @@ impl WaterModel {
                 row.public_withdrawal() + row.household_self + row.industry_self + row.livestock;
             let cap = |factor: f64| (factor * demand).max(params.water.baseline_intake_min_m3d);
             let farm = farm_wells.get(u).copied().unwrap_or(0.0);
-            let town_well = cap(params.water.baseline_well_factor);
+            let town_well = cap(well);
             self.baseline_well_m3d[u] = self.baseline_well_m3d[u].max(town_well);
             self.farm_well_m3d[u] = self.farm_well_m3d[u].max(farm);
             if farm > 0.0 && self.farm_source[u].is_none() {
@@ -1283,16 +1299,16 @@ impl WaterModel {
                 }
             };
             if let Some(s) = self.spring_source[u] {
-                added[u] += raise(s, cap(params.water.baseline_spring_factor));
+                added[u] += raise(s, cap(spring));
             }
             added[u] += raise(
                 self.river_source[u],
-                cap(params.water.baseline_river_factor),
+                cap(river),
             );
             // The farms' pumps at the river share its intake; they are no works of the town.
             let pumps = farm_pumps.get(u).copied().unwrap_or(0.0);
             if pumps > 0.0 {
-                let intake = cap(params.water.baseline_river_factor) + pumps;
+                let intake = cap(river) + pumps;
                 raise(self.river_source[u], intake);
             }
             self.works_grown_m3d[u] += added[u];

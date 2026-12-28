@@ -221,6 +221,9 @@ pub struct SupplyQuality {
     /// Redox type of the dominant rock of every unit (groundwater denitrification), empty
     /// without the package's geology files.
     pub redox: Vec<RedoxType>,
+    /// Reduced share of the groundwater of every unit from the record of its body (`redox-units.csv`; empty
+    /// without it). It loses nitrate in the cell also where the subsurface loss law acts.
+    pub reduced_share: Vec<f64>,
     mean_outflow_m3s: Vec<f64>,
     mean_air_c: Vec<f64>,
     mean_runoff_mm: f64,
@@ -502,6 +505,23 @@ fn read_nitrogen_units(
     Ok((factors, slope))
 }
 
+/// Reduced share of the groundwater by unit from the optional table `redox-units.csv`
+/// (`pipeline/groundwater_redox.py`); empty without it.
+fn read_reduced_share(dir: &Path, units: usize) -> Result<Vec<f64>, String> {
+    let Ok(text) = fs::read_to_string(dir.join("redox-units.csv")) else {
+        return Ok(Vec::new());
+    };
+    let t = rows(&text, "redox-units.csv")?;
+    let mut out = vec![0.0; units];
+    for k in 0..t.len() {
+        let (u, share) = (t.number(k, "unit")? as usize, t.number(k, "reduced_share")?);
+        if u < units {
+            out[u] = share.clamp(0.0, 1.0);
+        }
+    }
+    Ok(out)
+}
+
 impl SupplyQuality {
     /// Denitrification rate of every unit's aquifer cell, 1/day: the reduced share of its rock
     /// type times `ln 2 / half-life` of nitrate in reduced groundwater (first order, Kunkel and
@@ -514,12 +534,17 @@ impl SupplyQuality {
         else {
             return Vec::new();
         };
-        // The subsurface loss law holds the loss in the aquifer already.
+        let rate = std::f64::consts::LN_2 / (half_life * 365.25);
+        // The subsurface loss law holds the mean loss of the rock types already; a body with a record of
+        // its redox state loses more.
         let in_law = self
             .table
             .num("nutrients.subsurface_seepage_share")
             .is_some();
-        if self.redox.is_empty() || half_life <= 0.0 || in_law {
+        if half_life > 0.0 && in_law {
+            return self.reduced_share.iter().map(|s| s * rate).collect();
+        }
+        if self.redox.is_empty() || half_life <= 0.0 {
             return Vec::new();
         }
         let overrides: Vec<(String, f64)> = std::env::var("UPSTREAM_DENIT_SHARES")
@@ -530,7 +555,6 @@ impl SupplyQuality {
                 Some((k.trim().to_string(), v.trim().parse().ok()?))
             })
             .collect();
-        let rate = std::f64::consts::LN_2 / (half_life * 365.25);
         self.redox
             .iter()
             .map(|r| {
@@ -676,6 +700,7 @@ impl SupplyQuality {
         Ok(Self {
             boundary_water,
             redox,
+            reduced_share: read_reduced_share(dir, units)?,
             units,
             params: base.clone(),
             base,
@@ -1591,7 +1616,7 @@ upstream_sim::snapshot! { SupplyQuality {
         year: i32,
         dirty: bool,
     }
-    fixed { units, base, boundary_water, regional_surplus, other_deposition, slope_pct, roads_km, surplus, n_ref, p_ref, area_ha, table }
+    fixed { units, base, boundary_water, regional_surplus, other_deposition, slope_pct, roads_km, surplus, n_ref, p_ref, area_ha, table, reduced_share }
     runtime { distances_km }
 } }
 

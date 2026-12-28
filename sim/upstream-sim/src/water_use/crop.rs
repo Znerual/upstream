@@ -127,6 +127,10 @@ pub struct Rule {
     /// Net irrigation allowed per season, mm: a water right, pump capacity or the farmer's
     /// deficit-irrigation practice (infinite: the full agronomic requirement).
     pub season_limit_mm: f64,
+    /// Net depth of one pass of the equipment, mm: started at the trigger, a pass runs until this depth is
+    /// applied, and the next one waits for the trigger again (0: water on every day at the trigger).
+    #[serde(default)]
+    pub pass_mm: f64,
 }
 
 impl Default for Rule {
@@ -136,6 +140,7 @@ impl Default for Rule {
             max_net_mm: f64::INFINITY,
             stop_in_late_stage: true,
             season_limit_mm: f64::INFINITY,
+            pass_mm: 0.0,
         }
     }
 }
@@ -191,6 +196,9 @@ pub struct Field {
     evap_depletion_mm: f64,
     season: SeasonSums,
     last_day_in_season: Option<u32>,
+    /// Rest of the running pass ([`Rule::pass_mm`]), mm.
+    #[serde(default)]
+    pass_left_mm: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -221,6 +229,7 @@ impl Field {
             evap_depletion_mm: 0.0,
             season: SeasonSums::default(),
             last_day_in_season: None,
+            pass_left_mm: 0.0,
         }
     }
 
@@ -285,11 +294,23 @@ impl Field {
             self.season.irrigation
         };
         let allowed = (self.rule.season_limit_mm - used).max(0.0);
-        if depletion >= self.rule.trigger_fraction_of_raw * raw && depletion > 1e-9 {
-            depletion.min(self.rule.max_net_mm).min(allowed)
+        let due = depletion >= self.rule.trigger_fraction_of_raw * raw;
+        let running = self.pass_left_mm > 0.0 && self.last_day_in_season.is_some();
+        if (due || running) && depletion > 1e-9 {
+            let pass = match self.rule.pass_mm {
+                p if p > 0.0 && running => self.pass_left_mm,
+                p if p > 0.0 => p,
+                _ => f64::INFINITY,
+            };
+            depletion.min(self.rule.max_net_mm).min(pass).min(allowed)
         } else {
             0.0
         }
+    }
+
+    /// Net irrigation of the running season, or of the last one before the next begins, mm.
+    pub fn season_irrigation_mm(&self) -> f64 {
+        self.season.irrigation
     }
 
     /// Gross withdrawal needed for `net_mm` of irrigation, mm.
@@ -323,6 +344,7 @@ impl Field {
             self.depletion_mm = self.initial_depletion_fraction.clamp(0.0, 1.0) * taw;
             self.evap_depletion_mm = self.soil.rew_mm.min(self.soil.tew_mm());
             self.season = SeasonSums::default();
+            self.pass_left_mm = 0.0;
         }
         self.last_day_in_season = Some(d);
         let et0 = et0_mm.max(0.0);
@@ -386,6 +408,18 @@ impl Field {
         let etc = etc.max(0.0);
         // After the root zone deepened, keep the depletion within the new TAW.
         self.depletion_mm = dr.min(taw.max(0.0));
+        // The pass goes on until its depth is applied or the soil is full.
+        if irr > 0.0 && self.rule.pass_mm > 0.0 {
+            let before = if self.pass_left_mm > 0.0 {
+                self.pass_left_mm
+            } else {
+                self.rule.pass_mm
+            };
+            self.pass_left_mm = if before - irr > 1e-6 { before - irr } else { 0.0 };
+        }
+        if self.depletion_mm <= 0.0 {
+            self.pass_left_mm = 0.0;
+        }
         // Topsoil evaporation balance (eq. 77-78) in dual mode.
         if self.coefficient == Coefficient::Dual {
             let few_wet = self.method.wetted_fraction.max(0.01);
@@ -479,6 +513,41 @@ mod tests {
 
     fn close(a: f64, b: f64, tol: f64) {
         assert!((a - b).abs() < tol, "{a} != {b}");
+    }
+
+    /// A pass applies its depth at the pace of the equipment, then waits for the trigger again.
+    #[test]
+    fn a_pass_runs_to_its_depth_and_waits_for_the_trigger() {
+        let rule = Rule {
+            max_net_mm: 7.5,
+            pass_mm: 20.0,
+            ..Rule::default()
+        };
+        let mut f = Field::new(maize(), loam(), sprinkler(), Coefficient::Dual, rule);
+        let mut passes: Vec<f64> = Vec::new();
+        let (mut wet, mut dry_days) = (false, 0);
+        for doy in 110..230 {
+            let ask = f.net_demand_mm(doy);
+            if ask > 0.0 {
+                if !wet {
+                    let (_, raw) = f.taw_raw_mm(doy - 110);
+                    assert!(f.depletion_mm() >= raw - 1e-9);
+                    passes.push(0.0);
+                }
+                *passes.last_mut().unwrap() += ask;
+                wet = true;
+            } else {
+                wet = false;
+                dry_days += 1;
+            }
+            f.step(doy, 5.0, 0.0, ask);
+        }
+        assert!(passes.len() > 3 && dry_days > 20, "{passes:?}");
+        for p in &passes[..passes.len() - 1] {
+            // Whole passes; a new one follows at once when the soil is still at the trigger.
+            close(*p / 20.0, (*p / 20.0).round(), 1e-6);
+        }
+        close(f.season_irrigation_mm(), passes.iter().sum(), 1e-6);
     }
 
     #[test]

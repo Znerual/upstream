@@ -86,6 +86,8 @@ eurostat_geo = "AT"
 geofabrik_url = "https://download.geofabrik.de/europe/austria-latest.osm.pbf"
 table = "regions/austria/quality.toml"
 reference = "regions/austria/quality_reference.toml"
+redox = "regions/austria/groundwater_redox.csv"          # reduced share by groundwater body (country package)
+body_map = "data/raw/gwk-ngp/OberflGWK_NGP21.gpkg"       # raw_sources.toml, gwk-ngp
 
 [sediment]
 # Soil erosion and sediment (docs/modules/sediment.md, pipeline step sediment of build_region.py and build_country.py):
@@ -158,6 +160,7 @@ region_table = "regions/austria/irrigation.toml"
 districts = "regions/austria/irrigation_districts.csv"   # irrigated area by district (country package)
 bodies = "regions/austria/irrigation_bodies.csv"         # irrigation water by groundwater body: the place inside a district
 body_map = "data/raw/gwk-ngp/OberflGWK_NGP21.gpkg"       # raw_sources.toml, gwk-ngp
+zones = "regions/austria/irrigation_zones.csv"           # sub-regions of the limits by groundwater level
 parcel_year = "2024_2"
 run_years = [1991, 2020]
 
