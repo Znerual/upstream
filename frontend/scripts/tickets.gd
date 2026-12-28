@@ -232,7 +232,7 @@ static func _state_cells(t: Dictionary) -> Array:
 	return [
 		[price(t["before"] if old else t["price"]), "Price of the old yearly pass" if old and t["before"] >= 0.0 else ""],
 		[str(t["passed"]) if t.has("passed") else "-", when(t) if t.has("since_year") else ""],
-		[thousand(t["holders_k"]), "%s thousand more people in the state have the national ticket." % thousand(t["national_k"])],
+		[thousand(t["holders_k"]), "%s thousand more people in the state have the national ticket." % thousand(t["national_k"]) if t["national_k"] >= 0.05 else ""],
 		_basis(t),
 	] + ([] if not t["travel"] else [
 		[span(t["public_gained"], 1000.0), ""],
