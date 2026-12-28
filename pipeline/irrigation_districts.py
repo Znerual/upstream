@@ -10,8 +10,13 @@ Inside a district the shares are not even: with `--bodies` the share of a cell i
 groundwater body gives per hectare of irrigable crops (`irrigation_bodies.csv`), plus `floor_mm` of the table `[place]` for
 water from rivers. The area of the district stays the one of the record.
 
+With `--zones` the land of the districts under a rule by groundwater level is divided into the sub-regions of the authority
+(`irrigation_zones.csv`, pipeline/irrigation_zones.py): a cell of the body of the sub-regions belongs to the nearest centre.
+`level_zones.csv` beside OUT.csv holds the share of the irrigated land of every unit by sub-region, with the depth of its
+limit and warning level; the rest of the unit gets the last row, with an empty name and no levels.
+
 Usage: uv run --project pipeline python -I pipeline/irrigation_districts.py DISTRICTS.csv IRRIGATION.toml CROPS_PREFIX
-       ZONES.bin LABELS.bin OUT.csv [--bodies BODIES.csv --body-map BODIES.gpkg]
+       ZONES.bin LABELS.bin OUT.csv [--bodies BODIES.csv --body-map BODIES.gpkg [--zones ZONES.csv]]
 """
 
 import argparse
@@ -65,8 +70,33 @@ def body_weight(body: np.ndarray, need_ha: np.ndarray, volume_m3: np.ndarray, fl
     return depth[body] + floor_mm
 
 
-def bodies_of_cells(table: pathlib.Path, geometry: pathlib.Path, header: dict) -> tuple[np.ndarray, np.ndarray]:
-    """Body index of every cell of the crop raster (0 = none) and the irrigation volume of every index, m3 a year."""
+def zone_shares(unit: np.ndarray, zone: np.ndarray, irrigated: np.ndarray) -> list[tuple[int, int, float]]:
+    """Share of the irrigated land of every unit by zone (-1 = none), of the units with land in a zone."""
+    rows = []
+    for u in np.unique(unit[(zone >= 0) & (irrigated > 0.0)]):
+        inside = unit == u
+        area = np.bincount(zone[inside] + 1, irrigated[inside])
+        rows += [(int(u), z - 1, float(a / area.sum())) for z, a in enumerate(area) if a > 0.0]
+    return rows
+
+
+def zones_of_cells(zones: list[dict], header: dict, cells: np.ndarray, body: np.ndarray, codes: list) -> np.ndarray:
+    """Index of the zone with the nearest centre for the raster cells `cells`, -1 outside the bodies of the zones."""
+    from pyproj import Transformer
+
+    x0, dx, _, y0, _, dy = header["transform"]
+    x, y = x0 + dx * (cells % header["cols"] + 0.5), y0 + dy * (cells // header["cols"] + 0.5)
+    to_grid = Transformer.from_crs(4326, header["crs"], always_xy=True)
+    out, best = np.full(len(cells), -1), np.full(len(cells), np.inf)
+    for z, row in enumerate(zones):
+        cx, cy = to_grid.transform(float(row["lon"]), float(row["lat"]))
+        d = np.where(body == codes.index(row["body"]), np.hypot(x - cx, y - cy), np.inf)
+        out, best = np.where(d < best, z, out), np.minimum(d, best)
+    return out
+
+
+def bodies_of_cells(table: pathlib.Path, geometry: pathlib.Path, header: dict) -> tuple[np.ndarray, np.ndarray, list]:
+    """Body index of every cell of the crop raster (0 = none), the irrigation volume of every index, m3 a year, and its code."""
     import geopandas as gpd
     from rasterio.features import rasterize
     from rasterio.transform import Affine
@@ -80,7 +110,7 @@ def bodies_of_cells(table: pathlib.Path, geometry: pathlib.Path, header: dict) -
     x0, dx, _, y0, _, dy = header["transform"]
     cells = rasterize(((g, k + 1) for k, g in enumerate(bodies.geometry)), (header["rows"], header["cols"]), 0,
                       transform=Affine(dx, 0, x0, 0, dy, y0), dtype="int32")
-    return cells.ravel(), np.array([0.0, *(volume.get(k, 0.0) for k in bodies["PK"])])
+    return cells.ravel(), np.array([0.0, *(volume.get(k, 0.0) for k in bodies["PK"])]), ["", *bodies["PK"]]
 
 
 def main() -> None:
@@ -89,6 +119,7 @@ def main() -> None:
         parser.add_argument(name, type=pathlib.Path)
     parser.add_argument("--bodies", type=pathlib.Path)
     parser.add_argument("--body-map", type=pathlib.Path)
+    parser.add_argument("--zones", dest="zone_table", type=pathlib.Path)
     args = parser.parse_args()
 
     with args.districts.open(encoding="utf-8") as f:
@@ -115,7 +146,7 @@ def main() -> None:
 
     weight, from_wells = np.ones(len(cell_share)), np.ones(len(cell_share))
     if args.bodies is not None:
-        body, volume = bodies_of_cells(args.bodies, args.body_map, header)
+        body, volume, body_codes = bodies_of_cells(args.bodies, args.body_map, header)
         floor = float(table["place"]["floor_mm"])
         weight = body_weight(body[keep], cell_share * cell_ha, volume, floor)
         from_wells = 1.0 - floor / weight
@@ -142,6 +173,18 @@ def main() -> None:
         writer.writerow(["unit", "scale", "level_rule", "well_share"])
         writer.writerows((u, f"{s:.4f}", int(rule[u]), f"{wells[u]:.3f}") for u, s in enumerate(scale))
     print(f"{part.sum() * cell_ha:.0f} ha irrigated in {units} units -> {args.out}")
+    if args.zone_table is not None and args.bodies is not None:
+        with args.zone_table.open(encoding="utf-8") as f:
+            zone_rows = list(csv.DictReader(line for line in f if not line.startswith("#")))
+        zone = zones_of_cells(zone_rows, header, np.flatnonzero(keep), body[keep], body_codes)
+        found = zone_shares(labels, np.where(ruled, zone, -1), irrigated)
+        with args.out.with_name("level_zones.csv").open("w", encoding="utf-8", newline="") as f:
+            writer = csv.writer(f, lineterminator="\n")
+            writer.writerow(["unit", "zone", "share", "limit_sd", "warning_sd"])
+            for u, z, s in found:
+                row = zone_rows[z] if z >= 0 else {"zone": "", "limit_sd": "", "warning_sd": ""}
+                writer.writerow([u, row["zone"], f"{s:.4f}", row["limit_sd"], row["warning_sd"]])
+        print(f"{len({u for u, _, _ in found})} units in {len({z for _, z, _ in found if z >= 0})} sub-regions")
 
 
 if __name__ == "__main__":

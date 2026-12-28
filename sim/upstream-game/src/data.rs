@@ -620,6 +620,9 @@ pub struct NetworkRules {
     /// Operation of the municipal waterworks (staff, maintenance of wells, spring catchments and
     /// intakes), EUR per m3/day of the capacity added since the start and year.
     pub works_eur_per_m3d_year: f64,
+    /// Price of the treatment of river and reservoir water, EUR per USD of the treatment trains (0: not charged).
+    #[serde(default)]
+    pub surface_treatment_eur_per_usd: f64,
     pub status: Status,
     pub source: String,
 }

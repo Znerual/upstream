@@ -158,6 +158,7 @@ region_table = "regions/austria/irrigation.toml"
 districts = "regions/austria/irrigation_districts.csv"   # irrigated area by district (country package)
 bodies = "regions/austria/irrigation_bodies.csv"         # irrigation water by groundwater body: the place inside a district
 body_map = "data/raw/gwk-ngp/OberflGWK_NGP21.gpkg"       # raw_sources.toml, gwk-ngp
+zones = "regions/austria/irrigation_zones.csv"           # sub-regions of the limits by groundwater level
 parcel_year = "2024_2"
 run_years = [1991, 2020]
 

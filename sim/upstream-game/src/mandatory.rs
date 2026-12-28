@@ -103,9 +103,13 @@ pub fn network_opex_meur(
 
 /// Operation of the municipal waterworks in the season, million EUR (before the price factor of
 /// historic events): `capacity added since the start * works_eur_per_m3d_year / 4`. No growth, no
-/// cost: the works of the start year are inside the calibrated network line.
+/// cost: the works of the start year are inside the calibrated network line. The treatment of water from
+/// rivers and reservoirs comes on top: groundwater and springs need none that the network line does not hold.
 pub fn works_opex_meur(cfg: &Config, s: &SeasonSummary) -> f64 {
-    s.costs.works_grown_m3d.max(0.0) * cfg.rules.network.works_eur_per_m3d_year / Q / 1.0e6
+    let n = &cfg.rules.network;
+    (s.costs.works_grown_m3d.max(0.0) * n.works_eur_per_m3d_year / Q
+        + s.costs.surface_treatment_usd.max(0.0) * n.surface_treatment_eur_per_usd)
+        / 1.0e6
 }
 
 // ---- grants ------------------------------------------------------------------------------
@@ -627,6 +631,12 @@ mod tests {
         assert!((one - 1.0e6 * n.works_eur_per_m3d_year / 4.0 / 1.0e6).abs() < 1e-9);
         s.costs.works_grown_m3d = 3.0e6;
         assert!((works_opex_meur(&cfg, &s) - 3.0 * one).abs() < 1e-9);
+        // River water pays its treatment without any growth.
+        s.costs.works_grown_m3d = 0.0;
+        s.costs.surface_treatment_usd = 2.0e6;
+        assert!((works_opex_meur(&cfg, &s) - 2.0 * n.surface_treatment_eur_per_usd).abs() < 1e-9);
+        assert!(n.surface_treatment_eur_per_usd > 0.0);
+        s.costs.surface_treatment_usd = 0.0;
         // Growth alone (the capacity added) does not enter the operating cost line.
         s.costs.works_grown_m3d = 0.0;
         s.costs.works_added_m3d = 1.0e6;

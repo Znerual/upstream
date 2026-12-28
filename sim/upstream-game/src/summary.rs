@@ -424,6 +424,9 @@ pub struct CostDrivers {
     /// is calibrated to it.
     pub works_added_m3d: f64,
     pub works_grown_m3d: f64,
+    /// Treatment of the public water from rivers and reservoirs in the season, USD.
+    #[serde(default)]
+    pub surface_treatment_usd: f64,
     /// Stations of the monitoring network: type id, number at country scale.
     pub stations: Vec<(String, f64)>,
     /// Owned knowledge nodes: id and tier.
