@@ -6571,6 +6571,142 @@ msgstr "Beschriftung"
 msgid "Button"
 msgstr "Knopf"
 
+#: frontend/scripts/ticket_history.gd
+msgid "Tickets of the record"
+msgstr "Klimatickets im Rückblick"
+
+#: frontend/scripts/ticket_history.gd
+msgid "The game does not simulate an effect of these tickets on travel, because the model for it failed its tests."
+msgstr "Das Spiel simuliert keine Wirkung dieser Karten auf den Verkehr, weil das Modell dafür seine Prüfungen nicht bestanden hat."
+
+#: frontend/scripts/ticket_history.gd
+msgid "The record holds no flat-rate ticket up to now."
+msgstr "Bisher ist kein Klimaticket verzeichnet."
+
+#: frontend/scripts/ticket_history.gd
+msgid "There is no national ticket up to now."
+msgstr "Ein Klimaticket für das ganze Land gibt es bisher nicht."
+
+#: frontend/scripts/ticket_history.gd
+msgid "National ticket"
+msgstr "Klimaticket für das ganze Land"
+
+#: frontend/scripts/ticket_history.gd
+msgid "The national ticket cost %s million EUR in %d. Its holders paid %s million of it, the federal budget %s million. Source: %s."
+msgstr "Das Klimaticket für das ganze Land kostete {1} Millionen EUR im Jahr {2}. Davon zahlten die Käufer der Karten {3} Millionen, das Bundesbudget {4} Millionen. Quelle: {5}."
+
+#: frontend/scripts/ticket_history.gd
+msgid "The record of the prices ends in %d."
+msgstr "Die Aufzeichnung der Preise endet {1}."
+
+#: frontend/scripts/ticket_history.gd
+msgid "no count yet"
+msgstr "noch keine Zählung"
+
+#: frontend/scripts/ticket_history.gd
+msgid "no later count"
+msgstr "keine spätere Zählung"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Estimate: the source rounds, gives a mean or a least number, or the date is inferred."
+msgstr "Schätzung: Die Quelle rundet, nennt einen Mittelwert oder eine Mindestzahl, oder das Datum ist erschlossen."
+
+#: frontend/scripts/ticket_history.gd
+msgid "Press: the figure is known from newspapers and broadcasters, not from an official source."
+msgstr "Presse: Die Zahl ist aus Zeitungen und Rundfunk bekannt, nicht aus einer amtlichen Quelle."
+
+#: frontend/scripts/ticket_history.gd
+msgid "mean price"
+msgstr "mittlerer Preis"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Mean price: Upper Austria sells variants of its ticket at different prices. The price is their mean by the tickets sold."
+msgstr "Mittlerer Preis: Oberösterreich verkauft Varianten seiner Karte zu verschiedenen Preisen. Der Preis ist ihr Mittel nach den verkauften Karten."
+
+#: frontend/scripts/ticket_history.gd
+msgid "shared count"
+msgstr "gemeinsame Zählung"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Shared count: Burgenland and Lower Austria were counted together. The count is divided by their people."
+msgstr "Gemeinsame Zählung: Burgenland und Niederösterreich wurden zusammen gezählt. Die Zahl ist nach ihrer Bevölkerung aufgeteilt."
+
+#: frontend/scripts/ticket_history.gd
+msgid "Doubtful: the figures for Styria in 2021 and 2022 are tickets sold until then. The later ones can hardly be the same kind of count."
+msgstr "Zweifelhaft: Die Zahlen der Steiermark von 2021 und 2022 sind bis dahin verkaufte Karten. Die späteren können kaum dieselbe Art von Zählung sein."
+
+#: frontend/scripts/ticket_history.gd
+msgid "estimated price"
+msgstr "geschätzter Preis"
+
+#: frontend/scripts/ticket_history.gd
+msgid "estimated count"
+msgstr "geschätzte Zahl"
+
+#: frontend/scripts/ticket_history.gd
+msgid "price from the press"
+msgstr "Preis aus der Presse"
+
+#: frontend/scripts/ticket_history.gd
+msgid "count from the press"
+msgstr "Zahl aus der Presse"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Without the inflation since 2020, so that prices of different years can be compared."
+msgstr "Ohne die Teuerung seit 2020, damit sich Preise verschiedener Jahre vergleichen lassen."
+
+#: frontend/scripts/ticket_history.gd
+msgid "Since"
+msgstr "Seit"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Price"
+msgstr "Preis"
+
+#: frontend/scripts/ticket_history.gd
+msgid "EUR a year"
+msgstr "EUR im Jahr"
+
+#: frontend/scripts/ticket_history.gd
+msgid "The full price as sold."
+msgstr "Der volle Verkaufspreis."
+
+#: frontend/scripts/ticket_history.gd
+msgid "prices of 2020"
+msgstr "Preise von 2020"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Holders"
+msgstr "Karten"
+
+#: frontend/scripts/ticket_history.gd
+msgid "thousand people"
+msgstr "Tausend Personen"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Counted on"
+msgstr "Gezählt am"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Remarks"
+msgstr "Anmerkungen"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Source"
+msgstr "Quelle"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Ticket"
+msgstr "Karte"
+
+#: frontend/scripts/ticket_history.gd
+msgid "Click: prices by year, counts and their sources"
+msgstr "Klick: Preise nach Jahren, Zählungen und ihre Quellen"
+
+#: frontend/scripts/ticket_history.gd
+msgid "%s thousand at the full price, %s thousand at the reduced price."
+msgstr "{1} Tausend zum vollen Preis, {2} Tausend zum ermäßigten Preis."
+
 #: frontend/scripts/tickets.gd
 msgid "No flat-rate ticket is in force. You can pass one in the Law window, under Public transport."
 msgstr "Derzeit gilt kein Klimaticket. Im Fenster Gesetze, unter Öffentlicher Verkehr, kannst du eines beschließen."
@@ -6700,10 +6836,6 @@ msgid "Both columns show the third year from now for a law that acts at once, wi
 msgstr "Beide Spalten zeigen das dritte Jahr von jetzt an, für ein Gesetz, das sofort wirkt, mit den Menschen, Einkommen und Zügen von heute. Sie beruhen auf derselben unbekannten Wirkung auf den Verkehr: Vergleiche die unteren Werte miteinander und die oberen miteinander."
 
 #: frontend/scripts/tickets.gd
-msgid "Price"
-msgstr "Preis"
-
-#: frontend/scripts/tickets.gd
 msgid "EUR a year, prices of 2020"
 msgstr "EUR im Jahr, Preise von 2020"
 
@@ -6714,14 +6846,6 @@ msgstr "Der volle Preis ohne die Teuerung seit 2020, damit sich Preise verschied
 #: frontend/scripts/tickets.gd
 msgid "Passed"
 msgstr "Beschluss"
-
-#: frontend/scripts/tickets.gd
-msgid "Holders"
-msgstr "Karten"
-
-#: frontend/scripts/tickets.gd
-msgid "thousand people"
-msgstr "Tausend Personen"
 
 #: frontend/scripts/tickets.gd
 msgid "Known from"
@@ -6796,10 +6920,6 @@ msgid "Flat-rate tickets"
 msgstr "Klimatickets"
 
 #: frontend/scripts/tickets.gd
-msgid "Ticket"
-msgstr "Karte"
-
-#: frontend/scripts/tickets.gd
 msgid "Money of the season"
 msgstr "Geld der Jahreszeit"
 
@@ -6818,10 +6938,6 @@ msgstr "Geld der Klimatickets der Bundesländer"
 #: frontend/scripts/tickets.gd
 msgid "Change the price in the Law window"
 msgstr "Preis im Fenster Gesetze ändern"
-
-#: frontend/scripts/tickets.gd
-msgid "%s thousand at the full price, %s thousand at the reduced price."
-msgstr "{1} Tausend zum vollen Preis, {2} Tausend zum ermäßigten Preis."
 
 #: frontend/scripts/tickets.gd
 msgid "%s %% of the railway travel without the ticket"

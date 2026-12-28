@@ -1,6 +1,7 @@
 //! Pages of the flat-rate tickets. That of the national one (`upstream_game::economy2::passengers::tickets`): what it does this season, step by step from its price to
 //! the fares that the railways lose, and what is known about each step. Travel gained and avoided stand as ranges, because the record does not
 //! prove an effect on travel (`docs/research/klimaticket.md`, section 11). The page of the tickets of the states (section 13) lists their holders.
+//! Without the model a page says why the game does not simulate the tickets (section 18.7).
 
 use upstream_game::economy2::{
     self,
@@ -14,6 +15,7 @@ use super::transport::kind;
 use super::{Builder, Link, Page};
 use crate::explain::{fog::Source, two_digits};
 use crate::ticket_api::{Which, law_of};
+use crate::ticket_history_api::shown;
 
 /// The page `ticket`; `None` without the switch and without a valid ticket.
 pub(super) fn page(b: &Builder) -> Option<Page> {
@@ -37,6 +39,12 @@ pub(super) fn states(b: &Builder) -> Option<Page> {
     let rows = report.state_tickets.iter().filter(|t| t.price.is_some());
     let rows: Vec<_> = rows.map(|t| (name(t.state), t)).collect();
     (!rows.is_empty()).then(|| b.state_tickets(rows, &p.rules, from))
+}
+
+/// The page `ticket_history`: why a game without the model of the tickets shows them only as a record; `None` in one with it.
+pub(super) fn history(b: &Builder) -> Option<Page> {
+    shown(b.ctx.campaign)?;
+    Some(b.page("ticket_history", &[], Vec::new()))
 }
 
 /// How sure a number of holders is.

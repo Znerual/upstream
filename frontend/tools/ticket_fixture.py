@@ -2,10 +2,12 @@
 """Turns the travel of persons and the national flat-rate ticket on in the tables that economy_fixture.py wrote to OUT, and adds the scenario
 `ticket-check`, which begins in 2023 with the recorded ticket in force (docs/modules/economy.md, section 5e).
 
-    uv run -q --no-project python -I frontend/tools/ticket_fixture.py OUT [states]
+    uv run -q --no-project python -I frontend/tools/ticket_fixture.py OUT [states|history]
 
 `states` also turns on the tickets of the nine states, with their prices and passes of `regions/austria/passengers/`, and adds journeys inside each
 state: without them such a ticket has nothing to act on.
+`history` leaves every switch off, as in the game that is shipped, and adds only the recorded tables and the scenario `ticket-history`, which begins
+in 2021, before the national ticket.
 
 The prices of the ticket are those of `regions/austria/passengers/tickets.csv`. The journeys are invented like the rest of the package, with so
 many by railway that some trains are crowded.
@@ -26,7 +28,30 @@ def changed(path: Path, pattern: str, new: str, count: int) -> None:
     path.write_text(text)
 
 
+def scenario(out: Path, name: str, year: int) -> None:
+    """Adds the first scenario once more under another name and from another year."""
+    scenarios = out / "regions/austria/scenarios.toml"
+    text = scenarios.read_text()
+    first = "[[scenario]]" + text.split("[[scenario]]")[1]
+    for old, new in (("recovery", name), ("start_year = 1950", f"start_year = {year}"), ("end_year = 1970", "end_year = 2060"), ("first_election_year = 1966", "first_election_year = 2027")):
+        if old not in first:
+            sys.exit(f"ticket fixture: no {old!r} in the first scenario")
+        first = first.replace(old, new, 1)
+    scenarios.write_text(text + "\n" + first)
+
+
+def record(out: Path) -> None:
+    for package in out.glob("*/transport/passengers"):
+        for name in ("tickets.csv", "state_tickets.csv", "holders.csv", "expense.csv"):
+            shutil.copy(ROOT / "regions/austria/passengers" / name, package)
+
+
 def main() -> int:
+    if sys.argv[2:] == ["history"]:
+        record(Path(sys.argv[1]))
+        scenario(Path(sys.argv[1]), "ticket-history", 2021)
+        print("ticket fixture")
+        return 0
     out, states = Path(sys.argv[1]), sys.argv[2:] == ["states"]
     common = out / "regions/common"
     changed(common / "economy2.toml", r"(?m)^passengers = \{ value = false", "passengers = { value = true", 1)
@@ -48,14 +73,7 @@ def main() -> int:
             places = sorted({row[k] for row in cells for k in (1, 2)})
             cells += [["work", n, n, "200000", "20000", "60000", "10", "15", "6"] for n in places]
         (package / "pairs.csv").write_text("\n".join([head, *(",".join(row) for row in cells)]) + "\n")
-    scenarios = out / "regions/austria/scenarios.toml"
-    text = scenarios.read_text()
-    first = "[[scenario]]" + text.split("[[scenario]]")[1]
-    for old, new in (("recovery", "ticket-check"), ("start_year = 1950", "start_year = 2023"), ("end_year = 1970", "end_year = 2060"), ("first_election_year = 1966", "first_election_year = 2027")):
-        if old not in first:
-            sys.exit(f"ticket fixture: no {old!r} in the first scenario")
-        first = first.replace(old, new, 1)
-    scenarios.write_text(text + "\n" + first)
+    scenario(out, "ticket-check", 2023)
     print("ticket fixture")
     return 0
 

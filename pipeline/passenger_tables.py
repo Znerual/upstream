@@ -18,12 +18,14 @@ pairs.csv    trips a mean day in both directions between two nodes, or inside on
 openings.csv lines that open on a date
 history.csv  real prices of fuel and railway travel, and passenger train-km, against the base year; `ordinary`: real fares without the
              flat-rate tickets (docs/research/klimaticket.md, section 10.3); `after`: after-effect of the pandemic on public transport (section 14.7)
-tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`)
+tickets.csv  price of the national ticket by season, EUR a year in prices of 2020 (`price`) and as sold (`nominal`), with the day or month `from` which
+             this price was sold and its `mark` (`marks`)
 state_tickets.csv  the same for the ticket of each state
 state_passes.csv   by state: people, tickets in force at the end of the base year, price of the yearly pass for the whole state before the ticket,
              share of public transport in the trips, and passes of any kind that were counted before the ticket (`old_k`, at the people of the base year)
 holders.csv  counted holders by area (0: the national ticket), category (0 full price or all, 1 reduced price) and time: thousand persons and
-             share of the adults (docs/research/klimaticket.md, section 16.2)
+             share of the adults (docs/research/klimaticket.md, section 16.2), with the `mark` of a count (`marks`)
+expense.csv  what the national ticket cost in a year, and what of it the holders and the federal budget paid, million EUR
 """
 
 import argparse
@@ -93,18 +95,20 @@ OPENINGS = [
 PANDEMIC = {2019: 1.0, 2020: 0.614, 2021: 0.631, 2022: 0.847, 2023: 0.909, 2024: 0.940}
 # Full price of the national ticket, EUR a year. Season 0 is the winter from December: each step stands at the season whose begin is nearest.
 TICKET_STEPS = [
-    # year, season, price as sold, status, source
-    [2022, 0, 1095.0, "published", "In force on 26 October 2021 (Court of Audit 2025/38)"],
-    [2025, 0, 1179.3, "published", "1 January 2025 (ministry)"],
-    [2025, 3, 1300.0, "published", "1 August 2025 (ministry)"],
-    [2026, 0, 1400.0, "published", "1 January 2026 (ministry)"],
+    # year, season, sold from (day, or month where the source names no day), price as sold, status, source
+    [2022, 0, "2021-10-26", 1095.0, "published", "In force on 26 October 2021 (Court of Audit 2025/38)"],
+    [2025, 0, "2025-01-01", 1179.3, "published", "1 January 2025 (ministry)"],
+    [2025, 3, "2025-08-01", 1300.0, "published", "1 August 2025 (ministry)"],
+    [2026, 0, "2026-01-01", 1400.0, "published", "1 January 2026 (ministry)"],
 ]
+# Expense, revenue from the holders and grant of the federal budget for the national ticket, million EUR (Court of Audit 2025/38).
+EXPENSE = [[2024, 426.0, 244.05, 181.95, "published", "Court of Audit 2025/38"]]
 # Full price of the ticket of a state, by code of the state (docs/research/klimaticket.md, section 12). Seasons as above.
 VOR = [
-    [2022, 0, 550.0, "published", "VOR Region, October 2021 (Court of Audit 2025/38)"],
-    [2023, 0, 495.0, "published", "VOR Region, 1 November 2022 (Court of Audit 2025/38)"],
-    [2025, 3, 533.0, "published", "VOR Region, 1 September 2025 (press)"],
-    [2026, 3, 552.0, "published", "VOR Region, 1 September 2026 (press)"],
+    [2022, 0, "2021-10", 550.0, "published", "VOR Region, October 2021 (Court of Audit 2025/38)"],
+    [2023, 0, "2022-11-01", 495.0, "published", "VOR Region, 1 November 2022 (Court of Audit 2025/38)"],
+    [2025, 3, "2025-09-01", 533.0, "published", "VOR Region, 1 September 2025 (press)"],
+    [2026, 3, "2026-09-01", 552.0, "published", "VOR Region, 1 September 2026 (press)"],
 ]
 
 
@@ -117,46 +121,46 @@ def upper_austria(*prices: float) -> float:
 STATE_TICKET_STEPS = {
     1: VOR,
     2: [
-        [2022, 0, 550.0, "published", "January 2022 (Court of Audit 2025/38)"],
-        [2023, 0, 399.0, "published", "1 January 2023 (Court of Audit 2025/38; press)"],
-        [2025, 0, 430.0, "published", "1 January 2025 (press)"],
-        [2026, 2, 449.0, "published", "1 July 2026 (press)"],
+        [2022, 0, "2022-01", 550.0, "published", "January 2022 (Court of Audit 2025/38)"],
+        [2023, 0, "2023-01-01", 399.0, "published", "1 January 2023 (Court of Audit 2025/38; press)"],
+        [2025, 0, "2025-01-01", 430.0, "published", "1 January 2025 (press)"],
+        [2026, 2, "2026-07-01", 449.0, "published", "1 July 2026 (press)"],
     ],
     3: VOR,
     # Mean of the variants: the counts of the tickets hold all of them, and in 2023 only those with a city became cheaper.
     4: [
-        [2022, 0, upper_austria(365, 621, 604, 695), "published", "October 2021, mean of the variants (state of Upper Austria)"],
-        [2023, 1, upper_austria(365, 495, 480, 550), "published", "1 March 2023, mean of the variants (state of Upper Austria)"],
-        [2025, 0, 452.2, "published", "1 January 2025, mean of the variants, all variants +7.7 % (OOeVV)"],
-        [2026, 0, 536.8, "published", "1 January 2026, mean of the variants, all variants +18.71 % (OOeVV)"],
+        [2022, 0, "2021-10", upper_austria(365, 621, 604, 695), "published", "October 2021, mean of the variants (state of Upper Austria)"],
+        [2023, 1, "2023-03-01", upper_austria(365, 495, 480, 550), "published", "1 March 2023, mean of the variants (state of Upper Austria)"],
+        [2025, 0, "2025-01-01", 452.2, "published", "1 January 2025, mean of the variants, all variants +7.7 % (OOeVV)"],
+        [2026, 0, "2026-01-01", 536.8, "published", "1 January 2026, mean of the variants, all variants +18.71 % (OOeVV)"],
     ],
     5: [
-        [2022, 0, 365.0, "published", "January 2022 (Court of Audit 2025/38)"],
-        [2025, 0, 393.0, "published", "1 January 2025 (city of Salzburg)"],
-        [2026, 0, 399.0, "published", "1 January 2026 (city of Salzburg)"],
+        [2022, 0, "2022-01", 365.0, "published", "January 2022 (Court of Audit 2025/38)"],
+        [2025, 0, "2025-01-01", 393.0, "published", "1 January 2025 (city of Salzburg)"],
+        [2026, 0, "2026-01-01", 399.0, "published", "1 January 2026 (city of Salzburg)"],
     ],
     6: [
-        [2022, 0, 588.0, "published", "January 2022 (state of Styria)"],
-        [2023, 1, 468.0, "published", "1 March 2023 (state of Styria)"],
-        [2024, 2, 499.0, "published", "1 July 2024 (Court of Audit 2025/38)"],
-        [2025, 2, 514.0, "published", "1 July 2025 (press)"],
-        [2026, 2, 532.0, "published", "1 July 2026 (press)"],
+        [2022, 0, "2022-01", 588.0, "published", "January 2022 (state of Styria)"],
+        [2023, 1, "2023-03-01", 468.0, "published", "1 March 2023 (state of Styria)"],
+        [2024, 2, "2024-07-01", 499.0, "published", "1 July 2024 (Court of Audit 2025/38)"],
+        [2025, 2, "2025-07-01", 514.0, "published", "1 July 2025 (press)"],
+        [2026, 2, "2026-07-01", 532.0, "published", "1 July 2026 (press)"],
     ],
     7: [
-        [2022, 1, 519.6, "published", "March 2022 (Court of Audit 2025/38)"],
-        [2024, 1, 561.8, "published", "1 April 2024 (VVT)"],
-        [2025, 1, 590.0, "published", "1 April 2025 (press)"],
-        [2026, 1, 625.6, "published", "1 April 2026 (VVT)"],
+        [2022, 1, "2022-03", 519.6, "published", "March 2022 (Court of Audit 2025/38)"],
+        [2024, 1, "2024-04-01", 561.8, "published", "1 April 2024 (VVT)"],
+        [2025, 1, "2025-04-01", 590.0, "published", "1 April 2025 (press)"],
+        [2026, 1, "2026-04-01", 625.6, "published", "1 April 2026 (VVT)"],
     ],
     8: [
-        [2022, 0, 355.0, "published", "November 2021 (Court of Audit 2025/38)"],
-        [2024, 0, 421.0, "estimated", "Price of August 2024 (Court of Audit 2025/38); its begin in January 2024 is inferred"],
-        [2025, 0, 434.0, "published", "January 2025 (press)"],
-        [2026, 2, 448.0, "published", "1 June 2026 (press)"],
+        [2022, 0, "2021-11", 355.0, "published", "November 2021 (Court of Audit 2025/38)"],
+        [2024, 0, "2024-01", 421.0, "estimated", "Price of August 2024 (Court of Audit 2025/38); its begin in January 2024 is inferred"],
+        [2025, 0, "2025-01", 434.0, "published", "January 2025 (press)"],
+        [2026, 2, "2026-06-01", 448.0, "published", "1 June 2026 (press)"],
     ],
     9: [
-        [2012, 2, 365.0, "published", "1 May 2012 (Wiener Linien)"],
-        [2026, 0, 467.0, "published", "1 January 2026 (Wiener Linien)"],
+        [2012, 2, "2012-05-01", 365.0, "published", "1 May 2012 (Wiener Linien)"],
+        [2026, 0, "2026-01-01", 467.0, "published", "1 January 2026 (Wiener Linien)"],
     ],
 }
 # Yearly pass for the whole state before that (year of its price, EUR), and tickets in force at the end of 2024.
@@ -432,6 +436,9 @@ HOLDERS = {
 }
 
 
+# Tickets sold until then, in Styria; the holders of the end of 2023 can hardly be the same kind of count (docs/research/klimaticket.md, 15.8).
+DOUBTFUL = {((6,), "2021-12-28"), ((6,), "2022-09-30")}
+
 # Share of public transport in the trips of all days by state, 2013/14 (Österreich unterwegs, annex C).
 PUBLIC = {1: 0.068, 2: 0.054, 3: 0.106, 4: 0.077, 5: 0.096, 6: 0.095, 7: 0.098, 8: 0.128, 9: 0.354}
 
@@ -442,6 +449,20 @@ def fuel_prices(text: str) -> dict[int, float]:
     return {int(m[1]): (float(m[2].replace(",", ".")) + float(m[3].replace(",", "."))) / 2 for m in rows}
 
 
+PRICE_COLUMNS = ["year", "season", "from", "price", "nominal", "status", "mark", "source"]
+
+
+def marks(source: str, *more: str) -> str:
+    """What a reader must know about a figure, separated by spaces: `press`, known only from the press; `mean`, of variants with prices of their own;
+    `split`, a count for several states divided by their people; `doubtful`, hardly the same kind of count as the later ones."""
+    found = [*more]
+    if re.search(r"\b(press|ORF|APA)\b", source) and "Court of Audit" not in source:
+        found.append("press")
+    if "mean of the variants" in source:
+        found.append("mean")
+    return " ".join(found)
+
+
 def ticket_prices(steps: list[list], prices: dict[int, float]) -> list[list]:
     """A row for each step and each new year: the price as sold loses value between the steps. `prices`: consumer prices, 2020 = 1."""
     rows, last = [], max(prices)
@@ -449,7 +470,8 @@ def ticket_prices(steps: list[list], prices: dict[int, float]) -> list[list]:
         for season in range(4):
             step = [x for x in steps if (x[0], x[1]) <= (year, season)]
             if step and (season == 0 or step[-1][:2] == [year, season]):
-                rows.append([year, season, round(step[-1][2] / prices[year], 1), step[-1][2], *step[-1][3:]])
+                _, _, since, nominal, status, source = step[-1]
+                rows.append([year, season, since, round(nominal / prices[year], 1), nominal, status, marks(source), source])
     return rows
 
 
@@ -488,11 +510,12 @@ def holder_rows(counts: dict, people: dict[tuple[int, int], float]) -> list[list
             day = datetime.date.fromisoformat(date)
             time = day.year + (day.timetuple().tm_yday - 0.5) / (366 if day.year % 4 == 0 else 365)
             persons = {a: at(a, time) for a in areas}
+            mark = marks(source, *["split"] * (len(areas) > 1), *["doubtful"] * ((areas, date) in DOUBTFUL))
             for a in areas:
                 part = persons[a] / sum(persons.values())
                 for category, n in enumerate(thousand if a == 0 else [sum(thousand)]):
                     adults = ADULTS[category] if a == 0 else sum(ADULTS)
-                    rows.append([a, category, round(time, 3), date, round(n * part, 3), round(1e3 * n * part / persons[a] / adults, 6), status, source])
+                    rows.append([a, category, round(time, 3), date, round(n * part, 3), round(1e3 * n * part / persons[a] / adults, 6), status, mark, source])
     return sorted(rows)
 
 
@@ -517,8 +540,8 @@ def states(folder: pathlib.Path, out: pathlib.Path) -> None:
     january = {(NUTS[r["geo"]], int(r["TIME_PERIOD"])): float(r["OBS_VALUE"]) for r in read(folder / "raw/eurostat/demo_r_d2jan.csv")}
     people = {s: (january[s, BASE_YEAR] + january[s, BASE_YEAR + 1]) / 2 for s in STATE_TICKET_STEPS}
     rows = [[s, *r] for s, steps in STATE_TICKET_STEPS.items() for r in ticket_prices(steps, level)]
-    write(out / "state_tickets.csv", ["state", "year", "season", "price", "nominal", "status", "source"], rows)
-    write(out / "holders.csv", ["area", "category", "time", "date", "holders_k", "share", "status", "source"], holder_rows(HOLDERS, january))
+    write(out / "state_tickets.csv", ["state", *PRICE_COLUMNS], rows)
+    write(out / "holders.csv", ["area", "category", "time", "date", "holders_k", "share", "status", "mark", "source"], holder_rows(HOLDERS, january))
     write(out / "state_passes.csv", ["state", "people_k", "tickets_k", "before", "before_nominal", "public", "old_k"], state_passes(people, level, january))
 
 
@@ -572,7 +595,8 @@ def study(folder: pathlib.Path, out: pathlib.Path) -> None:
     write(out / "history.csv", ["year", "fuel", "fare", "trains", "ordinary", "after"], [
         [y, round(fuel[y] / fuel[BASE_YEAR] / real(y), 4), round(fare(y), 4), round(nearest(y) / nearest(BASE_YEAR), 4),
          round(fare(min(y, LAST_ORDINARY)) / fare(LAST_ORDINARY), 4), after_pandemic(y)] for y in years])
-    write(out / "tickets.csv", ["year", "season", "price", "nominal", "status", "source"], ticket_prices(TICKET_STEPS, price_level(folder)))
+    write(out / "tickets.csv", PRICE_COLUMNS, ticket_prices(TICKET_STEPS, price_level(folder)))
+    write(out / "expense.csv", ["year", "meur", "sales_meur", "budget_meur", "status", "source"], EXPENSE)
     states(folder, out)
     print(f"{out}: {len(rows)} pairs, {len(links)} links ({sum(r[8] == 'count' for r in links)} with a count), {len(years)} years")
 
@@ -599,7 +623,7 @@ def from_mvo(links: list[dict]) -> list[str]:
 
 def package(region: pathlib.Path, folder: pathlib.Path) -> None:
     source, transport = region / "passengers", folder / "transport"
-    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv", "tickets.csv", "state_tickets.csv", "state_passes.csv", "holders.csv"]
+    names = ["links.csv", "pairs.csv", "openings.csv", "history.csv", "tickets.csv", "state_tickets.csv", "state_passes.csv", "holders.csv", "expense.csv"]
     faults = check(*(read(source / n) for n in names[:3]), read(transport / "links.csv"), read(transport / "nodes.csv"))
     if faults:
         raise SystemExit("\n".join(faults))

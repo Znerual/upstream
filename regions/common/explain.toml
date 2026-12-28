@@ -573,6 +573,11 @@ delivered = "{share} delivered"
 "evidence.state_tickets_spread" = "How the number of holders in Vienna followed the price"
 "act.state_ticket_law" = "Change the price or repeal a ticket"
 
+# The recorded tickets in a game without their model (docs/research/klimaticket.md, sections 18.5 to 18.7).
+"ticket_history.kicker" = "Tickets of the record"
+"ticket_history.title" = "Why the game does not simulate what the tickets change"
+"ticket_history.text" = "Start, price and holders of these tickets are recorded. How much they change travel is not known well enough. A model for it was built and tested in seven rounds. In the last one it met cases that it had never seen, and it failed all four tests. After 45 changes of fares abroad, travel moved in the predicted direction in 30 cases, and 36 were needed. The number of holders was between half and twice the prediction for 5 of 7 tickets, and 6 were needed. After price changes of passes on nine railways in Japan the direction was right in 4 cases, and 8 were needed. Railway travel in three other countries was missed by 1.4 points a year, and 0.7 were allowed. This does not show that the tickets have no effect. It shows that the open data cannot tell how large the effect is, so the game claims none."
+
 # Danger level 4 of the snow model (docs/modules/avalanche.md).
 "avalanche.kicker" = "Avalanche danger"
 "avalanche.title" = "Danger level 4 in the simulation"

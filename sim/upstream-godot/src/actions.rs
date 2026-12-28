@@ -58,6 +58,7 @@ use upstream_game::{
     data::{PolicyKind, ProjectDef},
     economy2::{
         self,
+        passengers::ticket_record::TicketRecord,
         work_costs::{self, WorkPrice, WorkPrices},
     },
     groups::ApprovalChange,
@@ -826,6 +827,8 @@ pub struct Campaign {
     trial: bool,
     /// Why the run goes without the economic model that it asked for.
     economy_missing: Option<economy2::Missing>,
+    /// The recorded tickets of public transport as history (`ticket_history_api.rs`): read from the package, never saved.
+    ticket_record: Option<Arc<TicketRecord>>,
 }
 
 impl Campaign {
@@ -1046,6 +1049,7 @@ impl Campaign {
             zoning: zoning::ZoningState::default(),
             trial: false,
             economy_missing: None,
+            ticket_record: None,
         };
         let mut campaign = campaign;
         campaign.run.state.setup.economy = campaign.economy_model();
@@ -1202,6 +1206,13 @@ impl Campaign {
         )?;
         campaign.population_zones = population_zones.unwrap_or_default();
         campaign.economy_missing = economy_missing;
+        // History to look at: a fault in it stops no game.
+        campaign.ticket_record = TicketRecord::load(package_dir)
+            .unwrap_or_else(|e| {
+                eprintln!("upstream: {e}; the game shows no recorded tickets");
+                None
+            })
+            .map(Arc::new);
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
         if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
             let transfers = crate::water::Transfer::parse_table(&text, units)?;
@@ -1318,6 +1329,10 @@ impl Campaign {
     }
     pub fn params(&self) -> &ActionParams {
         &self.params
+    }
+    /// The recorded tickets of public transport, if the package has them.
+    pub fn ticket_record(&self) -> Option<&TicketRecord> {
+        self.ticket_record.as_deref()
     }
     /// Puts a law into force at `level` with full enforcement, past parliament and budget. For measurements
     /// (`examples/irrigation_trace.rs`), never for the game.
@@ -4667,5 +4682,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing }
+    runtime { history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record }
 } }

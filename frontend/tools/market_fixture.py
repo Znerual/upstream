@@ -7,8 +7,11 @@ travel of persons is on (`couplings.passengers`, 5e).
 """
 
 import re
+import shutil
 import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
 
 tables = sorted(Path(sys.argv[1]).glob("regions/*/economy2.toml"))
 for region in {p.parent for p in tables} - {Path(sys.argv[1]) / "regions/common"}:
@@ -16,6 +19,10 @@ for region in {p.parent for p in tables} - {Path(sys.argv[1]) / "regions/common"
         text = re.sub(r"(?m)^enabled = false$", "enabled = true", (region / name).read_text())
         text = re.sub(r"(?ms)^value = \[.*?^\]$", 'value = ["T0", "T1", "T2"]', text)
         (region / name).write_text(text)
+# The recorded tickets stand below the travel (ticket_history.gd); their model stays off.
+for package in Path(sys.argv[1]).glob("*/transport/passengers"):
+    for name in ("tickets.csv", "state_tickets.csv", "holders.csv", "expense.csv"):
+        shutil.copy(ROOT / "regions/austria/passengers" / name, package)
 rules = Path(sys.argv[1]) / "regions/common/economy2.toml"
 text, found = re.subn(r"(?m)^(enabled|slow_links|passengers) = \{ value = false", r"\1 = { value = true", rules.read_text())
 if found != 3:

@@ -472,10 +472,6 @@ msgid "No electricity for the pumps and works"
 msgstr "Kein Strom für die Pumpen und Werke"
 
 #: regions/common/explain.toml
-msgid "Source"
-msgstr "Quelle"
-
-#: regions/common/explain.toml
 msgid "The river at {place}"
 msgstr "Der Fluss bei {1}"
 
@@ -1868,10 +1864,6 @@ msgid "Travel gained by the tickets of the states"
 msgstr "Zusätzlicher Verkehr durch die Klimatickets der Bundesländer"
 
 #: regions/common/explain.toml
-msgid "National ticket"
-msgstr "Klimaticket für das ganze Land"
-
-#: regions/common/explain.toml
 msgid "What the national ticket does, and what is known about it"
 msgstr "Was das Klimaticket bewirkt und was man darüber weiß"
 
@@ -2006,6 +1998,14 @@ msgstr "Wie die Zahl der Karten in Wien dem Preis folgte"
 #: regions/common/explain.toml
 msgid "Change the price or repeal a ticket"
 msgstr "Preis ändern oder eine Karte aufheben"
+
+#: regions/common/explain.toml
+msgid "Why the game does not simulate what the tickets change"
+msgstr "Warum das Spiel nicht simuliert, was die Klimatickets verändern"
+
+#: regions/common/explain.toml
+msgid "Start, price and holders of these tickets are recorded. How much they change travel is not known well enough. A model for it was built and tested in seven rounds. In the last one it met cases that it had never seen, and it failed all four tests. After 45 changes of fares abroad, travel moved in the predicted direction in 30 cases, and 36 were needed. The number of holders was between half and twice the prediction for 5 of 7 tickets, and 6 were needed. After price changes of passes on nine railways in Japan the direction was right in 4 cases, and 8 were needed. Railway travel in three other countries was missed by 1.4 points a year, and 0.7 were allowed. This does not show that the tickets have no effect. It shows that the open data cannot tell how large the effect is, so the game claims none."
+msgstr "Beginn, Preis und Zahl dieser Karten sind aufgezeichnet. Wie stark sie den Verkehr verändern, ist nicht gut genug bekannt. Ein Modell dafür wurde in sieben Runden gebaut und geprüft. In der letzten traf es auf Fälle, die es nie gesehen hatte, und bestand keine der vier Prüfungen. Nach 45 Änderungen von Fahrpreisen im Ausland bewegte sich der Verkehr in 30 Fällen in die vorhergesagte Richtung, nötig waren 36. Die Zahl der Karten lag bei 5 von 7 Angeboten zwischen der Hälfte und dem Doppelten der Vorhersage, nötig waren 6. Nach Preisänderungen von Zeitkarten bei neun Bahnen in Japan stimmte die Richtung in 4 Fällen, nötig waren 8. Der Bahnverkehr in drei anderen Ländern wurde um 1,4 Punkte im Jahr verfehlt, erlaubt waren 0,7. Das zeigt nicht, dass die Karten nichts bewirken. Es zeigt, dass die offenen Daten nicht verraten, wie groß die Wirkung ist, also behauptet das Spiel keine."
 
 #: regions/common/explain.toml
 msgid "Danger level 4 in the simulation"

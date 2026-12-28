@@ -183,6 +183,16 @@ state_ticket_steps() {
     step state_ticket_language "ECONOMY OK" env "${game[@]}" "${gd[@]}" res://scripts/ticket_language_checks.gd
     rm -rf "$fixture"
 }
+# The recorded tickets as history in a game without their model, which is the default: from 2021, before the national ticket, to 2027.
+ticket_history_steps() {
+    local fixture
+    fixture="$(mktemp -d)"
+    economy_fixture economy_fixture_ticket_history "$fixture"
+    step ticket_history_fixture "ticket fixture" uv run -q --no-project python -I "$here/tools/ticket_fixture.py" "$fixture" history
+    step ticket_history "ECONOMY OK" env "${economy_game[@]}" UPSTREAM_MODE=scenario:ticket-history "${gd[@]}" res://scripts/ticket_history_checks.gd
+    step ticket_history_language "ECONOMY OK" env "${economy_game[@]}" UPSTREAM_MODE=scenario:ticket-history "${gd[@]}" res://scripts/ticket_history_language_checks.gd
+    rm -rf "$fixture"
+}
 # The accessors of the avalanche danger (docs/modules/avalanche.md): a note on a package without its tables, and levels with invented ones.
 avalanche_steps() {
     local fixture
@@ -208,6 +218,7 @@ together economy_steps
 together market_steps
 together ticket_steps
 together state_ticket_steps
+together ticket_history_steps
 together avalanche_steps
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
 # Opponitz one hides; skipped when it has not been exported.
