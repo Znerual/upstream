@@ -592,6 +592,21 @@ Decisions under the rules, and corrections, all before the test:
 - Seats by list in Lithuania are computed. The changes of the parties in the cabinet of Israel in 2025 rest on the press.
 - Two judged elections touch an unverified point of the licence: the figures of Israel are free as facts by section 5 of its copyright act, and those of Lithuania are free of charge with the source named. Those of Ireland are under CC BY-SA 4.0, so `election.csv` keeps its rows of Ireland under that licence.
 
+### 15.7 Result (test run once, 2026-12-28): not passed, the coupling stays off
+
+Table: commit `cc1ee6dc`, `test.csv` with hash `5a6becbfcbc39616`. The frozen files were unchanged since `4ce32ecd`. The program had four lines changed since then for the linter (loops written with iterators, no change of meaning).
+
+| No. | Criterion | Result | Verdict |
+|---|---|---|---|
+| K1 | Error at most 0.97 of the better naive rule | **0.9709** (model 5.187 points, last result 5.342, families abroad 5.356) | **failed** |
+| K2 | 70 to 90 percent of the counted values in the range | 81.5 percent of 130 | passed |
+| K3 | Entries within the central 95 percent | 3 seen, 3.5 expected, 1 to 7 | passed |
+| K4 | Exits within the central 95 percent | 6 seen, 3.6 expected, 1 to 7 | passed |
+
+25 elections of 20 countries, so the test is judged. K1 misses its threshold by 0.0009. A threshold fixed in advance is not moved afterwards, so the test is **not passed** and `elections` stays `false`.
+
+Reported: range over all six camps 84.0 percent, 50 percent range 56.9 percent; within the range are 20 of 20 camps that stay away, 0 of 3 that enter, 3 of 6 that vanish, 103 of 121 that stand; log score of the entries 0.357 (plain rate 0.388), of the exits 0.139 (0.192); right sign 58 of 103; better than the naive rule in 89.8 percent of the samples of countries. Austria 2024 alone: model 4.81 points, last result 5.69, families abroad 4.79.
+
 ## 16. Elections of the game by the model (built 2026-12-27, off)
 
 Switch: `[coupling] elections` in `regions/<region>/voters.toml`. Rules: `regions/common/voters_coupling.toml`. Code: `voters/coupling.rs`, `voters/president.rs`, `politics/formation.rs`. State: `CountryState::elections`, absent when off. Report: `TurnResult::elections`.
