@@ -234,7 +234,8 @@ channel routing with local stores, 07:00 rain day and the peak objective".
 **Local stores whose velocity follows the flow (2026-12-28, off).** `country run --local-store-exponent 0.34` lets the
 velocity of the local stores grow with their flow (`river::local_store_day`, Leopold and Maddock 1953); the default 0 keeps the
 linear stores. Together with rain corrected by gauges (`pipeline/rain_from_gauges.py`) it missed one criterion of its test
-(`docs/research/flood-peaks.md`, section 8); neither the pipeline nor the game uses it.
+(`docs/research/flood-peaks.md`, section 8), and with sets fitted again two criteria of a second test (section 14); neither the
+pipeline nor the game uses it.
 
 **Bounded aquifer storage and the choice of sets (2026-12-20).** The flood-peak sets above left the aquifer storage
 free; with it the groundwater nitrate of the foreland and the safe water of the passive campaign moved off. Two
