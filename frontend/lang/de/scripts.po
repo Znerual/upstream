@@ -2916,8 +2916,8 @@ msgid "In points of all votes. Office: who governs loses votes. Abroad: how the 
 msgstr "In Prozentpunkten aller Stimmen. Im Amt: Wer regiert, verliert Stimmen. Ausland: wie es derselben Parteienfamilie in anderen Ländern geht. Übliches Maß: der Weg zurück zum langen Mittel der Partei. Zufall: alles, was das Modell nicht kennt, etwa Kandidaten, Wahlkämpfe und die Nachrichten des Tages."
 
 #: frontend/scripts/election_result.gd
-msgid "Elections follow a voter model. On 25 elections it had never seen, its ranges held, and so did the number of parties that came and went. Its forecast was not better than a simple rule by the margin asked for. It is used by decision, not because it passed its test."
-msgstr "Die Wahlen folgen einem Wählermodell. Bei 25 Wahlen, die es nie gesehen hatte, hielten seine Spannen, ebenso die Zahl der Parteien, die kamen und gingen. Seine Vorhersage war nicht um den verlangten Abstand besser als eine einfache Regel. Es wird aufgrund einer Entscheidung verwendet, nicht weil es seinen Test bestanden hätte."
+msgid "Elections follow a voter model. On 25 elections it had never seen, its ranges held, and so did the number of parties that came and went. Its forecast was not better than a simple rule by the margin asked for. So it failed its test and is off by default. Over many decades it lets small parties grow too large."
+msgstr "Die Wahlen folgen einem Wählermodell. Bei 25 Wahlen, die es nie gesehen hatte, hielten seine Spannen, ebenso die Zahl der Parteien, die kamen und gingen. Seine Vorhersage war nicht um den verlangten Abstand besser als eine einfache Regel. Es hat seinen Test also nicht bestanden und ist im Normalfall ausgeschaltet. Über viele Jahrzehnte lässt es kleine Parteien zu groß werden."
 
 #: frontend/scripts/election_result.gd
 msgid "A party stands for its whole family with all offshoots. Except for a party of your own, no new party can overtake one of the same family."

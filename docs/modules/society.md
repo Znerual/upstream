@@ -91,7 +91,7 @@ passed before the defeat stay in force and pending ones still come into force.
 
 The law and climate windows show the chance and the compromise before the order (`Campaign::quote_motion`), the preview
 computes the compromise, and the decision record of the debrief says whether the motion was adopted. This is the whole game of a run with simple elections; the next section adds a
-government with a programme and coalitions. With `[coupling] elections` in the `voters.toml` of the region (on in Austria since 2026-12-28 by decision of the owner)
+government with a programme and coalitions. With `[coupling] elections` in the `voters.toml` of the region (off by default)
 the voter model holds the elections with the real parties instead of the draw (`docs/modules/politics-voters.md`, sections 16 and 17);
 the rules of this page for programmes, promises and offers stay. The player then runs the water administration only while the own party governs or holds the water portfolio; out of office a default government builds, proposals of the player go to a vote of all parties, and the player can campaign for the party (`politics/office.rs`, section 20 of that page). The table above holds for simple elections and for the draw. `UPSTREAM_DEV_OPPOSITION=1` starts a run in opposition
 (checks, screenshots); `UPSTREAM_DEV_KEEP_OFFICE=1` takes the consequence out of elections.

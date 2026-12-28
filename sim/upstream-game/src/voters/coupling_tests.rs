@@ -77,8 +77,8 @@ fn choice(k: usize) -> Choice {
 /// Off by default, and a campaign without the state keeps the draw whatever the switch says.
 #[test]
 fn a_state_without_the_field_keeps_the_draw_whatever_the_switch_says() {
-    // On in the tables of Austria by decision of the owner (section 21).
-    assert!(coupling::offered(&test_config()));
+    // Off in the tables of Austria by decision of the owner (section 21).
+    assert!(!coupling::offered(&test_config()));
     let (mut off, on) = (test_config(), config());
     off.voters.as_mut().unwrap().country.coupling.elections = false;
     assert!(!coupling::offered(&off) && coupling::offered(&on));

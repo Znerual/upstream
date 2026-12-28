@@ -15,7 +15,7 @@ const T := {
 	"campaign": "Your election campaign moved {party} by {n} points. The water policy counted for the party that ran the water administration. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance.",
 	"why": "Why the votes moved",
 	"why_note": "In points of all votes. Office: who governs loses votes. Abroad: how the same party family does in other countries. Usual level: the way back to the long mean of the party. Chance: all that the model does not know, such as candidates, campaigns and the news of the day.",
-	"model": "Elections follow a voter model. On 25 elections it had never seen, its ranges held, and so did the number of parties that came and went. Its forecast was not better than a simple rule by the margin asked for. It is used by decision, not because it passed its test.",
+	"model": "Elections follow a voter model. On 25 elections it had never seen, its ranges held, and so did the number of parties that came and went. Its forecast was not better than a simple rule by the margin asked for. So it failed its test and is off by default. Over many decades it lets small parties grow too large.",
 	"family": "A party stands for its whole family with all offshoots. Except for a party of your own, no new party can overtake one of the same family.",
 	"outlook": "The next election",
 	"lead": "{party} leads the next government in {p} of 100 cases. The bars show where 80 of 100 results of the model lie. This is a spread and no poll.",

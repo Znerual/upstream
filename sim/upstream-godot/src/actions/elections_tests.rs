@@ -58,7 +58,8 @@ fn elections_of_real_parties_need_the_switch_and_camps() {
         simple_elections: true,
         ..setup()
     };
-    assert_eq!(held(None, setup()), (true, true), "on in the tables");
+    assert_eq!(held(None, setup()), (true, false), "off in the tables");
+    assert_eq!(held(Some(true), setup()), (true, true), "real parties");
     assert_eq!(held(Some(false), setup()), (true, false), "camps, one draw");
     assert_eq!(held(Some(true), simple), (false, false), "simple elections");
     assert_eq!(
