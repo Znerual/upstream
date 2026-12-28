@@ -1313,8 +1313,6 @@ class Country:
             br.python("loads_plants_hydrowaste.py", plants, labels, out / "plants.csv", "--country", ",".join(countries),
                       "--upstream", self.units() / "upstream_km2.bin", "--gauges", self.dir / "gauges.csv")
         br.Catchment.loads(self.layers())
-        if "redox" in q:
-            br.python("groundwater_redox.py", ROOT / q["redox"], ROOT / q["body_map"], labels, out / "redox-units.csv")
 
     def parcel_tiles(self, year: str) -> list[pathlib.Path]:
         """INVEKOS field parcels of the country in tiles of `[layers] parcel_tile_deg` degrees (only tiles that hold

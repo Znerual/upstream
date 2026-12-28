@@ -1823,12 +1823,13 @@ mod tests {
     /// and never shrink when the demand falls.
     #[test]
     fn municipal_works_follow_the_demand_upwards_only() {
-        let rows = vec![row(1000.0)];
+        // Large enough that the river intake is above the smallest intake of the parameters.
+        let rows = vec![row(10_000.0)];
         let (mut m, mut w) = WaterModel::build(&rows, &[0.0], &params(), (0.1, 1.0));
         let river = m.river_source[0];
         let (well0, river0) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
         let installed0 = m.works_grown_m3d[0];
-        let added = m.follow_demand(&mut w, &[row(10_000.0)], &params(), (&[], &[]));
+        let added = m.follow_demand(&mut w, &[row(100_000.0)], &params(), (&[], &[]));
         assert!(added[0] > 0.0);
         assert!((m.works_grown_m3d[0] - installed0 - added[0]).abs() < 1e-9);
         assert!(
@@ -1845,7 +1846,7 @@ mod tests {
             (well1, river1)
         );
         // The farms' wells are a source of their own on the same cell; the town's stay as they are.
-        let added = m.follow_demand(&mut w, &[row(10_000.0)], &params(), (&[5000.0], &[]));
+        let added = m.follow_demand(&mut w, &[row(100_000.0)], &params(), (&[5000.0], &[]));
         assert_eq!(m.baseline_well_m3d[0], well1);
         let farm = m.farm_source[0].expect("a source for the farms");
         assert_eq!(w.sources[farm].kind, SourceKind::Aquifer { cell: 0 });

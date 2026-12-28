@@ -1,7 +1,0 @@
-# Reduced share of groundwater bodies with a record of their redox state: the denitrification of the cell acts in this share
-# on top of the loss law between soil and groundwater (pipeline/groundwater_redox.py, docs/modules/quality.md, section 9).
-# Seewinkel: 11 of 24 wells with less than 1 mg/l oxygen, 2000 to 2020 (DWS Hydro-Oekologie and TU Wien 2021, "Dotation des
-# Grundwassers", annex 5.2.8, table 13). status: derived (share of wells taken as share of the water). body: code of the river
-# basin management plan (GWK_NGP, Umweltbundesamt, CC BY 4.0). Bodies without a row: no denitrification beyond the law.
-body,name,reduced_share
-GK100134,"Seewinkel [LRR]",0.46

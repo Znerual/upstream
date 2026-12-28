@@ -86,8 +86,6 @@ eurostat_geo = "AT"
 geofabrik_url = "https://download.geofabrik.de/europe/austria-latest.osm.pbf"
 table = "regions/austria/quality.toml"
 reference = "regions/austria/quality_reference.toml"
-redox = "regions/austria/groundwater_redox.csv"          # reduced share by groundwater body (country package)
-body_map = "data/raw/gwk-ngp/OberflGWK_NGP21.gpkg"       # raw_sources.toml, gwk-ngp
 
 [sediment]
 # Soil erosion and sediment (docs/modules/sediment.md, pipeline step sediment of build_region.py and build_country.py):
