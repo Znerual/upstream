@@ -366,7 +366,8 @@ source = "No source retrieved; 0.1 for services, small industry and farms on pub
 [industry]
 # Self-supplied industry and large single users are not in the public-supply ratios above.
 # [BOKU2021] excludes self-supply of trade, industry and agriculture. No facility list for the
-# Ybbs catchments has been compiled; per-unit self-supplied demand is an input (none here).
+# Ybbs catchments has been compiled; per-unit self-supplied demand is an input (none here). The country package has the
+# works with their own water in `demand/works.csv` (section [works] at the end).
 self_supplied_m3_day_per_unit = 0.0
 status = "estimated"
 source = "Not retrieved. Large users (paper mills, hydropower) are not listed; check HZB/Wasserbuch for withdrawals."
