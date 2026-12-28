@@ -1169,6 +1169,8 @@ class Catchment:
                 print("loads: no land cover on the grid or no country borders, every unit keeps the national nitrogen surplus")
         if src.get("deposition") == "emep" and self.missing("loads/deposition-units.csv"):
             python("loads_deposition_emep.py", ROOT / "data/raw/emep", labels, out / "deposition-units.csv")
+        if "groundwater_redox" in q and self.missing("loads/redox-units.csv"):
+            python("groundwater_redox.py", ROOT / q["groundwater_redox"], ROOT / q["groundwater_bodies"], labels.parent, out / "redox-units.csv")
         if src.get("roads") == "osm-geofabrik" and self.missing("loads/roads-units.csv"):
             pbf = ROOT / "data/raw/osm" / pathlib.Path(q["geofabrik_url"]).name
             if not pbf.exists():

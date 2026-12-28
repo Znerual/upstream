@@ -2,7 +2,7 @@
 
 The class table of a region (`regions/<region>/irrigation.toml`) says which share of each crop is irrigated inside an
 irrigation district. This step scales those shares district by district so that the irrigated area of a district is the one
-of the record (`irrigation_districts.csv`), and writes the scale of every unit: `OUT.csv` with `unit,scale,level_rule,well_share`, read by
+of the record (`irrigation_districts.csv`; the land with equipment, `equipped_ha`, where the table has it), and writes the scale of every unit: `OUT.csv` with `unit,scale,level_rule,well_share`, read by
 `upstream-cli irrigation units --irrigable` and, through the package, by the game. A share never passes 1, so the scale of a
 district is found by bisection. Cells outside the districts (abroad) keep `default_unit_scale`.
 
@@ -13,7 +13,8 @@ water from rivers. The area of the district stays the one of the record.
 With `--zones` the land of the districts under a rule by groundwater level is divided into the sub-regions of the authority
 (`irrigation_zones.csv`, pipeline/irrigation_zones.py): a cell of the body of the sub-regions belongs to the nearest centre.
 `level_zones.csv` beside OUT.csv holds the share of the irrigated land of every unit by sub-region, with the depth of its
-limit and warning level; the rest of the unit gets the last row, with an empty name and no levels.
+limit and warning level; the rest of the unit gets the last row, with an empty name and no levels. With `permitted_ha` in ZONES the
+irrigated land of the sub-regions follows their permitted land (`placed_by_permits`).
 
 Usage: uv run --project pipeline python -I pipeline/irrigation_districts.py DISTRICTS.csv IRRIGATION.toml CROPS_PREFIX
        ZONES.bin LABELS.bin OUT.csv [--bodies BODIES.csv --body-map BODIES.gpkg [--zones ZONES.csv]]
@@ -95,6 +96,27 @@ def zones_of_cells(zones: list[dict], header: dict, cells: np.ndarray, body: np.
     return out
 
 
+def placed_by_permits(irrigated: np.ndarray, zone: np.ndarray, permitted: np.ndarray) -> np.ndarray:
+    """Irrigated share of the cells, moved between the zones (`zone` -1: none) so that their irrigated land follows the
+    permitted land; inside a zone the shares keep their proportions and stay at most 1. The sum over all zones does not change."""
+    out, inside = irrigated.copy(), [np.flatnonzero((zone == z) & (irrigated > 0.0)) for z in range(len(permitted))]
+    total = sum(irrigated[c].sum() for c in inside)
+    low, high = 0.0, 1.0
+    # A zone whose crops cannot carry its part is full; the others take the rest.
+    size = [len(c) for c in inside]
+    while sum(min(n, high * p) for n, p in zip(size, permitted, strict=True)) < total * (1.0 - 1e-9) and high < 1e12:
+        high *= 2.0
+    for _ in range(80):
+        mid = 0.5 * (low + high)
+        low, high = (mid, high) if sum(min(n, mid * p) for n, p in zip(size, permitted, strict=True)) < total else (low, mid)
+    for c, p in zip(inside, permitted, strict=True):
+        if len(c):
+            target = min(len(c) * (1.0 - 1e-9), high * p)
+            s = scale_for(np.ones(len(c)), irrigated[c], target)
+            out[c] = np.minimum(1.0, s * irrigated[c])
+    return out
+
+
 def bodies_of_cells(table: pathlib.Path, geometry: pathlib.Path, header: dict) -> tuple[np.ndarray, np.ndarray, list]:
     """Body index of every cell of the crop raster (0 = none), the irrigation volume of every index, m3 a year, and its code."""
     import geopandas as gpd
@@ -155,14 +177,22 @@ def main() -> None:
     for d, row in enumerate(rows):
         inside = cell_district == d
         placed = cell_share[inside] * weight[inside] / weight[inside].max()
-        s = scale_for(np.full(inside.sum(), cell_ha), placed, float(row["irrigated_ha"]))
+        target = float(row.get("equipped_ha") or row["irrigated_ha"])
+        s = scale_for(np.full(inside.sum(), cell_ha), placed, target)
         irrigated[inside] = np.minimum(1.0, s * placed)
-        print(f"{row['district']:<40} {float(row['irrigated_ha']):>8.0f} ha, scale {s:.3f}")
+        print(f"{row['district']:<40} {target:>8.0f} ha, scale {s:.3f}")
+    ruled = district_of(codes, [table.get("restriction", {}).get("districts", [])])[inverse] == 0
+    zone = None
+    if args.zone_table is not None and args.bodies is not None:
+        with args.zone_table.open(encoding="utf-8") as f:
+            zone_rows = list(csv.DictReader(line for line in f if not line.startswith("#")))
+        zone = np.where(ruled, zones_of_cells(zone_rows, header, np.flatnonzero(keep), body[keep], body_codes), -1)
+        if "permitted_ha" in zone_rows[0]:
+            irrigated = placed_by_permits(irrigated, zone, np.array([float(r["permitted_ha"]) for r in zone_rows]))
     full = np.bincount(labels, cell_share, units)
     part = np.bincount(labels, irrigated, units)
     scale = np.divide(part, full, out=np.full(units, default), where=full > 0.0)
     # Units whose irrigated land lies mostly in a district where the authority limits irrigation by the groundwater level.
-    ruled = district_of(codes, [table.get("restriction", {}).get("districts", [])])[inverse] == 0
     rule = 2.0 * np.bincount(labels, irrigated * ruled, units) > part
     # Share of the irrigated land of a unit that has wells; the rest takes its water from the river.
     wells = np.divide(np.bincount(labels, irrigated * from_wells, units), part, out=np.ones(units), where=part > 0.0)
@@ -173,11 +203,8 @@ def main() -> None:
         writer.writerow(["unit", "scale", "level_rule", "well_share"])
         writer.writerows((u, f"{s:.4f}", int(rule[u]), f"{wells[u]:.3f}") for u, s in enumerate(scale))
     print(f"{part.sum() * cell_ha:.0f} ha irrigated in {units} units -> {args.out}")
-    if args.zone_table is not None and args.bodies is not None:
-        with args.zone_table.open(encoding="utf-8") as f:
-            zone_rows = list(csv.DictReader(line for line in f if not line.startswith("#")))
-        zone = zones_of_cells(zone_rows, header, np.flatnonzero(keep), body[keep], body_codes)
-        found = zone_shares(labels, np.where(ruled, zone, -1), irrigated)
+    if zone is not None:
+        found = zone_shares(labels, zone, irrigated)
         with args.out.with_name("level_zones.csv").open("w", encoding="utf-8", newline="") as f:
             writer = csv.writer(f, lineterminator="\n")
             writer.writerow(["unit", "zone", "share", "limit_sd", "warning_sd"])

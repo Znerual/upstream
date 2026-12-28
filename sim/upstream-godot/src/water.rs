@@ -28,9 +28,10 @@ use upstream_sim::{
     basin::Basin,
     lakes::{Bathymetry, ReleasePolicy, Reservoir, ReservoirParams, RuleCurve, Waterbody},
     water_use::allocate::{
-        Allocation, ClaimResult, Law, Link, Node, NodeDemand, Sector, ShortageReason, Source,
-        SourceKind,
+        Allocation, ClaimResult, Law, Link, Node, NodeDemand, OWN_SUPPLY, Sector, ShortageReason,
+        Source, SourceKind,
     },
+    water_use::small_supply::{SmallSupplies, SmallUnit},
 };
 
 use crate::calendar::Season;
@@ -584,6 +585,7 @@ pub fn export_demand(
     consumptive_fractions(&text)?;
     crate::package_manifest::write(out.join("water_use.toml"), text).map_err(|e| e.to_string())?;
     export_transfers(catchment, units, out)?;
+    export_small(catchment, out)?;
     years.sort_unstable();
     Ok(years)
 }
@@ -718,6 +720,21 @@ pub fn export_transfers(catchment: &Path, units: usize, out: &Path) -> Result<bo
     crate::package_manifest::write(out.join("supply/transfers.csv"), text)
         .map_err(|e| e.to_string())?;
     Ok(true)
+}
+
+/// Copies `<catchment>/supply/small_supplies.csv` into `<out>/supply/` when the catchment has it.
+fn export_small(catchment: &Path, out: &Path) -> Result<(), String> {
+    let path = catchment.join("supply").join(crate::small_supply::SHARES);
+    crate::package_manifest::note_absent(&path);
+    if !path.exists() {
+        return Ok(());
+    }
+    let text = crate::package_manifest::read_to_string(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let dir = out.join("supply");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    crate::package_manifest::write(dir.join(crate::small_supply::SHARES), text)
+        .map_err(|e| e.to_string())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -874,6 +891,9 @@ pub struct WaterModel {
     /// game began ([`WaterParams`]); a save from before it was kept has the factors of that time.
     #[serde(default = "old_intake_factors")]
     intake_factors: [f64; 3],
+    /// Source of the small supplies of every unit ([`WaterModel::add_small`]; empty without them).
+    #[serde(default)]
+    small_source: Vec<Option<usize>>,
 }
 
 /// Wells, springs and river intakes over the demand in the games saved before [`WaterModel`] kept the factors.
@@ -884,6 +904,9 @@ fn old_intake_factors() -> [f64; 3] {
 /// Bit of the farms in [`Node::link_sectors`], and the bits of all others.
 pub(crate) const FARMS: u8 = 1 << Sector::Agriculture as u8;
 const EVERYONE: u8 = 0xFF;
+
+/// Yield index with which the store of the small supplies starts at least, half of it, mm a day.
+const START_MM: f64 = 0.25;
 
 fn big_source(kind: SourceKind, capacity: f64) -> Source {
     Source {
@@ -926,6 +949,7 @@ impl WaterModel {
             desalination_source: Vec::new(),
             farm_source: vec![None; units],
             farm_well_m3d: vec![0.0; units],
+            small_source: Vec::new(),
             intake_factors: [
                 params.water.baseline_well_factor,
                 params.water.baseline_spring_factor,
@@ -1084,7 +1108,13 @@ impl WaterModel {
         for u in 0..units {
             // Fields with wells of their own use neither the town's wells nor springs and supply lines.
             let farm = self.farm_source.get(u).copied().flatten();
-            let town = if farm.is_some() { !FARMS } else { EVERYONE };
+            let small = self.small_source.get(u).copied().flatten();
+            let everyone = if small.is_some() {
+                !OWN_SUPPLY
+            } else {
+                EVERYONE
+            };
+            let town = everyone & if farm.is_some() { !FARMS } else { EVERYONE };
             let mut links = Vec::new();
             let mut sectors = Vec::new();
             if let Some(s) = self.spring_source[u] {
@@ -1095,7 +1125,7 @@ impl WaterModel {
                 });
             }
             if let (Some(s), true) = (self.reservoir_source[u], reservoirs_present.contains(&u)) {
-                sectors.push(EVERYONE);
+                sectors.push(everyone);
                 links.push(Link {
                     source: s,
                     max_m3d: BIG,
@@ -1108,6 +1138,13 @@ impl WaterModel {
             });
             if let Some(s) = farm {
                 sectors.push(FARMS);
+                links.push(Link {
+                    source: s,
+                    max_m3d: BIG,
+                });
+            }
+            if let Some(s) = small {
+                sectors.push(OWN_SUPPLY);
                 links.push(Link {
                     source: s,
                     max_m3d: BIG,
@@ -1146,9 +1183,13 @@ impl WaterModel {
             let mut link_sectors = vec![town; first.len()];
             link_sectors.extend(sectors);
             first.extend(links);
+            if small.is_some() {
+                // The people with a supply of their own have nothing else.
+                link_sectors.resize(first.len(), everyone);
+            }
             water.nodes[u].links = first;
             // Links after the wells and the river (pipelines, desalination) are open to everyone.
-            water.nodes[u].link_sectors = if farm.is_some() {
+            water.nodes[u].link_sectors = if farm.is_some() || small.is_some() {
                 link_sectors
             } else {
                 Vec::new()
@@ -1341,6 +1382,46 @@ impl WaterModel {
         }
     }
 
+    /// Gives the people with a supply of their own a source on the aquifer cell of their unit and a shallow
+    /// store that decides what it yields ([`SmallSupplies`]), for the units with an entry in `table`. Call
+    /// once after [`WaterModel::build`].
+    pub fn add_small(
+        &mut self,
+        water: &mut upstream_sim::basin::WaterSystem,
+        table: &crate::small_supply::SmallTable,
+    ) {
+        self.small_source = vec![None; self.river_source.len()];
+        let mut units = vec![None; self.river_source.len()];
+        for (u, row) in table.units.iter().enumerate().take(units.len()) {
+            let Some(row) = row else { continue };
+            water
+                .sources
+                .push(big_source(SourceKind::Aquifer { cell: u }, BIG));
+            let source = water.sources.len() - 1;
+            self.small_source[u] = Some(source);
+            units[u] = Some(SmallUnit {
+                source,
+                town: self.aquifer_source[u],
+                half_life_days: row.half_life_days,
+                reference_mm: row.reference_mm,
+                // Well filled: the first months of a game are no drought.
+                store_mm: 2.0 * START_MM.max(row.reference_mm) * row.half_life_days
+                    / std::f64::consts::LN_2,
+                low_mm: f64::INFINITY,
+                short: 0.0,
+            });
+        }
+        water.small = Some(SmallSupplies {
+            units,
+            reserve: table.reserve,
+        });
+    }
+
+    /// Whether the people with a supply of their own have sources of their own.
+    pub fn has_small(&self) -> bool {
+        !self.small_source.is_empty()
+    }
+
     /// Human-readable name of a source, for the "why" panel.
     pub fn source_label(&self, kind: SourceKind) -> String {
         match kind {
@@ -1453,6 +1534,11 @@ fn reason_text(model: &WaterModel, allocation: &Allocation, r: &ShortageReason) 
             .get(s)
             .map_or_else(|| format!("source {s}"), |k| model.source_label(*k))
     };
+    if let ShortageReason::SourceDry { source } | ShortageReason::SourceShared { source } = r
+        && let Some(u) = model.small_source.iter().position(|x| *x == Some(*source))
+    {
+        return format!("house wells and small springs of unit {u} run short");
+    }
     match r {
         ShortageReason::PermitCap { .. } => "pumping quota (permit) caps the claim".into(),
         ShortageReason::NoSupply => "no supply link".into(),
@@ -1796,8 +1882,8 @@ mod tests {
         assert_eq!(w.shared_wells, vec![Some((m.aquifer_source[0], farm))]);
         let node = &w.nodes[0];
         for (k, link) in node.links.iter().enumerate() {
-            let field = node.may_use(k, Sector::Agriculture);
-            let town = node.may_use(k, Sector::Household);
+            let field = node.may_use(k, Sector::Agriculture, false);
+            let town = node.may_use(k, Sector::Household, true);
             let river = link.source == m.river_source[0];
             assert_eq!(field, river || link.source == farm);
             assert_eq!(town, link.source != farm);

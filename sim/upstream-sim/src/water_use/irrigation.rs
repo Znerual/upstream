@@ -78,6 +78,13 @@ pub struct RegionIrrigation {
     pub pass_mm: (f64, Vec<Option<f64>>),
     /// `[crop_rule.<crop>]`: trigger (fraction of RAW) and season limit (mm) of a crop that replace those of [`Self::rule`].
     pub crop_rules: Vec<(Option<f64>, Option<f64>)>,
+    /// `[rule] start_lowest_usable_capacity`: the farms start at different states of the soil, spread evenly from the
+    /// start of the crop down to this share of the usable water; a farm below 0 never irrigates. `None`: all start
+    /// alike, as do the crops with `fixed_start` in their `[crop_rule]` (`fixed_start[crop]`).
+    pub lowest_start: Option<f64>,
+    pub fixed_start: Vec<bool>,
+    /// The irrigated fields keep their soil water over the winter (`[model] winter_carry_over`).
+    pub carry_over: bool,
     /// Limits by the groundwater level (`[restriction]`).
     pub restriction: Option<RestrictionTable>,
     /// Land with irrigation equipment in the country, ha: the bound of an irrigation programme
@@ -281,6 +288,18 @@ impl RegionIrrigation {
             crop_rules[c].1 = get_num(r, "season_limit_mm");
             pass_mm.1[c] = get_num(r, "pass_mm");
         }
+        let lowest_start =
+            (region_doc.get("rule")).and_then(|r| get_num(r, "start_lowest_usable_capacity"));
+        if lowest_start.is_some_and(|v| !(-1.0..1.0).contains(&v)) {
+            return Err("rule: start_lowest_usable_capacity must lie from -1 to 1".into());
+        }
+        let fixed_start = (crop_names.iter())
+            .map(|n| {
+                (region_doc.get("crop_rule"))
+                    .and_then(|r| r.get(n)?.get("fixed_start")?.as_bool())
+                    .unwrap_or(false)
+            })
+            .collect();
         let restriction = RestrictionTable::parse(&region_doc)?;
         if let Some(r) = &restriction {
             let known = |list: &[String], names: &[String]| list.iter().all(|x| names.contains(x));
@@ -349,6 +368,11 @@ impl RegionIrrigation {
             rule,
             pass_mm,
             crop_rules,
+            lowest_start,
+            fixed_start,
+            carry_over: (region_doc.get("model"))
+                .and_then(|m| m.get("winter_carry_over")?.as_bool())
+                .unwrap_or(false),
             restriction,
             irrigable_ha: region_doc
                 .get("model")
@@ -497,12 +521,34 @@ impl IrrigationSystem {
             .into_iter()
             .flat_map(|(key, area)| {
                 let split = if key.3 { soils } else { &one[..] };
-                (split.iter()).map(move |(soil, share)| (key, *soil, area * share))
+                let n = split.len();
+                let spread = key.3 && table.lowest_start.is_some() && !table.fixed_start[key.1];
+                // Place of the farms between the first and the last to start: two groups on every soil, one from
+                // the early and one from the late half, so that every soil has the same mean.
+                let places = move |s: usize| {
+                    let at = |k: usize| Some((k as f64 + 0.5) / (2 * n) as f64);
+                    if spread {
+                        vec![at(s), at(2 * n - 1 - s)]
+                    } else {
+                        vec![None]
+                    }
+                };
+                (split.iter().enumerate()).flat_map(move |(s, (soil, share))| {
+                    let places = places(s);
+                    let part = area * share / places.len() as f64;
+                    places.into_iter().map(move |p| (key, *soil, part, p))
+                })
             })
-            .map(|((unit, crop, method, irrigated), soil, area_ha)| {
+            .map(|((unit, crop, method, irrigated), soil, area_ha, place)| {
                 let mut rule = table.rule;
                 let (trigger, limit) = table.crop_rules[crop];
                 rule.trigger_fraction_of_raw = trigger.unwrap_or(rule.trigger_fraction_of_raw);
+                if let (Some(place), Some(lowest)) = (place, table.lowest_start) {
+                    let p = table.crops[crop].depletion_fraction;
+                    let first = 1.0 - rule.trigger_fraction_of_raw * p;
+                    let start = first - place * (first - lowest).max(0.0);
+                    rule.trigger_fraction_of_raw = (1.0 - start) / p;
+                }
                 rule.season_limit_mm = limit.unwrap_or(rule.season_limit_mm);
                 rule.pass_mm = table.pass_mm.1[crop].unwrap_or(table.pass_mm.0)
                     * table.methods[method].efficiency;
@@ -526,13 +572,17 @@ impl IrrigationSystem {
                     irrigated,
                     area_ha,
                     base_area_ha: area_ha,
-                    field: Field::new(
-                        table.crops[crop].clone(),
-                        soil,
-                        table.methods[method],
-                        table.coefficient,
-                        rule,
-                    ),
+                    field: {
+                        let mut f = Field::new(
+                            table.crops[crop].clone(),
+                            soil,
+                            table.methods[method],
+                            table.coefficient,
+                            rule,
+                        );
+                        f.carry_over = irrigated && table.carry_over;
+                        f
+                    },
                     standing,
                     requested_net_mm: 0.0,
                 }
@@ -903,6 +953,37 @@ name = "C"
                 d[0]
             })
             .collect()
+    }
+
+    #[test]
+    fn farms_start_at_different_states_of_the_soil_and_some_never() {
+        let mut region: toml::Table = REGION.parse().unwrap();
+        let rule: toml::Table = "start_lowest_usable_capacity = -0.45".parse().unwrap();
+        region.insert("rule".into(), Value::Table(rule));
+        let t = RegionIrrigation::parse(CROPS, &region.to_string()).unwrap();
+        let area = [vec![100.0, 0.0, 0.0]];
+        let sys = IrrigationSystem::new(&t, &area, None);
+        assert!((sys.irrigated_area_ha()[0] - 50.0).abs() < 1e-9);
+        // Starts of the crop: 45 % of the usable water left; spread down to -45 %: one farm of two never starts.
+        let raw = |g: &FieldGroup| 1.0 - g.field.rule.trigger_fraction_of_raw * 0.55;
+        let starts: Vec<f64> = (sys.groups.iter())
+            .filter(|g| g.irrigated)
+            .map(raw)
+            .collect();
+        assert_eq!(starts.len(), 2);
+        assert!((starts[0] - 0.225).abs() < 1e-9 && (starts[1] + 0.225).abs() < 1e-9);
+        let use_of = |t: &RegionIrrigation| -> f64 {
+            dry_run(&mut IrrigationSystem::new(t, &area, None), 200, 1.0)
+                .iter()
+                .sum()
+        };
+        let all = use_of(&table());
+        assert!(use_of(&t) > 0.0 && use_of(&t) < 0.6 * all);
+        // A crop of contracts keeps its start.
+        let fixed: toml::Table = "[maize]\nfixed_start = true".parse().unwrap();
+        region.insert("crop_rule".into(), Value::Table(fixed));
+        let t = RegionIrrigation::parse(CROPS, &region.to_string()).unwrap();
+        assert!((use_of(&t) - all).abs() < 1e-6 * all);
     }
 
     #[test]
