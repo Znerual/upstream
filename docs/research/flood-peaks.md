@@ -125,3 +125,125 @@ All must hold. A factor of 3 in the return period is about 20 to 25 % in the flo
 - No factor per event or per gauge. A refit of parameters or of the choice of sets uses the development gauges only; the held-out gauges then lose the
   help they gave to main, which counts against the new model.
 - Every form tried is listed in section 7 with its development scores. A change of this protocol is an amendment committed before the test.
+
+## 6. Diagnosis (development gauges)
+
+468 recorded floods above the ten-year flood at 77 gauges, model of main. A flood counts as melt when more than 35 % of the water of its six days
+is snowmelt, as short storm when more than 62 % of the rain fell on one day, else as long rain. A missed flood is *near* when the model puts it at 7
+to 10 years; else the first stage that is not rare (return period below 5 years) gets it: rain and melt of 1, 2 or 4 days, runoff of the units, flow at the
+gauge.
+
+| Floods | Number | Hit rate | Peak, sim/obs | Volume of 7 days | Missed: near / input / generation / routing |
+|---|---|---|---|---|---|
+| all | 468 | 0.43 | 0.66 | 0.89 | 40 / 139 / 87 / 2 |
+| long rain | 352 | 0.47 | 0.66 | 0.89 | 29 / 96 / 62 / 0 |
+| short storm | 51 | 0.25 | 0.56 | 0.86 | 3 / 12 / 21 / 2 |
+| rain on snow, melt | 65 | 0.34 | 0.77 | 0.89 | 8 / 31 / 4 / 0 |
+| below 200 km2 | 75 | 0.31 | 0.51 | 0.75 | 6 / 35 / 10 / 1 |
+| 200 to 1,000 km2 | 258 | 0.40 | 0.61 | 0.84 | 19 / 73 / 61 / 1 |
+| above 1,000 km2 | 135 | 0.54 | 0.80 | 0.99 | 15 / 31 / 16 / 0 |
+
+By event: May 1999 0.82, August 2002 0.78, August 2005 0.52, June 2013 0.67, 2016 0.25 (4 floods), July 2021 0.00 (12 floods; median recorded return period
+48 years, simulated 2).
+
+**Forcing: the first cause.** The gridded rain correlates with the 873 daily rain gauges of eHYD at 0.89 (median). A regression on the
+forcing (gradient boosting, river systems left out in five folds) reaches a hit rate of 0.41 and 0.55 false alarms with the old rain, no better than the model;
+with the rain corrected by the gauges (below) 0.51 and 0.44. No runoff model can find on the old rain what is not in it. In July 2021 the
+volume rises from 0.73 to 0.90 of the record with the corrected rain (form 8). The sums are not too small for the water that came down (recorded runoff exceeds 0.9 of the input in 1 % of
+the floods): the rain falls on the wrong catchment or day, not in too small a total.
+
+**Runoff generation: the second.** The recorded floods carry 0.34 of rain and melt away, the simulated ones 0.24 (July 2021 0.35 and 0.14). Two days after the peak
+the river still has 0.38 of it in the record and 0.71 in the model. Three causes in the parameters: 21 of the 38 sets have
+an upper zone that must hold more than 30 mm before its fast outlet opens (10 of them near 100 mm, the bound of the search); sets from
+catchments with little karst carry conduits of 15 to 30 days, which their calibration could not see, into karst units (the karst donors have 0.5 to 1.2 days); the
+percolation is low. The calibration on daily flow does not see any of the three.
+
+**Routing: damps, but does not miss.** Local stores of constant velocity hold the water of a unit 1 to 1.6 days at any flow. This lowers
+the maxima (median 0.90, with the velocity law 0.96) and does not change which year is large (hit rate 0.427 and 0.421). Main channels: 2 of 268 misses.
+
+**Size of the units** cannot be told apart from the rain here: small catchments miss more in both the input and the generation.
+
+**Statistics.** 40 misses are near ones and 92 of 260 false alarms meet a recorded flood of 5 to 10 years. The resampling error of the hit rate over river systems is 0.035.
+
+## 7. Repairs, forms tried, frozen form
+
+1. **Rain from the gauges** (`oi25`). Station sums of eHYD (07 to 07 h, the day of the grid), each divided by its monthly mean; residual against the grid cell of
+   the station; optimal interpolation (Gandin 1965; exponential correlation 25 km, error share 0.15) to the units with at least half their area in the grid; times the unit's monthly
+   mean. The mean of every unit and month stays, so the water balance and the precipitation factors stay. Stations left out in ten folds: correlation 0.882
+   without and 0.929 with the correction, 39 % of the residual variance explained; the 21 pairs of the two constants lie between 31 and 40 %. Station years whose correlation with the grid is
+   below 0.4 or higher a day earlier or later are dropped (35). The moves of rain to the next day and the homogenised valleys stay as they were. Nothing from discharge is used.
+2. **Velocity of the local stores follows the flow**, `v ~ Q^0.34` (Leopold and Maddock 1953), equal to the old one at the mean flow.
+3. **One rule for all parameter sets**: upper threshold at most 20 mm, conduits at most 1 day, k0 x 2, percolation x 1.6, degree-day factor x 0.9. These are bounds and factors
+   for the whole country, chosen on the development gauges; none is per gauge or event.
+
+Tried and left out: contributing area in steps of 5 mm (no gain over the noise, and a change on the graphics card), a higher share of saturation runoff, a lower infiltration capacity, faster set
+velocities. Not tried: a new calibration of the donors (its gauges are held out), a new choice of sets (without the held-out gauges it would lose their skill), a celerity that rises with the flow (2 misses in
+question).
+
+All forms, development gauges (rain old or corrected; limits in section 4):
+
+| No. | Rain | Exponent | Parameters | Hit | False | Maxima median (quartiles) | 2002 / 2005 / 2013 | KGE | KGE log | Q95 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | old | 0 | main | 0.427 | 0.574 | 0.90 (0.78, 1.00) | 2.1 / 3.0 / 2.2 | 0.735 / 0.738 | 0.758 / 0.754 | 0.20 / 0.23 |
+| 1 | old | 0.34 | - | 0.421 | 0.576 | 0.96 (0.85, 1.02) | 2.3 / 3.0 / 2.1 | 0.743 / 0.746 | 0.758 / 0.756 | 0.20 / 0.23 |
+| 2 | old | 0 | wet 5 | 0.421 | 0.575 | 0.91 (0.78, 1.01) | 2.6 / 3.2 / 2.1 | 0.737 / 0.739 | 0.757 / 0.752 | 0.20 / 0.23 |
+| 3 | old | 0.34 | wet 5 | 0.423 | 0.570 | 0.97 (0.85, 1.04) | 2.5 / 3.4 / 2.0 | 0.736 / 0.740 | 0.757 / 0.750 | 0.20 / 0.22 |
+| 4 | old | 0.34 | wet 5 satshare=0.3 | 0.412 | 0.566 | 1.03 (0.94, 1.26) | 2.3 / 3.1 / 2.0 | 0.718 / 0.708 | 0.745 / 0.727 | 0.24 / 0.23 |
+| 5 | old | 0.34 | wet 5 satshare=0.45 | 0.421 | 0.548 | 1.14 (0.98, 1.36) | 2.6 / 2.8 / 1.6 | 0.679 / 0.651 | 0.680 / 0.681 | 0.28 / 0.25 |
+| 6 | new | 0 | - | 0.462 | 0.519 | 0.92 (0.80, 1.00) | 1.7 / 3.3 / 1.7 | 0.759 / 0.745 | 0.774 / 0.756 | 0.21 / 0.20 |
+| 7 | new | 0.34 | - | 0.453 | 0.523 | 0.97 (0.87, 1.05) | 2.1 / 3.5 / 1.8 | 0.763 / 0.754 | 0.775 / 0.757 | 0.21 / 0.20 |
+| 8 | new | 0.34 | wet 5 | 0.462 | 0.513 | 0.98 (0.88, 1.06) | 1.8 / 3.3 / 1.8 | 0.762 / 0.753 | 0.774 / 0.757 | 0.19 / 0.21 |
+| 9 | new | 0.34 | wet 5 UZL x 0.5 | 0.485 | 0.479 | 1.09 (0.97, 1.32) | 1.6 / 2.8 / 1.6 | 0.715 / 0.711 | 0.765 / 0.762 | 0.20 / 0.21 |
+| 10 | new | 0.34 | wet 5 infcap x 0.5 | 0.468 | 0.510 | 1.02 (0.95, 1.21) | 2.2 / 2.2 / 1.9 | 0.746 / 0.735 | 0.771 / 0.753 | 0.19 / 0.22 |
+| 11 | new | 0.34 | wet 5 satshare=0.25 | 0.472 | 0.501 | 1.02 (0.94, 1.24) | 2.0 / 3.2 / 2.0 | 0.744 / 0.740 | 0.763 / 0.747 | 0.21 / 0.21 |
+| 12 | new | 0.34 | wet 5 conduit=1 | 0.474 | 0.495 | 0.99 (0.92, 1.14) | 1.8 / 3.2 / 1.8 | 0.755 / 0.753 | 0.771 / 0.756 | 0.21 / 0.23 |
+| 13 | new | 0.34 | wet 5 ddf x 0.8 | 0.476 | 0.515 | 0.97 (0.88, 1.08) | 2.6 / 3.1 / 1.8 | 0.763 / 0.762 | 0.761 / 0.758 | 0.20 / 0.23 |
+| 14 | new | 0.34 | wet 5 k1 x 0.6 | 0.476 | 0.493 | 1.00 (0.92, 1.19) | 1.9 / 3.2 / 1.8 | 0.741 / 0.715 | 0.741 / 0.715 | 0.21 / 0.24 |
+| 15 | new | 0.5 | wet 5 | 0.468 | 0.507 | 0.99 (0.90, 1.10) | 1.9 / 3.1 / 1.8 | 0.755 / 0.755 | 0.774 / 0.759 | 0.19 / 0.21 |
+| 16 | new | 0.34 | wet 5 velocity x 2 | 0.468 | 0.506 | 0.99 (0.90, 1.10) | 1.9 / 3.1 / 1.8 | 0.756 / 0.755 | 0.773 / 0.760 | 0.19 / 0.21 |
+| 17 | new | 0.34 | wet 5 perc x 0.6 | 0.459 | 0.512 | 1.02 (0.94, 1.10) | 1.9 / 3.2 / 1.8 | 0.727 / 0.726 | 0.703 / 0.702 | 0.29 / 0.28 |
+| 18 | new | 0.34 | wet 5 UZL x 0.7 conduit=1 | 0.468 | 0.480 | 1.05 (0.95, 1.24) | 1.6 / 3.0 / 1.6 | 0.720 / 0.722 | 0.764 / 0.756 | 0.21 / 0.23 |
+| 19 | new | 0.34 | wet 5 UZL x 0.7 conduit=1 ddf x 0.9 | 0.470 | 0.475 | 1.05 (0.96, 1.25) | 1.7 / 2.9 / 1.6 | 0.725 / 0.724 | 0.764 / 0.759 | 0.22 / 0.23 |
+| 20 | new | 0.34 | wet 5 UZL x 0.7 conduit=1 infcap x 0.7 | 0.485 | 0.483 | 1.07 (0.98, 1.25) | 1.7 / 2.3 / 1.6 | 0.717 / 0.706 | 0.764 / 0.754 | 0.21 / 0.23 |
+| 21 | new | 0.34 | wet 5 UZL x 0.5 conduit=1 | 0.489 | 0.473 | 1.11 (1.01, 1.32) | 1.6 / 2.7 / 1.6 | 0.696 / 0.676 | 0.758 / 0.752 | 0.21 / 0.23 |
+| 22 | new | 0.34 | wet 5 UZL x 0.5 k0 x 2 | 0.472 | 0.496 | 1.02 (0.90, 1.17) | 2.0 / 2.8 / 1.5 | 0.738 / 0.720 | 0.767 / 0.763 | 0.20 / 0.21 |
+| 23 | new | 0.34 | wet 5 UZL x 0.6 conduit=1 k1 x 1.3 | 0.476 | 0.477 | 1.08 (0.99, 1.28) | 1.6 / 2.8 / 1.5 | 0.718 / 0.703 | 0.772 / 0.774 | 0.20 / 0.23 |
+| 24 | new | 0.34 | wet 5 UZL <= 40 conduit <= 1 | 0.494 | 0.453 | 1.08 (0.96, 1.29) | 1.8 / 2.5 / 1.6 | 0.723 / 0.696 | 0.766 / 0.746 | 0.21 / 0.23 |
+| 25 | new | 0.34 | wet 5 UZL <= 30 conduit <= 1 | 0.496 | 0.457 | 1.13 (0.98, 1.35) | 1.7 / 2.7 / 1.6 | 0.712 / 0.671 | 0.764 / 0.731 | 0.21 / 0.23 |
+| 26 | new | 0.34 | wet 5 UZL <= 20 conduit <= 1 | 0.509 | 0.447 | 1.19 (0.99, 1.40) | 1.8 / 2.6 / 1.6 | 0.703 / 0.622 | 0.753 / 0.723 | 0.21 / 0.24 |
+| 27 | new | 0.34 | wet 5 UZL <= 30 conduit <= 1 k0 <= 1 | 0.500 | 0.454 | 1.23 (1.03, 1.53) | 1.8 / 2.7 / 1.6 | 0.683 / 0.635 | 0.762 / 0.733 | 0.21 / 0.23 |
+| 28 | new | 0.34 | UZL <= 30 conduit <= 1 | 0.489 | 0.460 | 1.10 (0.98, 1.33) | 1.7 / 2.6 / 1.6 | 0.710 / 0.682 | 0.762 / 0.733 | 0.22 / 0.23 |
+| 29 | new | 0.34 | wet 5 UZL <= 30 conduit <= 1 ddf x 0.9 | 0.498 | 0.456 | 1.11 (0.98, 1.35) | 1.7 / 2.6 / 1.6 | 0.713 / 0.662 | 0.761 / 0.733 | 0.22 / 0.23 |
+| 30 | new | 0.34 | UZL <= 20 conduit <= 1 k0 x 2 | 0.500 | 0.462 | 1.04 (0.92, 1.22) | 1.6 / 2.4 / 1.7 | 0.729 / 0.694 | 0.758 / 0.722 | 0.21 / 0.23 |
+| 31 | new | 0 | UZL <= 20 conduit <= 1 k0 x 2 | 0.489 | 0.468 | 1.01 (0.84, 1.16) | 1.7 / 2.3 / 1.7 | 0.709 / 0.701 | 0.758 / 0.725 | 0.21 / 0.23 |
+| 32 | new | 0.34 | UZL <= 20 conduit <= 1 k0 x 4 | 0.489 | 0.490 | 0.98 (0.81, 1.09) | 1.9 / 2.3 / 1.6 | 0.724 / 0.718 | 0.767 / 0.726 | 0.21 / 0.23 |
+| 33 | new | 0.34 | UZL <= 20 conduit <= 1 k0 x 2 k1 x 1.4 | 0.500 | 0.468 | 1.03 (0.90, 1.20) | 1.6 / 2.4 / 1.7 | 0.730 / 0.698 | 0.764 / 0.734 | 0.20 / 0.22 |
+| 34 | new | 0.34 | UZL <= 20 conduit <= 1 k0 x 2 satshare=0.05 | 0.494 | 0.459 | 1.01 (0.88, 1.21) | 1.6 / 2.2 / 1.7 | 0.721 / 0.704 | 0.763 / 0.714 | 0.19 / 0.22 |
+| 35 | new | 0.34 | UZL <= 30 conduit <= 1 k0 x 2 | 0.494 | 0.466 | 1.02 (0.90, 1.21) | 1.7 / 2.3 / 1.6 | 0.729 / 0.713 | 0.765 / 0.735 | 0.21 / 0.23 |
+| 36 | new | 0 | UZL <= 40 k0 x 2 | 0.487 | 0.491 | 0.94 (0.76, 1.10) | 1.7 / 2.7 / 1.6 | 0.729 / 0.734 | 0.771 / 0.743 | 0.20 / 0.21 |
+| 37 | new | 0 | UZL <= 20 conduit <= 1 k0 x 3 | 0.489 | 0.485 | 0.96 (0.78, 1.12) | 1.8 / 2.5 / 1.6 | 0.709 / 0.728 | 0.763 / 0.718 | 0.21 / 0.23 |
+| 38 | new | 0.34 | UZL <= 20 k0 x 2 perc x 1.3 conduit <= 1 | 0.502 | 0.461 | 1.03 (0.88, 1.21) | 1.6 / 2.5 / 1.7 | 0.727 / 0.717 | 0.775 / 0.762 | 0.17 / 0.18 |
+| 39 | new | 0.34 | UZL <= 20 k0 x 3 perc x 1.6 conduit <= 1 | 0.494 | 0.483 | 0.98 (0.82, 1.11) | 1.8 / 2.3 / 1.6 | 0.747 / 0.743 | 0.786 / 0.771 | 0.16 / 0.17 |
+| 40 | new | 0.34 | UZL <= 20 k0 x 3 perc x 2 conduit <= 1 | 0.483 | 0.508 | 0.95 (0.81, 1.07) | 1.8 / 3.8 / 1.7 | 0.734 / 0.734 | 0.772 / 0.768 | 0.14 / 0.15 |
+| 41 | new | 0.34 | UZL <= 20 k0 x 3 perc x 1.6 | 0.489 | 0.499 | 0.96 (0.77, 1.09) | 2.2 / 2.5 / 1.6 | 0.748 / 0.737 | 0.793 / 0.773 | 0.15 / 0.15 |
+| 42 | new | 0.34 | UZL <= 20 k0 x 3 perc x 1.6 conduit <= 1 infcap x 0.7 | 0.489 | 0.473 | 1.00 (0.82, 1.14) | 1.8 / 2.0 / 1.7 | 0.745 / 0.740 | 0.785 / 0.773 | 0.17 / 0.17 |
+| 43 | new | 0.34 | UZL <= 20 k0 x 3 perc x 1.6 conduit <= 1 ddf x 0.9 | 0.502 | 0.480 | 0.97 (0.82, 1.09) | 1.7 / 2.3 / 1.6 | 0.743 / 0.744 | 0.786 / 0.771 | 0.17 / 0.17 |
+| 44 | new | 0.34 | UZL <= 20 k0 x 3 perc x 1.6 conduit <= 1 k1 x 0.7 | 0.491 | 0.481 | 1.00 (0.84, 1.16) | 1.8 / 2.3 / 1.6 | 0.747 / 0.734 | 0.783 / 0.763 | 0.18 / 0.17 |
+| 45 | new | 0.34 | UZL <= 20 k0 x 3 perc x 1.6 conduit <= 1 wet 5 | 0.500 | 0.476 | 0.99 (0.82, 1.13) | 1.9 / 2.3 / 1.7 | 0.752 / 0.739 | 0.791 / 0.783 | 0.17 / 0.17 |
+| 46 | new | 0.34 | UZL <= 12 k0 x 4 perc x 1.6 conduit <= 1 | 0.489 | 0.485 | 0.98 (0.81, 1.10) | 1.9 / 2.4 / 1.6 | 0.740 / 0.737 | 0.782 / 0.768 | 0.17 / 0.18 |
+| 47 | new | 0.34 | perc x 1.6 conduit <= 1 | 0.464 | 0.508 | 0.96 (0.85, 1.04) | 1.7 / 3.4 / 2.0 | 0.765 / 0.766 | 0.790 / 0.788 | 0.15 / 0.16 |
+| 48 | new | 0.34 | UZL <= 20 k0 x 3 perc x 1.6 conduit <= 1 wet 5 ddf x 0.9 | 0.500 | 0.477 | 0.98 (0.82, 1.11) | 1.9 / 2.3 / 1.6 | 0.751 / 0.739 | 0.790 / 0.790 | 0.17 / 0.18 |
+| 49 | new | 0.34 | UZL <= 20 k0 x 3 perc x 1.6 conduit <= 1 wet 5 ddf x 0.9 infcap x 0.8 | 0.496 | 0.479 | 0.99 (0.83, 1.12) | 2.0 / 2.1 / 1.7 | 0.750 / 0.734 | 0.790 / 0.792 | 0.18 / 0.18 |
+| 50 | new | 0.34 | UZL <= 20 k0 x 2 perc x 1.6 conduit <= 1 wet 5 ddf x 0.9 | 0.502 | 0.460 | 1.02 (0.87, 1.19) | 1.7 / 2.5 / 1.8 | 0.752 / 0.734 | 0.790 / 0.795 | 0.17 / 0.18 |
+| 51 | new | 0.34 | UZL <= 20 k0 x 2 perc x 1.4 conduit <= 1 wet 5 ddf x 0.8 | 0.504 | 0.467 | 1.02 (0.88, 1.20) | 1.7 / 2.5 / 1.8 | 0.726 / 0.724 | 0.780 / 0.778 | 0.18 / 0.18 |
+| 52 | new | 0.34 | UZL <= 15 k0 x 3 perc x 1.4 conduit <= 1 wet 5 ddf x 0.9 | 0.500 | 0.475 | 1.01 (0.86, 1.14) | 1.9 / 2.3 / 1.7 | 0.730 / 0.729 | 0.782 / 0.767 | 0.18 / 0.17 |
+| 53 | new | 0.5 | UZL <= 20 k0 x 3 perc x 1.6 conduit <= 1 wet 5 ddf x 0.9 | 0.504 | 0.476 | 0.98 (0.85, 1.12) | 1.9 / 2.3 / 1.7 | 0.752 / 0.735 | 0.791 / 0.791 | 0.17 / 0.17 |
+| 54 | new | 0.34 | UZL <= 20 k0 x 2 perc x 1.6 conduit <= 1 ddf x 0.9 | 0.500 | 0.459 | 1.01 (0.87, 1.18) | 1.5 / 2.4 / 1.7 | 0.749 / 0.739 | 0.785 / 0.778 | 0.17 / 0.17 |
+| 55 | new | 0.34 | UZL <= 20 k0 x 2 perc x 1.6 conduit <= 1 | 0.496 | 0.464 | 1.02 (0.87, 1.19) | 1.6 / 2.5 / 1.7 | 0.746 / 0.734 | 0.784 / 0.778 | 0.16 / 0.17 |
+| 56 | new | 0.34 | UZL <= 20 k0 x 2 perc x 1.6 conduit <= 1 wet 5 | 0.500 | 0.458 | 1.02 (0.87, 1.20) | 1.8 / 2.6 / 1.7 | 0.750 / 0.730 | 0.791 / 0.789 | 0.17 / 0.17 |
+
+57 rows, main included: 56 forms. Rows from about 0.49 on differ by less than their error.
+
+**Frozen for the test: number 54** (`b7_a`): corrected rain, exponent 0.34, upper threshold at most 20 mm, k0 x 2, percolation x 1.6, conduits at most 1 day, degree-day factor x 0.9. Of the forms
+that meet every limit on the development gauges it has the fewest false alarms among those that leave the soil routine as it is. Its hit rate there is
+0.500, the limit itself, after a choice among 56: resampling gives about an even chance of passing criterion 1, less if the choice has fitted noise.
