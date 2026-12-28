@@ -58,6 +58,22 @@ pub struct Params {
     /// Layered soil (topsoil and subsoil, infiltration excess, root uptake by depth; see
     /// [`crate::soil`]); `None` keeps the single soil store of the HBV bucket, unchanged.
     pub layers: Option<SoilLayers>,
+    /// Height bands of the unit for snow and rain (see [`HeightBand`]); empty: the unit's mean
+    /// height only.
+    #[serde(default)]
+    pub bands: Vec<HeightBand>,
+}
+
+/// One height band of a unit: rain, snowfall and melt are computed at its own temperature and
+/// precipitation; the soil below is shared by all bands.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct HeightBand {
+    /// Share of the unit's area (the shares sum to 1).
+    pub share: f64,
+    /// Air temperature less that of the unit, K.
+    pub temperature_k: f64,
+    /// Precipitation relative to that of the unit (mean 1 over the shares).
+    pub precipitation: f64,
 }
 
 /// Constants of the continuous frozen-ground index (CFGI) of Molnau and Bissell (1983), with
@@ -135,6 +151,7 @@ impl Default for Params {
             percolation: 2.0,
             frost: None,
             layers: None,
+            bands: Vec::new(),
         }
     }
 }
@@ -210,6 +227,7 @@ impl Params {
             rain_correction: v[13],
             frost: None,
             layers: None,
+            bands: Vec::new(),
         }
     }
 
@@ -247,6 +265,9 @@ pub struct State {
     pub lower: f64,
     /// Continuous frozen-ground index, degrees C days; stays 0 unless [`Params::frost`] is set.
     pub frost: f64,
+    /// Snow of every height band, mm over the band ([`Params::bands`]); empty without bands.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub band_snow: Vec<f64>,
 }
 
 impl State {
@@ -311,6 +332,59 @@ fn drained_fraction(k: f64) -> f64 {
     1.0 - (-1.0 / k.max(f64::MIN_POSITIVE)).exp()
 }
 
+/// Snow routine of one surface: linear rain/snow partition between `t_snow` and `t_rain`, then
+/// degree-day melt of `snow`. Fills rain, snowfall and melt of `f`.
+fn snow_routine(params: &Params, snow: &mut f64, f: &mut Fluxes, p: f64, t: f64) {
+    let rain_fraction = if t >= params.t_rain {
+        1.0
+    } else if t <= params.t_snow {
+        0.0
+    } else {
+        (t - params.t_snow) / (params.t_rain - params.t_snow)
+    };
+    f.rain = p * rain_fraction * params.rain_correction;
+    f.snowfall = p * (1.0 - rain_fraction) * params.snow_correction;
+    *snow += f.snowfall;
+    if t > params.t_melt {
+        f.melt = (params.degree_day_factor * (t - params.t_melt)).min(*snow);
+        *snow -= f.melt;
+    }
+}
+
+/// [`snow_routine`] in every height band; `state.snow` is their mean over the area. A mean changed
+/// from outside (a start value, a lever) is spread over the bands in proportion.
+fn band_snow_routine(params: &Params, state: &mut State, f: &mut Fluxes, p: f64, t: f64) {
+    let bands = &params.bands;
+    let mean = |s: &[f64]| s.iter().zip(bands).map(|(s, b)| s * b.share).sum::<f64>();
+    if state.band_snow.len() != bands.len() {
+        state.band_snow = vec![state.snow; bands.len()];
+    }
+    let held = mean(&state.band_snow);
+    if (held - state.snow).abs() > 1e-9 * held.max(1.0) {
+        for s in &mut state.band_snow {
+            *s = if held > 0.0 {
+                *s * state.snow / held
+            } else {
+                state.snow
+            };
+        }
+    }
+    for (snow, band) in state.band_snow.iter_mut().zip(bands) {
+        let mut own = Fluxes::default();
+        snow_routine(
+            params,
+            snow,
+            &mut own,
+            p * band.precipitation,
+            t + band.temperature_k,
+        );
+        f.rain += band.share * own.rain;
+        f.snowfall += band.share * own.snowfall;
+        f.melt += band.share * own.melt;
+    }
+    state.snow = mean(&state.band_snow);
+}
+
 /// Advances one column by one day and returns the fluxes of that day.
 pub fn step(params: &Params, state: &mut State, forcing: Forcing) -> Fluxes {
     step_with(params, state, forcing, true)
@@ -324,20 +398,10 @@ pub fn step_with(params: &Params, state: &mut State, forcing: Forcing, lower_zon
     let p = forcing.precipitation.max(0.0);
     let t = forcing.temperature;
 
-    // Snow routine: linear rain/snow partition between t_snow and t_rain.
-    let rain_fraction = if t >= params.t_rain {
-        1.0
-    } else if t <= params.t_snow {
-        0.0
+    if params.bands.is_empty() {
+        snow_routine(params, &mut state.snow, &mut f, p, t);
     } else {
-        (t - params.t_snow) / (params.t_rain - params.t_snow)
-    };
-    f.rain = p * rain_fraction * params.rain_correction;
-    f.snowfall = p * (1.0 - rain_fraction) * params.snow_correction;
-    state.snow += f.snowfall;
-    if t > params.t_melt {
-        f.melt = (params.degree_day_factor * (t - params.t_melt)).min(state.snow);
-        state.snow -= f.melt;
+        band_snow_routine(params, state, &mut f, p, t);
     }
 
     update_frost(params, state, t);

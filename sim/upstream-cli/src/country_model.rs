@@ -1351,6 +1351,7 @@ impl Inputs {
                     if let Some(factor) = &self.precipitation_factor {
                         land.scale_precipitation(factor[units[k]]);
                     }
+                    land.bands = proto_bands(units[k]);
                     land
                 })
                 .collect(),
@@ -2221,4 +2222,30 @@ mod tests {
         );
         fs::remove_dir_all(&dir).unwrap();
     }
+}
+
+/// PROTOTYPE, not committed: height bands from the file named by UPSTREAM_BANDS (unit,share,dT,factor).
+fn proto_bands(u: usize) -> Vec<upstream_sim::land::HeightBand> {
+    static T: std::sync::OnceLock<
+        std::collections::HashMap<usize, Vec<upstream_sim::land::HeightBand>>,
+    > = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut m: std::collections::HashMap<usize, Vec<_>> = Default::default();
+        if let Ok(p) = std::env::var("UPSTREAM_BANDS") {
+            for l in std::fs::read_to_string(p).expect("bands").lines().skip(1) {
+                let v: Vec<f64> = l.split(',').map(|x| x.parse().expect("number")).collect();
+                m.entry(v[0] as usize)
+                    .or_default()
+                    .push(upstream_sim::land::HeightBand {
+                        share: v[1],
+                        temperature_k: v[2],
+                        precipitation: v[3],
+                    });
+            }
+        }
+        m
+    })
+    .get(&u)
+    .cloned()
+    .unwrap_or_default()
 }

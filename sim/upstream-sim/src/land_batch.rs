@@ -492,6 +492,7 @@ fn state_of(v: &[f32]) -> State {
         upper: f64::from(v[3]),
         lower: f64::from(v[4]),
         frost: f64::from(v[5]),
+        ..State::default()
     }
 }
 

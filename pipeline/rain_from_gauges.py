@@ -79,6 +79,24 @@ def read_stations(archive: pathlib.Path, first: np.datetime64, days: int):
     return np.array(sums), np.array(places)
 
 
+def read_geosphere(folder: pathlib.Path, first: np.datetime64, days: int, min_days: int = MIN_STATION_DAYS):
+    """Daily sums and positions (longitude, latitude) of the GeoSphere stations in `folder`: `stations.json`, the
+    metadata of the resource klima-v2-1d, and CSV files `time,station,rr,substation` of its data (days from 07 h)."""
+    place = {s["id"]: (s["lon"], s["lat"]) for s in json.loads((folder / "stations.json").read_text())["stations"]}
+    values = {}
+    for path in sorted(folder.glob("*.csv")):
+        with path.open() as text:
+            for row in csv.DictReader(text):
+                if not row["rr"] or int(row["station"]) not in place:
+                    continue
+                day = int((np.datetime64(row["time"][:10]) - first).astype(int))
+                if 0 <= day < days:
+                    series = values.setdefault(int(row["station"]), np.full(days, np.nan, "f4"))
+                    series[day] = max(float(row["rr"]), 0.0)  # -1: a trace
+    keep = [k for k, v in sorted(values.items()) if np.isfinite(v).sum() >= min_days]
+    return np.array([values[k] for k in keep]).reshape(-1, days), np.array([place[k] for k in keep]).reshape(-1, 2)
+
+
 def monthly_mean(values: np.ndarray, valid: np.ndarray, month: np.ndarray) -> np.ndarray:
     """Mean per row and calendar month over the valid days, smoothed over three months."""
     m = np.array([np.where(valid & (month == k), values, 0).sum(1) / np.maximum((valid & (month == k)).sum(1), 1)
@@ -135,6 +153,7 @@ def main():
         ap.add_argument(name, type=pathlib.Path)
     ap.add_argument("--correlation-km", type=float, default=25.0)
     ap.add_argument("--error-share", type=float, default=0.15)
+    ap.add_argument("--geosphere", type=pathlib.Path, help="folder with daily sums of the GeoSphere stations (CC BY 4.0)")
     args = ap.parse_args()
     if args.out.resolve() == args.forcing.resolve():
         raise SystemExit("OUT must not be FORCING")
@@ -166,6 +185,10 @@ def main():
     month, year = day.astype("datetime64[M]").astype(int) % 12, day.astype("datetime64[Y]").astype(int) + 1970
     station, place = read_stations(args.nlv_zip, first, len(day))
     place = np.c_[Transformer.from_crs(31287, header["crs"], always_xy=True).transform(place[:, 0], place[:, 1])]
+    if args.geosphere:
+        more, at = read_geosphere(args.geosphere, first, len(day))
+        at = np.c_[Transformer.from_crs(4326, header["crs"], always_xy=True).transform(at[:, 0], at[:, 1])]
+        station, place = np.r_[station, more], np.r_[place, at]
     used = np.flatnonzero(cell_count > 0)
     distance, nearest = cKDTree(cell_xy[used]).query(place)
     near = distance <= MAX_CELL_DISTANCE_M
