@@ -632,8 +632,10 @@ layer, quality module, front end) are done; section 9 holds their results. What 
    run-of-river plants, ratings for the German cuts,
    crop-specific cover, bank erosion; a drainage map for field drains.
 7. Floods and hazards: storm cells across units and hourly routing between units, hourly rain for torrents, hazard zone
-   plans, ice jams beyond the supply works; surface runoff and flood peaks, glaciers, sediment and ecology are being worked
-   on in separate branches.
+   plans, ice jams beyond the supply works; glaciers, sediment and ecology are being worked on in separate branches. Flood
+   peaks: rain corrected by gauges, faster local stores and one rule for the parameter sets raise the hit rate at the ten-year flood
+   from 0.43 to 0.53 on held-out gauges, but missed one limit (median KGE 1963-1992 by 0.0015), so they are off
+   (`docs/research/flood-peaks.md`, 2026-12-28); a new test needs other gauges.
 8. Managed recharge: a groundwater mound under basins (one cell per unit) and the effluent load of injected wastewater.
 
 **Research gaps (section 8)**: data licences still to confirm (see `docs/verification.md` and `CREDITS.md`), constants without a

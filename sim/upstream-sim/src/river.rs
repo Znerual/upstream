@@ -127,6 +127,53 @@ pub struct AutoReference {
     pub sum_m3s: Vec<f64>,
 }
 
+/// Exponent of the mean flow velocity on the discharge at a station, `v ~ Q^m`, `m = 0.34` (Leopold and
+/// Maddock 1953, USGS Professional Paper 252, average at-a-station relations, with width `b = 0.26` and
+/// depth `f = 0.40`).
+pub const STATION_VELOCITY_EXPONENT: f64 = 0.34;
+
+/// Steps per day of a local store whose velocity follows its flow.
+const LOCAL_STEPS: usize = 6;
+
+/// One day of the local store of a reach: `storage_m3` takes `runoff_m3` evenly over the day and gives
+/// back the returned volume, m3. `k_s` is the storage coefficient (length over the velocity of the
+/// parameter set). With `exponent = 0` or no reference flow the store is linear. Otherwise the velocity
+/// grows with the store's outflow, `v = v_set (Q / Q_ref)^m`, so `S = k Q_ref^m Q^(1-m)`: a flood leaves
+/// the hillslopes and small channels faster than the mean flow does. The store is solved in
+/// [`LOCAL_STEPS`] steps, each linear with the coefficient `S / Q` of its start (after half its inflow),
+/// so it never falls below zero and keeps the water exactly.
+pub fn local_store_day(
+    storage_m3: &mut f64,
+    runoff_m3: f64,
+    k_s: f64,
+    exponent: f64,
+    reference_m3s: f64,
+) -> f64 {
+    let linear = |s0: f64, inflow: f64, k: f64, dt: f64| {
+        let decay = (-dt / k).exp();
+        let s1 = s0 * decay + inflow / dt * k * (1.0 - decay);
+        (s0 + inflow - s1).max(0.0)
+    };
+    if exponent <= 0.0 || reference_m3s <= 0.0 {
+        let out = linear(*storage_m3, runoff_m3, k_s, DAY_S);
+        *storage_m3 = *storage_m3 + runoff_m3 - out;
+        return out;
+    }
+    let m = exponent.min(0.9);
+    let dt = DAY_S / LOCAL_STEPS as f64;
+    let inflow = runoff_m3 / LOCAL_STEPS as f64;
+    let mut total = 0.0;
+    for _ in 0..LOCAL_STEPS {
+        // Q / Q_ref = (S / (k Q_ref))^(1/(1-m)), so S / Q = k (S / (k Q_ref))^(-m/(1-m)).
+        let relative = (*storage_m3 + 0.5 * inflow) / (k_s * reference_m3s);
+        let k = k_s * relative.clamp(1e-3, 1e6).powf(-m / (1.0 - m));
+        let out = linear(*storage_m3, inflow, k.max(1.0), dt).min(*storage_m3 + inflow);
+        *storage_m3 = *storage_m3 + inflow - out;
+        total += out;
+    }
+    total
+}
+
 /// Exchanges of one reach on one day besides its local runoff.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ReachInput {
@@ -440,12 +487,12 @@ impl RiverNetwork {
                 // reservoir with the calibrated velocity (hillslope and small channels), before
                 // it joins the channel; the channel carries the water from upstream.
                 let k = (reach.length_km * 1000.0 / reach_velocity_ms.max(1e-6)).max(1.0);
-                let decay = (-DAY_S / k).exp();
-                let s0 = self.local_store_m3[i];
-                let s1 = s0 * decay + runoff / DAY_S * k * (1.0 - decay);
-                let out = (s0 + runoff - s1).max(0.0);
-                self.local_store_m3[i] = s0 + runoff - out;
-                runoff = out;
+                let (exponent, reference) = (self.channel.as_ref())
+                    .and_then(|c| c.local_velocity.as_ref())
+                    .and_then(|v| Some((v.exponent, *v.reference_m3s.get(i)?)))
+                    .unwrap_or((0.0, 0.0));
+                runoff =
+                    local_store_day(&mut self.local_store_m3[i], runoff, k, exponent, reference);
             }
             let local = runoff + input.return_m3.max(0.0) + input.boundary_m3.max(0.0);
             let routed_in: f64 = if any_routed {
@@ -615,6 +662,18 @@ impl RiverNetwork {
         }
     }
 
+    /// Lets the velocity of the local stores follow their flow with this exponent ([`local_store_day`]; 0:
+    /// linear stores) from the next reference discharge on; nothing without
+    /// [`RiverNetwork::set_channel_routing`].
+    pub fn set_local_exponent(&mut self, exponent: f64) {
+        if let Some(c) = self.channel.as_mut() {
+            c.local_velocity = (exponent > 0.0).then(|| crate::channel::LocalVelocity {
+                exponent,
+                reference_m3s: Vec::new(),
+            });
+        }
+    }
+
     /// Sets the Muskingum-Cunge parameters of the large reaches from their reference (mean)
     /// discharge, m3/s per reach; nothing without [`RiverNetwork::set_channel_routing`].
     pub fn set_channel_reference(&mut self, q_m3s: &[f64]) {
@@ -635,6 +694,45 @@ mod tests {
         // Ten times the area: 10^0.1 = 1.259 times the velocity.
         assert!((downstream_velocity(0.5, 3000.0, 300.0) - 0.5 * 1.258_925).abs() < 1e-6);
         assert_eq!(downstream_velocity(0.5, 3000.0, 0.0), 0.5);
+    }
+
+    /// Closed balance, no negative store, and the linear solution for the exponent 0.
+    #[test]
+    fn local_store_keeps_the_water_with_and_without_the_exponent() {
+        for exponent in [0.0, STATION_VELOCITY_EXPONENT, 0.8] {
+            let (mut store, mut given, mut returned) = (0.0, 0.0, 0.0);
+            for day in 0..400 {
+                let runoff = [0.0, 1e5, 0.0, 4e7, 3.0][day % 5];
+                given += runoff;
+                let out = local_store_day(&mut store, runoff, 1.2 * DAY_S, exponent, 5.0);
+                assert!(out >= 0.0 && store >= 0.0, "{out} {store}");
+                returned += out;
+            }
+            assert!((given - returned - store).abs() < 1e-6 * given);
+        }
+        let mut store = 1e6;
+        let out = local_store_day(&mut store, 0.0, DAY_S, 0.0, 5.0);
+        assert!((out - 1e6 * (1.0 - (-1.0f64).exp())).abs() < 1e-6);
+    }
+
+    /// At a steady flow the store holds the travel time of `v ~ Q^m` (Leopold and Maddock 1953): `k` at the
+    /// reference flow, `k 10^-0.34 = 0.457 k` at ten times of it.
+    #[test]
+    fn local_store_velocity_follows_the_at_a_station_relation() {
+        let k = 1.5 * DAY_S;
+        for (relative, expected) in [(1.0, 1.0), (10.0, 0.457_088)] {
+            let q = 4.0 * relative;
+            let mut store = 0.0;
+            for _ in 0..400 {
+                local_store_day(&mut store, q * DAY_S, k, STATION_VELOCITY_EXPONENT, 4.0);
+            }
+            let travel = store / q / k;
+            // The coefficient is taken after half the inflow of a step: within 4 %.
+            assert!(
+                (travel / expected - 1.0).abs() < 0.04,
+                "{travel} {expected}"
+            );
+        }
     }
 
     /// Two headwater reaches joining into one outlet reach.
