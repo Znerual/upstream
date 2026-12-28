@@ -1759,3 +1759,98 @@ Round 8 failed because one number cannot hold a rise of 28 % in American cities 
 **Not blind:** from general knowledge I expect large gains in Hasselt, Templin and Dunkirk and a small effect in Luxembourg and Malta. The protocol will be written after the cases are collected, with the inputs in view, and before any fit. **After its commit it is not amended.** If it proves wrong, the round stops with a report.
 
 **All data of rounds 3 to 8 are development data now.**
+
+### 20.2 Protocol (committed before any fit with a property of the place; not amended afterwards)
+
+**What was known when this was written.** The effects of all spent cases (19.9), the inputs of the new cases, and of their outcomes only the years and units. No effect has been set against a property of its place yet. If a rule below turns out to be unusable, the round stops there with a report; nothing is changed.
+
+**The two parts are judged apart.** *Travel:* how much more people ride when a ride costs nothing. *Holders:* how many hold a ticket after its price changed.
+
+#### Travel
+
+**Quantity.** `y` = change of `ln trips` from the year before to the year after, less 0.525 times the change of `ln vehicle-km`, less the change of the comparison, with the opposite sign where fares came back.
+
+**Development cases.** The 41 American events and the French ones of round 8 (including the test units, now spent), Tallinn 2013, and Neuves-Maisons, each if its service changed by less than a factor of two and trips, people and both years are known.
+
+**Forms.** `n` is trips a year per inhabitant before the change, `N` the inhabitants. Only these two are known for nearly all new cases, so only they may enter the law:
+
+| | Form | Constants |
+|---|---|---|
+| Z | `y = c` | 1 |
+| S | saturation: `s = n / 1000` is the share of all trips (about 1,000 a year per person); the odds rise by `e^c`, so `y = c - ln(1 - s + s e^c)` | 1 |
+| P | `y = exp(a - b ln n)` | 2 |
+| Q | `y = max(0, a + b ln n + d ln N)` | 3 |
+
+Fit: Huber loss of the error over `sqrt(noise^2 + 0.3^2)`, `noise` from places without an event. The smallest error with the case left out wins; a form with more constants must beat a simpler one by more than one standard error of the paired difference. **No constant for a country.** Fare against income, density, walking, households without a car, students, trip length, service per head and free rides before are looked at on the development cases for the diagnosis only.
+
+**Stop before the test.** If Z wins, no property of the place that the new cases carry explains the difference between places. The travel part has then failed, and **its sealed outcomes stay closed** so that a later law can be tested on them.
+
+**Unseen cases (23) and how their figures are read.** Trips a year per head: a month counts 12, a day 365, a weekday 300.
+
+| Case | Before | After | Comparison | Service |
+|---|---|---|---|---|
+| Estonian counties 2018 | 2017 | 2019 | domestic long-distance lines | vehicle-km |
+| Niort 2017 | 2016, recalculated | 2019 | none | vehicle-km |
+| Dunkirk 2018 | 2017, counters | 2019 | none | vehicle-km |
+| Calais 2020 | 2019 | 2022 | French networks of its class | vehicle-km, 2017 against 2022 |
+| Mariehamn 2000 | 1999 | 2001 | none | none |
+| Templin 1998 | 1997 | 1999 | none | none |
+| Kristinehamn 1997 | 1996/97 | 1997/98 | none | none |
+| Avesta 2012 | 2011, a day | 2012, a day | none | none |
+| Akureyri 2007 | 2006 | stated change | none | none |
+| Frydek-Mistek 2011 | 2010 | 2012 | Czech urban transport | +20 % |
+| Valasske Mezirici 2017 | 2016 | 2018, or the mean 2017 to 2019 | none | none |
+| Tomaszow 2018 | 2017, a month | 2018, a month | none | +40.6 % |
+| Kalisz 2023 | 2022 | 2024 | none | vehicle-km if given, else none |
+| Tczew 2023 | autumn 2022, a month | first figure after, a month | none | 1.1 to 1.5 million km |
+| Raciborz 2024 | 2023 | 2024 | none | none |
+| Polkowice 2014 | 2014 | 2015 | none | none |
+| Lubin 2014 | before | 2015 | none | none |
+| Walcz 2024 | 2023 | stated change | none | none |
+| Sao Caetano 2023 | October 2023, a weekday | May 2024, a weekday | none | buses 42 to 57 |
+| Luziania 2023 | October 2023, a day | December 2023, a day | none | none |
+| Itaborai 2025 | before, a month | 2025, a month | none | none |
+| Ibirite 2023 | before, a month | 2023, a month | none | none |
+| Orangeville 2023 | 2022 | 2023 | none | none |
+
+A case whose sealed figure is missing or in another unit falls out. If two figures fit, the first in the file counts. A sum of parts replaces a missing total. A factor of two or more in service takes a case out.
+
+*Left out now, with the reason:* Hasselt 1997 (five times the buses); Bernay (half the service); figures before the change from March 2020 to March 2022, or without a date (Caucaia, Paranagua, Mariana, Parobe, Starachowice, Cheongsong, Morlaix); Canoas (flood of May 2024); Vargem Grande (two figures before, pandemic); no level or no inhabitants before (Bourges, Dinan, Boeun, Jincheon, Pfaffenhofen, Mielec, Belchatow, Mlawa); Cahors (a threshold); Luxembourg (pandemic and new tram); single weekdays (Sao Paulo, Presidente Prudente); one group only (Slovak railway, Montpellier).
+
+**Criteria.**
+
+| | Test | A wrong law | Passed if |
+|---|---|---|---|
+| **T1 level** | Huber mean of record less prediction in `ln trips` | wrong by 0.3: a third more or fewer trips | within 0.15 |
+| **T2 place** | Huber slope of the record on the prediction, with an intercept | no dependence on the place (0); twice the dependence (2) | between 0.5 and 1.5 |
+| **T3 range** | cases inside the 80 % range that the player would see (from the errors left out) | a range half as wide as the true scatter | at least 65 % |
+
+*Reported, no criterion:* T1 for Europe and for the other countries; Queensland's fare of 50 cents (17 regions, against New South Wales); Spain and England after the pandemic; the Slovak railway.
+
+#### Holders
+
+**Rules by payer, each with its own constants and its own test.** *Holder:* H0 frozen (spread 2.99 and 0.601), H0 with a new spread for cuts, H1 or H2 of 19.3, on the eight cuts of 16.2, the Austrian rises and the passes of 16.8, 17.8 and 18.5. *School* and *employer:* one elasticity each, on the Japanese passes of round 8. Choice as above.
+
+**Unseen cases, holder (4).** Lisbon 2019: January and February 2020 against January and February 2019; price: median of the listed passes for more than one town, to 40 euro. Porto 2019: passes at full price, 2019 against 2018, nine months in force; price: median of the listed zones. Reutlingen 2019: adult subscriptions within a year; -30 %. Budapest 2014: passes at full price, January to September; 10,500 to 9,500 forint. Left out: Madrid (its window crosses the pandemic and every comparison had the cut too), Calgary (which band the holders pay is not known), Heidelberg, Tarragona and Hungary 2023 (no number before with the same definition). Share of public transport: Lisbon and Porto 13.5 %, Reutlingen 13 %, Budapest 45 %.
+
+**Unseen cases, school and employer.** School: Ireland 2022 (100 or 350 euro to nothing). Employer: Wiesbaden 2019. Brussels is left out (its page was fetched with a second user agent). One case each: by the power rule these two stay **open**.
+
+| | Test | A wrong law | Passed if |
+|---|---|---|---|
+| **H-holder** | Huber mean of record less prediction in `ln holders` | wrong by 0.3 | within 0.15 |
+| **H-school**, **H-employer** | the same | the same | the same |
+
+The game sells its tickets to people who pay themselves. So **H-holder decides the part "holders"**; the rules for school and employer passes do not enter the game while they are open.
+
+#### Power, freeze and decision
+
+**Power.** 20,000 draws with the errors left out of the development cases, resampled around zero. They contain the scatter between places. For each new case without a comparison and for each without a figure on service normal noise of 0.10 is added. A criterion counts if a true law passes at least 80 % and each wrong law fails at least 80 %. Otherwise it is **open** and cannot be passed. If T1 or T2 is open at the freeze, the travel outcomes stay closed; the same holds for the holders with H-holder.
+
+**Freeze.** Forms, constants, predictions, power and hashes in a commit. Then the program opens the files of the parts that have power, once.
+
+**Decision, by part.**
+- *Travel goes on* if T1, T2 and T3 pass and the known tests R1 to R4 and R6 hold with the new law. The player sees the 80 % range between places. This needs the coupling `passengers`; its fares and service passed in round 8 (F3, B1).
+- *Holders go on* if H-holder passes and U1 and U2 still hold.
+- *Travel alone:* the holders are those of the record; a ticket can be repealed, but its price cannot be changed and no ticket can start before its record.
+- *Holders alone:* the player can change the price; the game reports holders and money and says that their travel is not simulated.
+- *Neither:* everything stays off.
