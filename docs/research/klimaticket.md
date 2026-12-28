@@ -1308,3 +1308,16 @@ By the rule of 18.2 **T4 is taken**: one constant, smallest error. Rises and cut
 | R3 2019 to 2023, to 2024 (+8.9, +12.0 %) | +6.6, +12.6 % | +5.3, +11.2 % | passed |
 | R4 national ticket, settled | +7.5 % | +7.5 % | passed |
 | R6, T2a | +6.5 % | +5.3 % against +7.0 % settled, 1 point allowed: failed | so the speed of the ticket itself stays |
+
+**Free cards.** Share of those entitled who hold one: Slovakia 0.33, Slovenia 0.38, Scotland 0.58, Geneva 0.95, Berlin pupils 1.00. **`q` = 0.585**; all five lie between half and twice.
+
+**Paid passes, 20 spent cases** (nine tickets of today in Austria, Germany, Hungary, Seoul, Portugal, Bari, Geneva, Prague, Graz, Linz, Innsbruck, Berlin). Error in the logarithm, case left out.
+
+| Form | `k` | `S` | Error | Within half to twice |
+|---|---|---|---|---|
+| P1 price against the spending at single fares | -8.90 | 6.42 | **0.91** | 12 of 20 |
+| P2 price against the income, times the reach | -7.02 | 3.26 | 0.96 | 12 of 20 |
+| the same share everywhere | | | 0.99 | |
+
+By the rule **P1 is taken**, but neither law knows much: a guess of the mean share is hardly worse. A spread of 6.4 means that the price hardly matters between places, which contradicts the response of the same places over time (0.6). What differs between Vienna (50 % of the adults), Germany (20 %) and Portugal (0.7 %) is what the pass covers and how good the service is, and neither price, spending nor share of public transport holds that.
+Inputs: single fares by document in `ticket7/dev`; those of Vienna, Vorarlberg, Graz 2015 and Linz 2017 are moved with consumer prices or older, Carinthia has none (mean of the capitals).
