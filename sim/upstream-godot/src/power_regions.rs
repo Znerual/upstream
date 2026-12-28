@@ -155,7 +155,7 @@ impl Campaign {
 
 #[godot_api(secondary)]
 impl UpstreamActions {
-    /// Electricity by federal state and border (`frontend/scripts/energy_regions.gd`): `available`; `states`, a list of `name`, GWh
+    /// Electricity by federal state and border (`frontend/scripts/energy_regions.gd`): `available`; `year` of the last season; `states`, a list of `name`, GWh
     /// of `demand`, `hydro`, `wind_solar`, `thermal`, `other` and `surplus` over the last four seasons, or empty with the reason
     /// `states_missing` ("seasons", "before", "after"); `first_year`, `last_year` of the record by state, `first_border_year` and `last_border_year`;
     /// `borders`, a list of `name`, `season` and `year` (net import over the last season and the last four, GWh; the list is
@@ -172,6 +172,10 @@ impl UpstreamActions {
             return d;
         };
         d.set("available", true);
+        let year = (self.campaign.as_ref())
+            .and_then(|c| c.energy_history().last())
+            .map_or(0, |mix| mix.year);
+        d.set("year", i64::from(year));
         let (first, last, border) = r.tables.years();
         d.set("first_year", i64::from(first));
         d.set("last_year", i64::from(last));

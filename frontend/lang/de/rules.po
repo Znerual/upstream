@@ -1700,10 +1700,6 @@ msgid "Snowfall from which avalanche danger closes a line"
 msgstr "Schneefall, ab dem Lawinengefahr eine Strecke sperrt"
 
 #: regions/common/explain.toml
-msgid "Days closed for avalanche danger"
-msgstr "Dauer der Sperren wegen Lawinengefahr"
-
-#: regions/common/explain.toml
 msgid "How often snow blocks a line for hours"
 msgstr "Wie oft Schnee eine Strecke für Stunden blockiert"
 
@@ -2290,6 +2286,106 @@ msgstr "Reparatur von Gebrauchsgütern"
 #: regions/common/explain.toml
 msgid "Other personal services"
 msgstr "Sonstige persönliche Dienste"
+
+#: regions/common/feature_classes.toml
+msgid "Electricity of the federal states"
+msgstr "Strom der Bundesländer"
+
+#: regions/common/feature_classes.toml
+msgid "The shares of the federal states in consumption and generation are those of the energy balance of the year. They divide the figures of the country and change nothing in the game. After the last year of the record no figure is shown, because two tests of a forecast failed."
+msgstr "Die Anteile der Bundesländer an Verbrauch und Erzeugung stammen aus der Energiebilanz des Jahres. Sie teilen die Werte des Landes auf und ändern nichts im Spiel. Nach dem letzten Jahr der Aufzeichnung wird nichts gezeigt, weil eine Prognose zwei Prüfungen nicht bestanden hat."
+
+#: regions/common/feature_classes.toml
+msgid "Statistik Austria, energy balances of the federal states"
+msgstr "Statistik Austria, Energiebilanzen der Bundesländer"
+
+#: regions/common/feature_classes.toml
+msgid "2005 to 2025"
+msgstr "2005 bis 2025"
+
+#: regions/common/feature_classes.toml
+msgid "Lines and congestion inside the country"
+msgstr "Leitungen und Engpässe im Inland"
+
+#: regions/common/feature_classes.toml
+msgid "Published figures, quoted one by one. The game has no lines between the federal states and simulates no congestion, so nothing follows from them."
+msgstr "Veröffentlichte Einzelwerte. Das Spiel kennt keine Leitungen zwischen den Bundesländern und simuliert keine Engpässe, daher folgt aus diesen Werten nichts."
+
+#: regions/common/feature_classes.toml
+msgid "Austrian Power Grid (APG), annual balances and report on the grid reserve of August 2026; Federal Ministry of Economy, Energy and Tourism (BMWET)"
+msgstr "Austrian Power Grid (APG), Jahresbilanzen und Bericht zur Netzreserve vom August 2026; Bundesministerium für Wirtschaft, Energie und Tourismus (BMWET)"
+
+#: regions/common/feature_classes.toml
+msgid "2022 to 2025"
+msgstr "2022 bis 2025"
+
+#: regions/common/feature_classes.toml
+msgid "Prices, holders and cost of the tickets as they were recorded. They change nothing in the game: no travel, no approval, no budget."
+msgstr "Preise, Zahl der Karten und Kosten der Tickets, wie sie aufgezeichnet wurden. Sie ändern nichts im Spiel: weder das Reisen noch die Zustimmung noch das Budget."
+
+#: regions/common/feature_classes.toml
+msgid "Named with every price and every count"
+msgstr "Bei jedem Preis und jeder Zählung angegeben"
+
+#: regions/common/feature_classes.toml
+msgid "2012 to 2026"
+msgstr "2012 bis 2026"
+
+#: regions/common/feature_classes.toml
+msgid "Own water of industry and power stations"
+msgstr "Eigenes Wasser von Industrie und Kraftwerken"
+
+#: regions/common/feature_classes.toml
+msgid "The volumes are those of the national statistics, and the game takes this water from rivers and wells. After the record the last year stays. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
+msgstr "Die Mengen stammen aus der österreichischen Statistik, und das Spiel entnimmt dieses Wasser aus Flüssen und Brunnen. Nach der Aufzeichnung gilt das letzte Jahr weiter. Vor 1980 und von 2003 bis 2017 sind die meisten Jahre geschätzt, und das Kühlwasser nach 2019 ist eine Untergrenze."
+
+#: regions/common/feature_classes.toml
+msgid "Statistik Austria, water use in industry; Eurostat, water abstraction; environmental statements of single works"
+msgstr "Statistik Austria, Wasserverbrauch in der Industrie; Eurostat, Wasserentnahme; Umwelterklärungen einzelner Werke"
+
+#: regions/common/feature_classes.toml
+msgid "1951 to 2024"
+msgstr "1951 bis 2024"
+
+#: regions/common/feature_classes.toml
+msgid "Avalanche danger closes a road or railway below avalanche paths when 95 mm of snow, as water, fall in three days. The limit is fitted to one railway line. In two winters it had not seen, it found the closures of one and missed those of the other. How often other lines close is therefore not known."
+msgstr "Lawinengefahr sperrt eine Straße oder Bahnstrecke unter Lawinenbahnen, wenn in drei Tagen 95 mm Schnee fallen, als Wasser gemessen. Die Grenze ist an eine einzige Bahnstrecke angepasst. Von zwei Wintern, die dafür nicht verwendet wurden, fand sie die Sperren des einen und verfehlte die des anderen. Wie oft andere Strecken gesperrt werden, ist daher nicht bekannt."
+
+#: regions/common/feature_classes.toml
+msgid "Press reports on the Arlberg railway"
+msgstr "Presseberichte über die Arlbergbahn"
+
+#: regions/common/feature_classes.toml
+msgid "closures of the Arlberg railway between 1999 and 2021"
+msgstr "Sperren der Arlbergbahn zwischen 1999 und 2021"
+
+#: regions/common/feature_classes.toml
+msgid "Each closure lasts as long as one of the recorded ones, drawn by chance."
+msgstr "Jede Sperre dauert so lange wie eine der aufgezeichneten, zufällig gezogen."
+
+#: regions/common/feature_classes.toml
+msgid "World food price spikes"
+msgstr "Preissprünge bei Lebensmitteln am Weltmarkt"
+
+#: regions/common/feature_classes.toml
+msgid "After the record a spike of the import prices comes with the frequency of the record. Nothing in the game causes it."
+msgstr "Nach der Aufzeichnung kommt ein Sprung der Importpreise so häufig wie in der Aufzeichnung. Nichts im Spiel verursacht ihn."
+
+#: regions/common/feature_classes.toml
+msgid "FAOSTAT, import values of Austria"
+msgstr "FAOSTAT, Importwerte Österreichs"
+
+#: regions/common/feature_classes.toml
+msgid "episodes of high import prices between 1961 and 2024"
+msgstr "Phasen hoher Importpreise zwischen 1961 und 2024"
+
+#: regions/common/feature_classes.toml
+msgid "% a year"
+msgstr "% pro Jahr"
+
+#: regions/common/feature_classes.toml
+msgid "The chance is drawn once for a campaign, the year and the size of a spike for each spike."
+msgstr "Die Wahrscheinlichkeit wird einmal je Kampagne gezogen, Jahr und Größe für jeden Sprung einzeln."
 
 #: regions/common/food.toml
 msgid "Cereals"

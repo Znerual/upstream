@@ -1555,6 +1555,46 @@ msgstr "{1}{2} ({3} bis {4}) {5}"
 msgid "The axis does not start at zero."
 msgstr "Die Achse beginnt nicht bei null."
 
+#: frontend/scripts/class_mark.gd
+msgid "From the record"
+msgstr "Aus den Aufzeichnungen"
+
+#: frontend/scripts/class_mark.gd
+msgid "Untested range"
+msgstr "Ungeprüfte Spanne"
+
+#: frontend/scripts/class_mark.gd
+msgid "A record, shown without a model behind it. It changes nothing in the game."
+msgstr "Eine Aufzeichnung ohne Modell dahinter. Sie ändert nichts im Spiel."
+
+#: frontend/scripts/class_mark.gd
+msgid "A record without a model behind it. The game works with these figures as they are."
+msgstr "Eine Aufzeichnung ohne Modell dahinter. Das Spiel rechnet mit diesen Werten, wie sie sind."
+
+#: frontend/scripts/class_mark.gd
+msgid "The game assumes a value between %s and %s %s, from %d comparable cases. No test on unseen data has confirmed it."
+msgstr "Das Spiel nimmt einen Wert zwischen {1} und {2} {3|days=Tagen|% a year=% pro Jahr} an, aus {4} vergleichbaren Fällen. Keine Prüfung an ungesehenen Daten hat ihn bestätigt."
+
+#: frontend/scripts/class_mark.gd
+msgid "The comparable cases lie between %s and %s %s; there are %d of them. No test on unseen data has confirmed the range, and it changes nothing in the game."
+msgstr "Die vergleichbaren Fälle liegen zwischen {1} und {2} {3|days=Tagen|% a year=% pro Jahr}; ihre Zahl ist {4}. Keine Prüfung an ungesehenen Daten hat die Spanne bestätigt, und sie ändert nichts im Spiel."
+
+#: frontend/scripts/class_mark.gd
+msgid "Years of the record: %s."
+msgstr "Jahre der Aufzeichnung: {1}."
+
+#: frontend/scripts/class_mark.gd
+msgid "Cases: %d %s."
+msgstr "Fälle: {1} {2}."
+
+#: frontend/scripts/class_mark.gd
+msgid "Source: %s."
+msgstr "Quelle: {1}."
+
+#: frontend/scripts/class_mark.gd
+msgid "Click: cases and source"
+msgstr "Klick: Fälle und Quelle"
+
 #: frontend/scripts/climate_panel.gd
 msgid "Year"
 msgstr "Jahr"
@@ -3192,6 +3232,14 @@ msgid "Balance"
 msgstr "Bilanz"
 
 #: frontend/scripts/energy_regions.gd
+msgid "The 380 kV line from St. Peter to the Tauern substation is 128 km long and cost about 1,000 million EUR. It has been in full service since April 2025 and closed a gap in the 380 kV ring (APG, BMWET)."
+msgstr "Die 380-kV-Leitung von St. Peter zum Umspannwerk Tauern ist 128 km lang und hat rund 1.000 Mio. EUR gekostet. Sie ist seit April 2025 voll in Betrieb und hat eine Lücke im 380-kV-Ring geschlossen (APG, BMWET)."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Congestion on the lines inside the country is not simulated: power plants were redispatched on 237 days in 2022 and on 215 days in 2025, at a cost of 94 and 87 million EUR, and in 2025 the largest part was called by German operators (APG)."
+msgstr "Engpässe auf den Leitungen im Inland werden nicht simuliert: An 237 Tagen im Jahr 2022 und an 215 Tagen im Jahr 2025 wurde der Einsatz von Kraftwerken geändert (Redispatch), was 94 und 87 Mio. EUR kostete, und 2025 riefen deutsche Netzbetreiber den größten Teil davon ab (APG)."
+
+#: frontend/scripts/energy_regions.gd
 msgid "Electricity balance by federal state"
 msgstr "Strombilanz nach Bundesland"
 
@@ -3246,6 +3294,10 @@ msgstr "Vier Jahreszeiten"
 #: frontend/scripts/energy_regions.gd
 msgid "Net flow in GWh, plus into the country, minus out of it. Gases of the steelworks are not counted as import here. An estimate: in the years up to %d a season is about 290 GWh off at each border, later more. Single hours, full lines and the flow between states are not simulated."
 msgstr "Nettofluss in GWh, plus ins Land, minus aus dem Land. Strom aus Gasen der Stahlwerke zählt hier nicht als Import. Eine Schätzung: In den Jahren bis {1} liegt eine Jahreszeit an jeder Grenze um etwa 290 GWh daneben, später um mehr. Einzelne Stunden, volle Leitungen und der Fluss zwischen Bundesländern werden nicht simuliert."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Lines inside the country"
+msgstr "Leitungen im Inland"
 
 #: frontend/scripts/energy_regions.gd
 msgid "+%s GWh"
@@ -7632,6 +7684,10 @@ msgid "This is a year of the record: its output already holds what really happen
 msgstr "Dieses Jahr gehört zu den Aufzeichnungen: Seine Wirtschaftsleistung enthält schon, was wirklich geschah, und diese Sperren ändern nichts."
 
 #: frontend/scripts/transport_map.gd
+msgid "avalanche danger"
+msgstr "Lawinengefahr"
+
+#: frontend/scripts/transport_map.gd
 msgid "Road"
 msgstr "Straße"
 
@@ -7674,10 +7730,6 @@ msgstr "strenge Kälte"
 #: frontend/scripts/transport_map.gd
 msgid "worn line"
 msgstr "schlechter Zustand der Strecke"
-
-#: frontend/scripts/transport_map.gd
-msgid "avalanche danger"
-msgstr "Lawinengefahr"
 
 #: frontend/scripts/transport_map.gd
 msgid "Flood"
@@ -7786,6 +7838,10 @@ msgstr "Einige Tage langsamer"
 #: frontend/scripts/transport_map.gd
 msgid "More freight through detours"
 msgstr "Mehr Fracht durch Umwege"
+
+#: frontend/scripts/transport_map.gd
+msgid "Days closed for avalanche danger"
+msgstr "Dauer der Sperren wegen Lawinengefahr"
 
 #: frontend/scripts/transport_map.gd
 msgid "All lines open this season"

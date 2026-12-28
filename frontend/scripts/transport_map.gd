@@ -18,11 +18,14 @@ const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
 const TravelMap := preload("res://scripts/travel_map.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 
 const TITLE := "Transport"
 const TOOLTIP := "Roads, railways and the Danube as lines between places, the lines closed or slowed this season with cause and days, and the detours of the freight. Other readings show the load and the condition of the lines."
 const NOTE := "A graph of corridors, not the real network. Which line closes is drawn by chance from weather and exposure: no claim that a given storm closes a given line."
 const RECORD := "This is a year of the record: its output already holds what really happened, and these closures change nothing."
+## The cause whose days closed are drawn from an untested range (docs/design/avalanche-closures.md).
+const DANGER := "avalanche danger"
 const MODE_NAMES := {"road": "Road", "rail": "Railway", "water": "Danube"}
 ## Sentences by mode, with the names of the two places.
 const LINK_NAMES := {"road": "Road %s – %s", "rail": "Railway %s – %s", "water": "Danube %s – %s"}
@@ -343,6 +346,8 @@ func _fill(data: Dictionary, detours: Dictionary) -> void:
 		_keys(data, closed, detours)
 		if _listed:
 			_list(closed, slowed)
+		if closed.any(func(x): return x[1]["cause"] == DANGER):
+			_danger_mark()
 		for text in hindered_texts(data):
 			Style.text(_body, text, "small", true)
 		var snow := snowfall_text(data)
@@ -389,6 +394,15 @@ func _list(closed: Array, slowed: Array) -> void:
 		_row(x[0], slowed_text(x[1]), "slow")
 	if slowed.size() > ROWS:
 		Style.text(_body, "More slow lines on the map: %d" % (slowed.size() - ROWS), "small")
+
+
+## The class of the days closed for avalanche danger, below the key and the list.
+func _danger_mark() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", Style.SPACE_2)
+	_body.add_child(row)
+	Style.text(row, "Days closed for avalanche danger", "small").size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ClassMark.add(row, "snow_closures")
 
 
 func _row(l: Dictionary, text: String, kind: String) -> void:

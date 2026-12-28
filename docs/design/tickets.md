@@ -1,6 +1,6 @@
 # Tickets: what they should do in play
 
-Status (2026-12-28): options for the owner, nothing built from this document. Record: `docs/research/klimaticket.md` (sections 1 to 19 in
+Status (2026-12-28): decided 2026-12-28 by the coordinator on the owner's mandate: option (c), section 8. Built: the mark on the history. Record: `docs/research/klimaticket.md` (sections 1 to 19 in
 main; section 20, the ninth round, on the branch `game/ticket-travel-9`, final report pending). Classes A, B and C: `feature-classes.md`.
 
 ## 1. Link to water
@@ -50,7 +50,7 @@ The federation's net cost of both kinds was 367 million EUR in 2024 (627 less 26
 
 The Court of Audit (report 2025/38, as used in `klimaticket.md`) gives other figures for the national ticket in 2024: an expense of 426
 million EUR, of which 244.05 paid by holders and 181.95 by the federation. The two sources do not agree; they may differ in the
-accounting basis, which was not checked. One of them must be chosen before building.
+accounting basis, which was not checked. The Budgetdienst was chosen (section 8), and the text names the difference.
 
 What each state adds from its own budget: to be compiled, from the accounts of the states (Rechnungsabschlüsse). A yearly figure by
 state was not found.
@@ -119,14 +119,19 @@ Recommended: (c), with the holders of the ninth round if its final report confir
 text in the ticket view. Option (b) stays closed until the data of `klimaticket.md`, section 19.10, are obtained. No further round on tickets before
 open work on water is done.
 
-## 8. Questions for the owner
+## 8. Decisions
 
-1. Which option: (a), (b), (c), or (c) with the payment lines as text? Recommended: (c) with the payment lines.
-2. Should the holders law go on when its final report confirms the result? Recommended: yes, with the note that a cut of the national ticket is untested.
-3. Which account is used for 2024, the Budgetdienst or the Court of Audit? Recommended: the Budgetdienst, because it covers both kinds of ticket and the years 2025 and 2026; the difference is named.
-4. May the travel effect be shown as a sentence with its interval, without acting? Recommended: yes.
-5. Should a ticket change approval? Recommended: no, there is no tested link and the player does not pay for it.
-6. Will the owner ask for the data of section 19.10 (holders by state and month, travel diaries, quarterly railway travel)? Recommended: only if tickets matter to the owner for their own sake.
+The owner left the questions of this document to the coordinator, with one priority: accuracy of the simulation first, the game second.
+Each answer below was decided 2026-12-28 by the coordinator on the owner's mandate.
+
+1. **Option (c), record and history only**, with the payment lines of the federation as text. The link to water is weak, and the effect on travel is not proven.
+2. **The holders law stays** if the final report of the ninth round confirms it, with the note that a cut of the national ticket is untested.
+3. **The Budgetdienst of the parliament is the source** of the payment lines, because it covers both kinds of ticket and the years 2025 and 2026. The text names the difference to the Court of Audit.
+4. **The travel effect is a sentence with its interval** and does not act.
+5. **A ticket changes no approval.** No tested link exists, and the player does not pay for it.
+6. **No data requests are sent.**
+
+The history carries the mark "From the record". The payment lines and the sentence on travel wait for the merge of `game/ticket-travel-9`, which changes the same views.
 
 ## 9. What would be built first
 

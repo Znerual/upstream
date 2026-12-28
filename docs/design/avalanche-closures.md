@@ -1,6 +1,6 @@
 # Closures of roads and railways by avalanche danger
 
-Status (2026-12-28): options for the owner, nothing built from this document. Record: `docs/research/avalanche.md`, sections 28 to 33 in main;
+Status (2026-12-28): decided 2026-12-28 by the coordinator on the owner's mandate: option (a), section 7. Built: the mark on the present rule. Record: `docs/research/avalanche.md`, sections 28 to 33 in main;
 sections 34 to 39 (rounds 14 and 15) on the branch `game/avalanche-15`, final report pending. Closures in the transport model:
 `docs/research/transport.md`, sections 10 and 18 to 21. Classes A, B and C: `feature-classes.md`.
 
@@ -12,7 +12,7 @@ sections 34 to 39 (rounds 14 and 15) on the branch `game/avalanche-15`, final re
 | Damages near roads | passed on Norwegian roads, area 0.876 against 0.822 | A, pending |
 | Danger level | passed: same level on 62.5 against 58.6 % of 2,975 region days in Austria, 61.8 against 50.3 % in Norway | A, pending |
 | Closures by day | order of the days and total number met in Norway and British Columbia; the number by valley failed in Norway (0.653, 0.80 asked), the spread of the winters in British Columbia (3 of 5 winters, 4 asked) | not A |
-| Closures in the game today | 95 mm of snowfall in three days on 25 mm of old snow, lines below mapped paths; closed 0.6 to 5 days | fitted to the frequency of one railway line; behaves like C without a label |
+| Closures in the game today | 95 mm of snowfall in three days on 25 mm of old snow, lines below mapped paths; closed 0.6 to 5 days | fitted to the frequency of one railway line; class C, labelled since 2026-12-28 |
 
 Section 34 of the record explains why a forecast by day is the wrong aim: even the true law would find about 40 % of the closures, with about 60 % of its alarms
 false. A closure is a decision of people under a danger. It is a risk that belongs to a valley and a winter, and not a date that can be foretold.
@@ -122,15 +122,20 @@ avalanche damages the works whether or not the road is open. A closure protects 
 
 Recommended: (a), replacing the 95 mm rule after the record, with recorded closures at their dates before. Until (a) is built, the present rule gets the label.
 
-## 7. Questions for the owner
+## 7. Decisions
 
-1. Which option? Recommended: (a).
-2. Should the present 95 mm rule carry the mark "Untested range" until then? Recommended: yes.
-3. May the Arlberg rate serve as the reference for all lines, with a factor for each valley drawn widely? Recommended: yes, if the factor's range comes from the stretches of Vorarlberg and is shown.
-4. Do road and railway of a valley close together? Recommended: yes on the same day, with separate lengths.
-5. Should the player ever order a closure? Recommended: no.
-6. Will the owner ask the state road departments of Vorarlberg and Tyrol, ASFINAG and ÖBB-Infrastruktur for closure logs? Recommended: yes, one letter each; this is the only way to class A in Austria.
-7. Which season is allowed? Recommended: November to April, as in the records.
+The owner left the questions of this document to the coordinator, with one priority: accuracy of the simulation first, the game second.
+Each answer below was decided 2026-12-28 by the coordinator on the owner's mandate.
+
+1. **Option (a): a closure risk by valley and winter** from the tested danger level.
+2. **The present 95 mm rule carries the mark "Untested range" until then.** Built on 2026-12-28: tab "Trade" of the Economy window and map layer "Transport". The rule itself is unchanged.
+3. **The Arlberg rate is the reference**, with a factor for each valley, drawn widely and shown, if the range of the factor comes from the stretches of Vorarlberg.
+4. **Road and railway of a valley close on the same day**, with separate lengths.
+5. **The player never orders a closure.**
+6. **No data requests are sent.** The feature therefore stays class C until closure logs become open.
+7. **The season is November to April**, as in the records.
+
+The risk itself is not built yet: the branch `game/avalanche-15` changes the same code and comes first.
 
 ## 8. What would be built first
 

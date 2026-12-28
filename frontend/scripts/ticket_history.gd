@@ -6,6 +6,7 @@ extends RefCounted
 ## its source.
 
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 
 const TITLE := "Tickets of the record"
 const NO_EFFECT := "The game does not simulate an effect of these tickets on travel, because the model for it failed its tests."
@@ -65,6 +66,7 @@ static func fill(economy, body: Control) -> void:
 	var title: Control = economy._line(body)
 	title.name = "TicketHistory"
 	Style.text(title, TITLE, "title").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ClassMark.add(title, "ticket_history")
 	economy._why(title, "ticket_history")
 	Style.text(body, NO_EFFECT, "body", true)
 	if list.is_empty():

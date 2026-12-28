@@ -1,0 +1,105 @@
+# Features of class B and C (docs/design/feature-classes.md): what the game shows from a record, and what it draws from a range that no test
+# has confirmed. A feature that passed a test on unseen data (class A) has no entry and no mark. One [[feature]] per feature; the mark
+# beside a figure (frontend/scripts/class_mark.gd) takes its text from here. sim/upstream-godot/src/feature_classes.rs reads the table
+# and holds its rules as tests: at least five cases for a feature of class C that acts, a mark in every view named here, sources that exist.
+#
+#   id          name of the feature in the scripts
+#   class       "B": a record without a model behind it. "C": a range from comparable cases, not confirmed by a test
+#   name        words for the player
+#   what        what the figure is and what it does in the game (whole sentences)
+#   source      where it comes from, for the player
+#   acts        whether the game works with it (true) or only shows it (false)
+#   years       class B: the years of the record
+#   cases       class C: number of independent comparable cases; cases_are: what they are
+#   range, unit class C: smallest and largest value
+#   draw        class C: how a value is chosen
+#   doc         page with the details
+#   entry       entry of the validation log
+#   views       scripts of the frontend that carry the mark
+#   pending     instead of views: the branch that brings the mark (no mark in the game until then)
+#
+# Not here: single constants with the status `estimated` (the rule covers features), and heat pumps after the record, whose diffusion passed
+# its test (validation entry 2026-12-28-09): class A.
+
+[[feature]]
+id = "power_states"
+class = "B"
+name = "Electricity of the federal states"
+what = "The shares of the federal states in consumption and generation are those of the energy balance of the year. They divide the figures of the country and change nothing in the game. After the last year of the record no figure is shown, because two tests of a forecast failed."
+source = "Statistik Austria, energy balances of the federal states"
+acts = false
+years = "2005 to 2025"
+doc = "docs/modules/power.md"
+entry = "2026-12-28-12-electricity-of-the-nine-regions-third-round-borders-by-seaso.md"
+views = ["energy_regions.gd"]
+
+[[feature]]
+id = "grid_history"
+class = "B"
+name = "Lines and congestion inside the country"
+what = "Published figures, quoted one by one. The game has no lines between the federal states and simulates no congestion, so nothing follows from them."
+source = "Austrian Power Grid (APG), annual balances and report on the grid reserve of August 2026; Federal Ministry of Economy, Energy and Tourism (BMWET)"
+acts = false
+years = "2022 to 2025"
+doc = "docs/modules/power.md"
+entry = "2026-12-27-21-electricity-grid-second-round-border-met-internal-lines-and.md"
+views = ["energy_regions.gd"]
+
+[[feature]]
+id = "ticket_history"
+class = "B"
+name = "Tickets of the record"
+what = "Prices, holders and cost of the tickets as they were recorded. They change nothing in the game: no travel, no approval, no budget."
+source = "Named with every price and every count"
+acts = false
+years = "2012 to 2026"
+doc = "docs/modules/economy.md"
+entry = "2026-12-28-05-tickets-and-railway-travel-seventh-round-two-laws-and-a-slow.md"
+views = ["ticket_history.gd"]
+
+[[feature]]
+id = "works_water"
+class = "B"
+name = "Own water of industry and power stations"
+what = "The volumes are those of the national statistics, and the game takes this water from rivers and wells. After the record the last year stays. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
+source = "Statistik Austria, water use in industry; Eurostat, water abstraction; environmental statements of single works"
+acts = true
+years = "1951 to 2024"
+doc = "docs/modules/water-use.md"
+entry = "2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md"
+views = ["action_panels.gd"]
+
+[[feature]]
+id = "snow_closures"
+class = "C"
+name = "Days closed for avalanche danger"
+what = "Avalanche danger closes a road or railway below avalanche paths when 95 mm of snow, as water, fall in three days. The limit is fitted to one railway line. In two winters it had not seen, it found the closures of one and missed those of the other. How often other lines close is therefore not known."
+source = "Press reports on the Arlberg railway"
+acts = true
+cases = 8
+cases_are = "closures of the Arlberg railway between 1999 and 2021"
+range = [0.6, 5.0]
+unit = "days"
+draw = "Each closure lasts as long as one of the recorded ones, drawn by chance."
+doc = "docs/design/avalanche-closures.md"
+entry = "2026-12-25-64-snow-slows-the-lines-and-avalanche-danger-closes-them.md"
+views = ["trade_transport.gd", "transport_map.gd"]
+
+# The game still draws with the frequency of the years (6 of 64) and the mean size. The branch named below brings the scenario card with
+# this range (decision of 2026-12-28, docs/design/food-price-spikes.md) and the mark.
+[[feature]]
+id = "food_spikes"
+class = "C"
+name = "World food price spikes"
+what = "After the record a spike of the import prices comes with the frequency of the record. Nothing in the game causes it."
+source = "FAOSTAT, import values of Austria"
+acts = true
+cases = 5
+cases_are = "episodes of high import prices between 1961 and 2024"
+range = [3.9, 14.0]
+unit = "% a year"
+draw = "The chance is drawn once for a campaign, the year and the size of a spike for each spike."
+doc = "docs/design/food-price-spikes.md"
+entry = "2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md"
+views = []
+pending = "game/water-demand-links-2"
