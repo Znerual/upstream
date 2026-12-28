@@ -28,7 +28,7 @@ const STATE_SCOPE := "A ticket of a state is valid only inside it. Who has the n
 const STATE_EFFECT := "The record does not prove that these tickets make people travel more: after the price cut of 2012 Vienna had 1.4 % more passengers than other causes explain, but anything from 2.4 % less to 5.6 % more fits the record."
 const STATE_BEYOND := "Below %.0f EUR a year, in prices of 2020, no ticket of a state was ever sold. These figures lie outside all evidence from Austria: read the direction, not the amount."
 const STATE_EVIDENCE := "How the simulation reacts to a price below the record follows eight cities and states where a price was cut. The range from half to twice had one test on new figures, the free ticket for pupils in Berlin in 2019: the count was twice the prediction, just outside the range. One case is too few for a verdict. These tickets are an optional part of the simulation."
-const MONEY := "This money is only reported: no purse of the game pays or receives it."
+const MONEY := "This money is only reported: no purse of the game pays or receives it. So a ticket does not change anybody's approval either."
 const EVIDENCE := "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test."
 const HOLDERS := "Holders are counted ones up to the last count. The simulation gives only what your own price or date changes. For a ticket that comes before its record there is no count: the simulation gives a range from half to twice its figure, and chance decides where in it the number falls."
 ## A game without the travel of persons (`travel` false): the holders and what they pay, and why there is no more.

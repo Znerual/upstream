@@ -289,6 +289,28 @@ fn every_state_has_a_law_and_only_with_the_switch() {
     assert!(test_config().with_state_tickets(&bad).is_err());
 }
 
+/// No budget of the game pays a ticket, so a free one pleases nobody; the groups still take sides when the law is made.
+#[test]
+fn a_ticket_does_not_move_the_approval() {
+    let cfg = config(true);
+    let ticket = |k: PolicyKind| matches!(k, PolicyKind::NationalTicket | PolicyKind::StateTicket);
+    let mut st = crate::state::CountryState::new(&cfg, 1);
+    let before = crate::policy::stances(&cfg, &st);
+    let mut free = 0;
+    for ps in &mut st.policies {
+        let def = cfg.policy(&ps.id).unwrap();
+        if ticket(def.kind) {
+            ps.level = 0.0;
+            free += 1;
+            assert!(!crate::policy::stance_points(def, 0.0, None).is_empty());
+        } else {
+            assert!(def.approval, "{}", def.id);
+        }
+    }
+    assert_eq!(free, 10);
+    assert_eq!(crate::policy::stances(&cfg, &st), before);
+}
+
 #[test]
 fn every_law_comes_with_its_record() {
     let cfg = config(true);

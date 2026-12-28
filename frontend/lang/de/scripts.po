@@ -6856,8 +6856,8 @@ msgid "How the simulation reacts to a price below the record follows eight citie
 msgstr "Wie die Simulation auf einen Preis unter dem echten reagiert, folgt acht Städten und Ländern, in denen ein Preis gesenkt wurde. Für die Spanne von der Hälfte bis zum Doppelten gab es einen Test an neuen Zahlen, die kostenlose Schülerkarte in Berlin von 2019: Gezählt wurden doppelt so viele wie vorhergesagt, knapp außerhalb der Spanne. Ein Fall ist zu wenig für ein Urteil. Diese Karten sind ein wählbarer Teil der Simulation."
 
 #: frontend/scripts/tickets.gd
-msgid "This money is only reported: no purse of the game pays or receives it."
-msgstr "Dieses Geld wird nur ausgewiesen: Keine Kasse im Spiel zahlt oder bekommt es."
+msgid "This money is only reported: no purse of the game pays or receives it. So a ticket does not change anybody's approval either."
+msgstr "Dieses Geld wird nur ausgewiesen: Keine Kasse im Spiel zahlt oder bekommt es. Darum ändert ein Ticket auch an der Zustimmung von niemandem etwas."
 
 #: frontend/scripts/tickets.gd
 msgid "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test."

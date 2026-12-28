@@ -19,6 +19,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = [{ group = "rural", weight = 3.0 }]
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 
@@ -46,6 +47,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 
@@ -73,6 +75,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 
@@ -100,6 +103,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 
@@ -127,6 +131,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 
@@ -154,6 +159,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 
@@ -181,6 +187,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 
@@ -208,6 +215,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 
@@ -235,6 +243,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 4.0 }, { group = "environmentalists", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Court of Audit 2025/38, table 9, and the prices of the transport associations (docs/research/klimaticket.md, section 13.5). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 

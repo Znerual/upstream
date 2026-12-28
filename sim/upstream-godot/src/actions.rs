@@ -2461,6 +2461,11 @@ impl Campaign {
         };
         let now = policy::stance_points(def, ps.level, ps.choice.as_deref());
         let next = policy::stance_points(def, level, choice);
+        let (now, next) = if def.approval {
+            (now, next)
+        } else {
+            Default::default()
+        };
         let mut groups: Vec<String> = now.iter().chain(&next).map(|s| s.0.clone()).collect();
         groups.dedup();
         let mut out: Vec<(String, f64)> = Vec::new();

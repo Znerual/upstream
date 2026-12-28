@@ -380,7 +380,7 @@ A view must say:
 - The response to a price below the recorded one has the spread 0.601 for both kinds of ticket (`cut_spread`), above it 2.99. No national ticket is among the tested cuts.
 - A ticket cannot be passed before its record begins (`tickets::refused`, with and without the travel), so the range of a ticket without a count does not appear in a game any more.
 - The laws are offered only if the package has the record (`Config::offer_tickets` after `Economy2::attach`). A save from before them gets them at the recorded price with its next season.
-- The sides of the groups act on the approval as for every law, also while the law follows its record.
+- `approval = false` in the ten laws (`PolicyDef::approval`): the groups take sides when the law is made (votes, camps, political capital), but a ticket in force moves nobody's approval, because no budget of the game pays it.
 
 **National ticket** (`[tickets]` in `passengers.toml`, **off**, needs the coupling; method, tests and limits: `docs/research/klimaticket.md`). The law `national_ticket` has its price as level, 0 to 2,500 EUR a year in prices of 2020; 2,510 means no ticket.
 It is offered only with the switch (law window, "Public transport"). The recorded ticket comes into force by itself in winter 2022 and follows the recorded prices until the player changes it; a campaign that begins later has it from the start. The other camps neither propose nor repeal it.

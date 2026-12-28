@@ -724,6 +724,7 @@ compliance_floor = 1.0
 effect_scale = 1.0
 supporters = []
 opponents = [{ group = "households", weight = 12.0 }, { group = "environmentalists", weight = 20.0 }, { group = "rural", weight = 6.0 }]
+approval = false  # A cheap ticket would please people for free: no budget of the game pays it (docs/research/klimaticket.md, section 20.4)
 status = "estimated"
 source = "Klimaticket Oesterreich, from 26 October 2021 (docs/research/klimaticket.md). Range of the price: decision of the project owner. No source for the sides of the groups, the political capital and the delay: game design. Money is reported and not booked."
 

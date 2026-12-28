@@ -272,9 +272,17 @@ pub struct PolicyDef {
     pub supporters: Vec<Stance>,
     #[serde(default)]
     pub opponents: Vec<Stance>,
+    /// Whether the law in force moves the approval of these groups. Without it they only take sides when the law is made: for a law whose
+    /// cost no budget of the game pays.
+    #[serde(default = "yes")]
+    pub approval: bool,
     pub display: PolicyDisplay,
     pub status: Status,
     pub source: String,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

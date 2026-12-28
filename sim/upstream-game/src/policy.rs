@@ -73,7 +73,7 @@ pub fn stance_points(def: &PolicyDef, level: f64, choice: Option<&str>) -> Vec<(
 pub fn stances(cfg: &Config, st: &CountryState) -> Vec<StanceTerm> {
     let mut out = Vec::new();
     for ps in &st.policies {
-        let Some(def) = cfg.policy(&ps.id) else {
+        let Some(def) = cfg.policy(&ps.id).filter(|def| def.approval) else {
             continue;
         };
         for (g, pts) in stance_points(def, ps.level, ps.choice.as_deref()) {
