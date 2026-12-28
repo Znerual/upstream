@@ -299,7 +299,8 @@ The cooling water after 2019 is a lower bound: one plant with about 350 million 
 **Allocation.** A day runs in two steps: first the claims of towns and farms as before, then the works take from what is left.
 
 - Wells give the recorded share of a place; the river gives the rest and stands in for wells that cannot deliver (most works' wells take bank filtrate).
-- The environmental flow and the pumping quota of the player's laws act. No tariff acts, because no works pays one for its own water.
+- The environmental flow of the player's laws acts on the river. The groundwater quota cuts the well part of a permit and leaves river water alone; a works on wells
+  loses as large a share as a town. No tariff acts, because no works pays one for its own water.
 - A place takes at most `max_river_share` = 0.5 of yesterday's flow of its reach (estimate). The step is one day, and taking the whole flow of yesterday would make small rivers oscillate.
 - 3 % (industry) and 1.5 % (cooling) are used up; the rest returns to the river of the same unit the next day. The return temperature is not simulated.
 

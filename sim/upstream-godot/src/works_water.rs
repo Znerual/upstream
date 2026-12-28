@@ -163,10 +163,12 @@ impl WorksTable {
                 } else {
                     1.0
                 };
-            let permit = m3d.max(recorded)
-                * params.water.permit_headroom
-                * if governed { permit_scale } else { 1.0 };
-            let wells = (1.0 - p.river_share) * m3d;
+            // The quota is one for groundwater: it cuts the part of the permit that the wells give.
+            let quota = if governed { permit_scale } else { 1.0 };
+            let licensed = m3d.max(recorded) * params.water.permit_headroom;
+            let from_wells = 1.0 - p.river_share;
+            let permit = licensed * (p.river_share + from_wells * quota);
+            let wells = from_wells * m3d.min(licensed * quota);
             match demands
                 .iter_mut()
                 .find(|d| d.unit == p.unit && d.sector == p.sector)
@@ -314,6 +316,30 @@ mod tests {
         let own = by_unit(season, |u| u == 0);
         assert_eq!(own.len(), 1);
         assert_eq!(own[0].requested_m3[1], 0.0);
+    }
+
+    /// The groundwater quota cuts what wells give and leaves the water from the river.
+    #[test]
+    fn the_quota_of_groundwater_spares_the_river() {
+        let head = "unit,sector,name,river_share,consumptive,y2000\n";
+        let table =
+            format!("{head}0,industry,Cooling,1.0,0.0,1000\n1,industry,Wells,0.0,0.0,1000\n");
+        let t = WorksTable::parse(&table, 2).unwrap();
+        let p =
+            ActionParams::from_toml(include_str!("../../../regions/common/actions.toml")).unwrap();
+        let mut w = WorksSystem::new(0.5);
+        t.open_season(&mut w, 2000.0, ([1.0, 1.0], 0.5), &p, &[10.0, 10.0], |_| {
+            true
+        });
+        let law = upstream_sim::water_use::allocate::Law {
+            model: upstream_sim::water_use::allocate::Model::Proportional,
+            enforce_permits: true,
+            env_flow: upstream_sim::water_use::allocate::EnvFlow::Off,
+        };
+        w.day(&[1e6, 1e6], &[1e6, 1e6], &law);
+        assert!((w.season()[0].delivered_m3 - 1000.0).abs() < 1e-9);
+        let wells = 1000.0 * p.water.permit_headroom * 0.5;
+        assert!((w.season()[1].delivered_m3 - wells).abs() < 1e-9);
     }
 
     #[test]
