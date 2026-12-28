@@ -28,10 +28,10 @@ digest() { sha256sum | cut -c1-40; }
 # whole FOLDER: the files of the entry are those that were written, no more and no fewer.
 whole() {
     [[ -f "$1/sums" ]] && (cd "$1" && sha256sum --check --status --strict sums 2> /dev/null &&
-        [[ "$(find . -type f ! -name used ! -name commits ! -path ./sums | wc -l)" == "$(wc -l < sums)" ]])
+        [[ "$(find . -type f ! -name used ! -name commits ! -path './sums*' | wc -l)" == "$(wc -l < sums)" ]])
 }
 # seal FOLDER: writes the checksums of its files.
-seal() { (cd "$1" && find . -type f ! -name used ! -name commits ! -path ./sums -print0 | sort -z | xargs -0 sha256sum > sums.new && mv sums.new sums) && touch "$1/used"; }
+seal() { (cd "$1" && find . -type f ! -name used ! -name commits ! -path './sums*' -print0 | sort -z | xargs -0 sha256sum > sums.new && mv sums.new sums) && touch "$1/used"; }
 # discard FOLDER: out of its place first, so that nobody finds half of it.
 discard() { local to; to="$(mktemp -d "$store/tmp/old.XXXXXX")" && mv "$1" "$to/" && rm -rf "$to"; }
 # locked NAME COMMAND...: the command under this lock of the store; says when it had to wait for another process.
@@ -148,8 +148,10 @@ build_tree() {
     file="$target/$made_in/$1"
     list="$(mktemp)"
     listed_tree "$1" "$list.paths" | cut -f2 > "$list"
-    # The files that cargo says it has read, one a line, without the program itself.
-    path="$(sed -e 's/^[^:]*: *//' -e 's/\\ /\x01/g' "$file.d" | tr ' ' '\n' | tr '\001' ' ' | grep . | while IFS= read -r path; do realpath -ms --relative-to="$root" "$path"; done | sort -u | grep -vxFf "$list")"
+    # The files that cargo says it has read, one a line, without the program itself, and without what the build script of a crate of the
+    # repository has made: it is made of files that the script names to cargo, and these are in the list too.
+    path="$(sed -e 's/^[^:]*: *//' -e 's/\\ /\x01/g' "$file.d" | tr ' ' '\n' | tr '\001' ' ' | grep . | grep -vE "^$target/release/build/upstream-[a-z]+-[0-9a-f]+/out/" |
+        while IFS= read -r path; do realpath -ms --relative-to="$root" "$path"; done | sort -u | grep -vxFf "$list")"
     if [[ -n "$path" ]]; then
         echo "not kept: the program is made of files outside its key: $(head -3 <<< "$path" | paste -sd' ')"
     elif [[ -n "$(cd "$root" && find Cargo.toml Cargo.lock .cargo regions sim -newercm "$began" -print -quit)" || "$(sources_tree "$1")" != "$2" ]]; then

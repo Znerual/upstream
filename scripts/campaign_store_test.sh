@@ -152,8 +152,8 @@ opened() { # opened PROGRAM ARGUMENTS...
     printf '#!/usr/bin/env bash\nexec strace -f -qq -e trace=open,openat,openat2,creat,execve -o %q %q "$@"\n' "$work/$1.trace" "$program_file" > "$work/traced"
     chmod +x "$work/traced"
     program_file="$work/traced" start_run "$package" "$tables" "$work/opened-$1" "$work/opened-records" || { bad "opened: $1 fails"; return; }
-    others="$(grep -v ENOENT "$work/$1.trace" | grep -oE '"/[^"]*"' | tr -d '"' | sort -u |
-        grep -vE "^($(realpath "$package")/|$(realpath "$tables")/|$work/|${TMPDIR:-/tmp}/save-check-[0-9]+\.upsave|/(lib|lib64|usr/lib|usr/bin|usr/share/locale|proc|sys|dev)/|/etc/ld\.so\.|/usr/bin/|/bin/)")"
+    others="$(grep -v ENOENT "$work/$1.trace" | sed -nE 's/^[0-9]+ +[a-z0-9]+\((AT_FDCWD, )?"([^"]*)".*/\2/p' | sort -u |
+        grep -E "^(/|\.\./)" | grep -vE "^($(realpath "$package")(/|$)|$(realpath "$tables")(/|$)|$work/|${TMPDIR:-/tmp}/save-check-[0-9]+\.upsave|/(lib|lib64|usr/lib|usr/bin|usr/share/locale|proc|sys|dev)/|/etc/ld\.so\.|/usr/bin/|/bin/)")"
     if [[ -z "$others" && -s "$work/$1.trace" ]]; then ok "opened: $1 reads nothing outside its key"; else bad "opened by $1 outside its key: $others"; fi
 }
 if command -v strace > /dev/null; then
@@ -170,7 +170,7 @@ if [[ -e "$entry" ]]; then bad "limits: an old entry stays"; else ok "limits: an
 entry="$(find "$store/runs" -mindepth 1 -maxdepth 1 | head -1)"
 touch -d '1 hour ago' "$entry/used"
 ( flock 9; limit_runs=0; prune > /dev/null ) 9> "$store/locks/run-$(basename "$entry").lock"
-if [[ -e "$entry" && "$(count)" == 1 ]]; then ok "limits: an entry in use stays, the others go"; else bad "limits: number"; fi
+if [[ -e "$entry" && "$(count)" == 1 ]]; then ok "limits: an entry in use stays, the others go"; else bad "limits: number, $(count) left, $(ls -d "$entry")"; fi
 limit_gb=0 prune > /dev/null
 expect "limits: size" "$(count)" 0
 
