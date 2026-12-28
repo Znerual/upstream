@@ -46,7 +46,7 @@ Checked by a run with the old sizes (wells 0.8, river 0.5) and everything else n
 
 **Scenario targets.** Unchanged. 78 scenario runs, of them the two drought scenarios again after the merge: a passive run wins none, the scripted run meets every target in every seed. The rivers still decide the drought scenarios (Austria 0.539 against a target of 0.545 and 0.551 scripted).
 
-**References of the scores** (passive / scripted, means of seeds 1 to 3; protocol of entry 2026-12-27-22, 96 runs on this branch with main 38a5afde. Main then gave works and power stations water of their own (fe1e727f), so the 18 campaigns and the two drought scenarios with seed 1 were played again on the merged state; these values count. All 118 runs ended with return code 0. The first set gave 0.4 to 1.0 points less on Austria and the same on the Ybbs):
+**References of the scores** (passive / scripted, means of seeds 1 to 3; protocol of entry 2026-12-27-22, 96 runs on this branch with main 38a5afde. Main then gave works and power stations water of their own (fe1e727f), so the 18 campaigns and the two drought scenarios with seed 1 were played again on the merged state; these values count. All 122 runs ended with return code 0. The first set gave 0.4 to 1.0 points less on Austria and the same on the Ybbs):
 
 | Package | To | Before | Now | Now: passive seeds 1, 2, 3 | Now: scripted seeds 1, 2, 3 |
 |---|---|---|---|---|---|
