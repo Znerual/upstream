@@ -213,3 +213,62 @@ store matters only if the right internal line fills. There is no switch, no line
 Needed: the element and the power of each measure and the line outages (ENTSO-E Transparency 13.1.A, 10.1.A/B), hourly output of the large plants (16.1.A), all with the token that the owner does not have yet. A smaller scope is a decision of the
 owner: the border alone (hours, power and cost of redispatch against Germany, the Germany line at St. Peter as a work). It was not a passing outcome of this protocol, it would not make the place of a plant matter, and its constants are fitted to
 APG's record, whose terms do not allow use in a game; they would have to be fitted again to the open difference of schedules and flows (CC BY).
+
+## 7. Third round: balances of the nine regions by year, borders by season (protocol of 2026-12-28, written before the freeze and before any look at the unseen years)
+
+### 7.1 Why the internal lines and the state balances failed
+
+| Part of round 2 | Cause | What follows |
+|---|---|---|
+| Internal element | **Record**: APG's file names no element and no power for internal measures; after the new conductors of 2021 the hours come from several unnamed places (section 6.4). **Input**: line outages and switching, the likely causes, are not open without a token. **Use**: the record is non-commercial, so no constant may come from it, and all its years (2014 to 2026) have been read. | It cannot be repaired here: there is neither an open target nor an unseen year. Not tested again. |
+| State balances | **Structure**: every state got its share of the country's hydropower, although the game simulates each plant. **Target**: monthly figures from press texts, only for the states that APG chose to name (70 of 162 state months), without a licence. **Power**: with 70 values and 80 % right, the rule on the sign was at its limit; one state (Vorarlberg, whose plants belong to the German control block and are partly missing in APG's figure) carried most of the error. | The plants of a state are added up, and the target is the energy balance of the states (Statistik Austria), complete for nine states and every year. |
+| Border to Germany | Passed, but its target (hours) and its constants come from APG's record, and its drivers are recorded hourly schedules, which the game does not have. | See 7.2, last paragraph. |
+
+### 7.2 Scope
+
+**The game will show**, for a country package, the balance of each of the nine states over the last four seasons (consumption, hydropower, wind and solar, thermal plants, biomass and other plants, surplus or need) and the net flow over the six borders by season.
+It follows the mix of the country that the game already simulates, so the states add up to it, and the plants that the player builds count in their state.
+
+**It will not show** hours, flows on lines between states, full lines, redispatch, prices by state, or a season's balance of a single state: no open record exists to test them. Monthly figures by state are published neither by Statistik Austria nor, with a licence,
+by E-Control. The view says so.
+
+**Internal lines as limits in stated situations** (the Salzburg line, west-east transit) were considered and are not built: published capacities exist for single lines, but the published congestion figures are yearly sums of all redispatch, most of it for lines in Germany, so no
+rule could tell a right limit from a wrong one.
+
+**Redispatch against Germany on permitted data.** The difference of scheduled and physical exchange (CC BY) gives the energy by season. On the development years 2019 to 2022 (15 seasons, one year left out) the quantities that the game simulates (net import, flow from
+Germany, season) explain it with r 0.13 to 0.47, below the limit of 0.5 of section 6.3; the scheduled import from Germany explains it well (r 0.95 within the seasons), but the game does not simulate trade schedules. This failed on the development data, so no unseen year is spent on it and it is not built.
+
+### 7.3 Model
+
+`H`, `W`, `T`, `B`, `D`: hydropower, wind and solar, thermal, biomass and other generation, consumption of the country in the season (`energy.rs`). `s` a state, `b` a border.
+
+- **Hydropower** `H_s = H (r_s + p_s) / 2`, `p_s = (a_s P_s + k_s N) / sum`: `r_s` mean share of the state in the record, `P_s` output of the simulated plants on its units, `N` small hydropower, `k_s` its part in the state (from the record less the listed plants), `a_s` = 1, or below 1 where the plants alone
+  exceed the record (Carinthia 0.87). Half weight for the record share: the best of four forms with one year of 2005 to 2012 left out (118 GWh mean error; plants alone 132, record share alone 134, one factor by state 167). Plants of the player are added to their own state.
+- **Consumption and the other sources**: the country's figure times the state's share of the year in the record; after the record the last share (consumption, wind and solar) or the mean of the last three years (thermal, other).
+- **Borders** `F_b = Y_b / 4 + c_b,q + g_b (M - Y / 4)`: `Y_b` net import over the border in the record year (after the record its last year), `Y` their sum, `M` net import of the country in the season, `c` a pattern of the seasons (half the fitted one, best of three weights), `g_b` the response of a border to the country's
+  net import, from the changes from year to year 1990 to 2012; `sum g = 1`, `sum_q c = 0`.
+
+### 7.4 Years, criteria, power
+
+Development: energy balances of the states 1988 to 2012 (sources by state only from 2005), trade by partner 1990 to 2012, flows by season 2018 to 2022. **Unseen**: the balances of the states **2013 to 2017 and 2024**, trade by partner **2013 to 2017**, flows by season **2015 to 2017**.
+The years 2018 to 2023 and 2025 of the state balances entered earlier rounds and the outage model and are not used as evidence, nor are the flows of 2023 to 2026. The simulation is a campaign without decisions from 1988 with the weather of the record. All constants come from development years.
+
+| Rule | Limit | Development data | Power |
+|---|---|---|---|
+| H1 mean error of the hydropower of each state with more than 1 TWh, simulated country total | at most 12 % | 4.7 to 7.5 % | 0.90 |
+| H2 mean error of the split of the recorded total | below that of constant shares | 118 against 134 GWh | 0.95 |
+| S1 balance of the states, shares of 2012 carried 1 to 5 years | mean error at most 700 GWh a year, no state above 1,500 | 445 to 618; largest state 982 to 1,337 | 3 of 3 hindcasts |
+| S2 surplus or need right | at least 85 % of 45 | 94 to 100 % | 3 of 3 |
+| S3 S1 | below the error of the mean balance of the last three years | 445 to 618 against 561 to 695 | 3 of 3 |
+| S4 consumption of each state | mean error at most 15 % | largest state 6 to 12 % | 3 of 3 |
+| S5 2024 with the shares of 2012 (hydropower by record share: the simulated record ends in 2023) | at most 1,000 GWh, right in 7 of 9 | no hindcast of 12 years possible | unknown |
+| B1 flow over each border by season, year known | mean error at most 350 GWh, direction right in 90 % | 259 GWh, 98 % | 1.0 |
+| B2 B1 | below a quarter of the year | 259 against 353 | 1.0 |
+| B3 flow by year, from 2012, net import of the country known | mean error at most 1,700 GWh, direction 80 % | 1,160 GWh, 93 % | 10 and 11 of 12 hindcasts |
+| B4 B3 | below the flows of 2012 unchanged | better in 12 of 12 | 12 of 12 |
+
+The power figures resample the development years or count hindcasts; they are optimistic, because the form was chosen on the same years. S2 and the directions in B are easy (a state rarely changes sides); S3, B2, B4 and H2 are the rules that need the model.
+
+**Decision.** The states are built if H1 to S5 all hold; the borders if B1 to B4 all hold. One failed rule in a part, and that part is not built. The record of all years then enters the game as data; the constants stay those of the freeze.
+
+**Freeze.** `pipeline/power_regions.py fit` writes the constants, the file is committed (all its sources allow it), then `test --open-the-seal` runs once. No change of model, constants or rules after the freeze.
