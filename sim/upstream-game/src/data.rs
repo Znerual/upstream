@@ -167,6 +167,13 @@ pub enum PolicyKind {
     StateTicket,
 }
 
+impl PolicyKind {
+    /// A flat-rate ticket for public transport: the federation or a state runs and pays it, not the water administration.
+    pub fn is_ticket(self) -> bool {
+        matches!(self, Self::NationalTicket | Self::StateTicket)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChoiceDef {
