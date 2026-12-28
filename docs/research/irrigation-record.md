@@ -353,7 +353,7 @@ No parameter of this list is fitted. If a criterion fails, it is reported.
 
 ## 12. Result of the third round
 
-Passive campaign from 2002, seed 1, after the repairs (a), (b), (c) and (d) of section 11. The criteria were checked once. The final binaries gave the same trace as this check, value by value.
+Passive campaign from 2002, seed 1, after the repairs (a), (b), (c) and (d) of section 11. The criteria were checked once. The final binaries gave the same trace as this check, value by value. After the merge of main fe1e727f (own water of works and power stations) the trace, the well levels and the nitrate were computed again: every value of the table stands.
 
 **Decided after an offline run of the demand model** (the irrigation volumes and areas by year without hydrology, 1991 to 2023; not in section 11, so criteria 1, 2, 11 and 24 to 28 are not blind for them):
 
