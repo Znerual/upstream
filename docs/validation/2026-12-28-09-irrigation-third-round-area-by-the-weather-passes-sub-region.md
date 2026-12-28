@@ -40,7 +40,7 @@ Checked by a run with the old sizes (wells 0.8, river 0.5) and everything else n
 | Lowest 7-day flow of summer, mean 2002 to 2023 | | rivers in Austria at most -0.7 %; largest fall abroad 0.17 m3/s (-6 %, two units on the Isar near Munich) |
 | GDP 2002 to 2023, passive | | at most 0.04 % in any season |
 | GDP to 2100, six campaigns | | mean -0.003 to +0.021 %, worst season -0.25 % |
-| Play time of a season | | PLAYTEXT |
+| Play time of a season | | +2.0 % (1950 to 1965, median of six pairs side by side); an earlier test, one after the other under rising load, gave +7 % |
 
 **Old saves.** A save of round 2 (summer of 2003) loads and plays on. After three more seasons (winter of 2004) the outflow, the score and the recorded facts are equal bit by bit to those of the old version. Its 6,402 fields get `pass_mm = 0`; the works keep 0.8, 1.2 and 0.5. A save of round 1 loads as well.
 

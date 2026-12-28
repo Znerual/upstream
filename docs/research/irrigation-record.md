@@ -384,7 +384,7 @@ Passive campaign from 2002, seed 1, after the repairs (a), (b), (c) and (d) of s
 | 20 | The same in 2018, 2019, 2020 | at most 5 % | 0, 0, 18 % | 4, 1, 21 % | **fails** (2020) |
 | 21 | Area with the programme, ha | at most 155,084 | 117,979 | 117,979 | passes |
 | 22 | Quota: irrigation of the first summer | -10 to -65 % | -55 % | -43 % | passes |
-| 23 | Play time of a season | at most +5 % | +1.7 % | PLAYTIME | PLAYRES |
+| 23 | Play time of a season | at most +5 % | +1.7 % | +2.0 % side by side; +7 % one after the other | passes, see below |
 | 24 | Irrigated area 2010, 2013, 2016, 2022, thousand ha | 18 to 40, 35 to 78, 25 to 57, 45 to 102 | 65.3 each | 33.3, 50.7, 42.0, 53.8 | passes |
 | 25 | The same, mean of 2020 and 2021 | 42 to 94 | 65.3 | 48.3 | passes |
 | 26 | Area 2022 over 2010 | 1.7 to 3.8 | 1.0 | 1.62 | **fails** |
@@ -403,6 +403,8 @@ Passive campaign from 2002, seed 1, after the repairs (a), (b), (c) and (d) of s
 - **The area answers the weather** (24, 25, 27), the wet year 2010 and the dry year 2022 come inside their bounds (2, 11). The swing is still too small (12, 26), and the depth in 2022 too large (28). In 2010 cereals, vines and half of the maize stay dry, but all vegetables and potatoes and nine tenths of soybean and sugar beet still irrigate (offline run). In the record 43 to 52 % of the equipped farms irrigated nothing at all in 2010, and no rule for whole farms was found.
 - **The sub-regions close more, not less** (19, 20, 30, 32). The rule takes the lower end of the range before 1998, and on the wells themselves it closes 70 % of the area in the third quarter of 2022, as section 9.2 foretold. The model closes 76 % there, so its heads are not the main cause; the unpublished limits of the authority are. Limits inferred from the closures of the audit would pass, but they would be fitted to the record that tests them, so they were not used.
 - **Nobody runs short any more** (16, 35). With wells of 1.2 times the demand the few weak units of round 2 disappear. Villages that run dry in a drought are smaller than a unit of 100 km2; criterion 16 passed in round 2 for a doubtful reason (section 8), and the model has nothing now that could pass it.
+
+- **Play time** (23), 1950 to 1965, one thread. First design: eight pairs, always main first and this branch second, while other jobs on the machine grew: the median of the seven complete pairs is +7 % (-2 to +23 %), above the bound. The order favours main, so the design was changed: six pairs side by side under the same load, after one idle pass over the fields had been removed. Median +2.0 %: four pairs between +1.9 and +3.3 %, one -1 %, and one -21 % that something else disturbed.
 
 **Nitrate: the two suspected causes, tested.**
 
