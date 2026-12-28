@@ -43,22 +43,22 @@ against the default and cannot play the scenarios (`actions/run.rs`, `package_id
 
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
-| Ybbs at Greimpersdorf | 2000 | 62.0 | 70.4 |
-| | 2050 | 64.5 | 73.4 |
-| | 2100 | 63.1 | 73.5 |
+| Ybbs at Greimpersdorf | 2000 | 62.2 | 70.4 |
+| | 2050 | 64.9 | 73.4 |
+| | 2100 | 63.7 | 73.5 |
 | Ybbs at Opponitz | 2000 | 66.3 | 74.6 |
 | | 2050 | 69.4 | 78.5 |
 | | 2100 | 68.8 | 78.3 |
-| Austria | 2000 | 48.8 | 51.8 |
-| | 2050 | 51.2 | 55.9 |
-| | 2100 | 50.3 | 57.2 |
+| Austria | 2000 | 50.1 | 53.3 |
+| | 2050 | 54.1 | 58.6 |
+| | 2100 | 53.7 | 60.1 |
 
-Measured on 2026-12-27 on main 70752dcf (validation entry 2026-12-27-22), with the default settings of a new run, so with the economic model and
-the firm network on in Austria; means of seeds 1 to 3, elections held, script of "The reference script". The seeds agree within 0.4 points on the
-Ybbs at Opponitz, 1.5 on Greimpersdorf and 0.9 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
-seeds print "excellent" or "good" by the chance of the elections and by rounding. On Austria to 2000 the two references lie only 3.0 points apart,
-so the limits of "good" and "excellent" are 1.2 points apart: a spread of 0.9 is nearly a grade. The irrigation by district narrowed the distance
-on Austria at all lengths. Earlier values and the rounds behind them: entries 2026-12-23-06 and 2026-12-24-01.
+Measured on 2026-12-28 after the second round of the irrigation (validation entry 2026-12-28-01), with the default settings of a new run, so with the economic model and
+the firm network on in Austria; means of seeds 1 to 3, elections held, script of "The reference script". To 2100 the seeds agree within 0.4 points on the
+Ybbs at Opponitz, 1.6 on Greimpersdorf and 1.1 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
+seeds print "excellent" or "good" by the chance of the elections and by rounding. On Austria to 2000 the two references lie only 3.2 points apart,
+so the limits of "good" and "excellent" are 1.3 points apart: the spread of the passive seeds there (1.4) is as large as a grade. Earlier values: entries 2026-12-23-06, 2026-12-24-01
+and 2026-12-27-22.
 The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
 safe water. The integration of 2026-12-20 (channel routing with local stores, 07:00 rain day, storm field, society links, flood maps and
 zoning laws; validation entries 2026-12-19-02 to 2026-12-20-02) raised Austria by a further 2 to 4 points (passive) and 2 to 3 (scripted),
