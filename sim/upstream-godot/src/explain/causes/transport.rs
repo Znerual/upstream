@@ -101,7 +101,7 @@ impl Builder<'_, '_> {
             .iter()
             .flat_map(|l| l.slowed.iter().map(move |s| (l, s)))
             .collect();
-        if closed.is_empty() && blocked == 0 && slowed.is_empty() && v.report.works_meur <= 0.0 {
+        if closed.is_empty() && blocked == 0 && slowed.is_empty() {
             return None;
         }
         slowed.sort_by(|a, b| b.1.extra_meur.total_cmp(&a.1.extra_meur));
@@ -113,8 +113,7 @@ impl Builder<'_, '_> {
         });
         let lines = v.links.iter().filter(|l| !l.closures.is_empty()).count();
         let slow = v.report.delay_meur.min(v.lost);
-        let works = v.report.works_meur.min(v.lost - slow).max(0.0);
-        let lost = v.lost - slow - works;
+        let lost = v.lost - slow;
         let (n, total) = (lines.to_string(), meur(lost));
         let values = [("n", n.as_str()), ("total", total.as_str())];
         let mut page = self.page("transport", &values, Vec::new());
@@ -125,7 +124,6 @@ impl Builder<'_, '_> {
         for (key, n) in [
             ("transport.blocked", blocked),
             ("transport.slow", slow_lines),
-            ("transport.works", v.report.works.len()),
         ] {
             if n > 0 {
                 let more = self.ctx.text(key, &[("n", &n.to_string())]);
@@ -135,11 +133,10 @@ impl Builder<'_, '_> {
         if !v.active {
             page.text = format!("{} {}", page.text, self.ctx.text("loss.shadow", &[]));
         }
-        let detours = (v.report.extra_meur - slow - works).clamp(0.0, lost);
+        let detours = (v.report.extra_meur - slow).clamp(0.0, lost);
         for (key, x) in [
             ("figure.detours", detours),
             ("figure.not_arrived", lost - detours),
-            ("figure.works", works),
         ]
         .into_iter()
         .chain(slow_figures(&v.links, slow))

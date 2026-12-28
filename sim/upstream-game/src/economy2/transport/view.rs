@@ -8,7 +8,6 @@
 use super::closures::Cause;
 use super::effect::{ClosedLink, Effect, SEASON_DAYS, SlowedLink, TransportReport};
 use super::graph::Mode;
-use super::works::WorkSite;
 use crate::economy2::{Model, Report};
 
 /// A place of the graph.
@@ -56,8 +55,6 @@ pub struct LinkView<'a> {
     pub blocked: Vec<ClosureView>,
     /// Times of the last season in which the line was open and slower, by cause.
     pub slowed: Vec<SlowedLink>,
-    /// Renewal works of the last season, the largest first.
-    pub works: Vec<WorkSite>,
 }
 
 impl LinkView<'_> {
@@ -103,20 +100,6 @@ impl Effect {
 }
 
 impl Model {
-    /// Who pays for the works of a site: the name of the body, or of the state in which the site lies.
-    pub fn payer(&self, w: &WorkSite) -> Option<&str> {
-        let t = self.transport.as_ref()?;
-        let main = t.transport.rules.protection.main_years.value;
-        let link = usize::from(w.work.link);
-        let body = t.works.as_ref()?.body(&t.transport.graph, link, main)?;
-        if !body.payer.value.is_empty() {
-            return Some(&body.payer.value);
-        }
-        let states = self.tables.states.iter();
-        let own = states.into_iter().find(|s| s.code == w.work.state);
-        own.map(|s| s.name.as_str())
-    }
-
     /// All links with their closures in the season of the report; empty without the transport links.
     pub fn transport_links(&self, r: &Report) -> Vec<LinkView<'_>> {
         let Some(t) = &self.transport else {
@@ -146,12 +129,7 @@ impl Model {
                         .collect()
                 };
                 let slowed = report.slowed.iter().filter(|x| usize::from(x.link) == l);
-                let works = report.works.iter();
                 Some(LinkView {
-                    works: works
-                        .filter(|w| usize::from(w.work.link) == l)
-                        .copied()
-                        .collect(),
                     slowed: slowed.copied().collect(),
                     id: &links[l].id,
                     mode: links[l].mode,

@@ -1164,7 +1164,6 @@ impl Config {
             &optional(region.join("economy2.toml"))?,
         )?
         .with_transport(&optional(common.join("transport.toml"))?)?
-        .with_works(&optional(region.join("transport_works.toml"))?)?
         .with_passengers(&optional(common.join("passengers.toml"))?)?
         .with_state_tickets(&optional(region.join("state_tickets.toml"))?)?
         .with_market(
@@ -1247,15 +1246,6 @@ impl Config {
     pub fn with_transport(mut self, common: &str) -> Result<Config, String> {
         self.economy2 = match self.economy2 {
             Some(e) => Some(e.with_transport(common)?),
-            None => None,
-        };
-        Ok(self)
-    }
-
-    /// Adds the renewal works on the lines, after the rules of the transport links (text of the region's `transport_works.toml`; empty = none).
-    pub fn with_works(mut self, region: &str) -> Result<Config, String> {
-        self.economy2 = match self.economy2 {
-            Some(e) => Some(e.with_works(region)?),
             None => None,
         };
         Ok(self)

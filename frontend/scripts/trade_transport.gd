@@ -9,7 +9,6 @@ const TransportMap := preload("res://scripts/transport_map.gd")
 
 const ROWS := 6
 const SLOW_ROWS := 4
-const WORK_ROWS := 5
 ## Place of the cause "Interrupted transport" in the order of the model.
 const CAUSE := 8
 
@@ -38,7 +37,6 @@ static func fill(economy, body: Control) -> void:
 		var snow := TransportMap.snowfall_text(data)
 		if snow != "":
 			Style.text(body, snow, "small")
-	_works(economy, body, data)
 	Style.text(body, TransportMap.NOTE, "small", true)
 	var row: Control = economy._line(body, Style.SPACE_3)
 	if economy.transport != null:
@@ -59,7 +57,7 @@ static func _figures(economy, body: Control, data: Dictionary) -> void:
 	economy._figure(figures, "Closed lines", str(lines), "this season", "Links of the graph that were closed for a part of the season, without those that snow blocked for some hours only.")
 	economy._figure(figures, "Detours", _thousand(data["detour_kt"]), "thousand t", "Freight that took a longer way around the closed lines, without the transit through the country.")
 	economy._figure(figures, "No way left", _thousand(data["stopped_kt"]), "thousand t", "Freight that had no other way on its road, railway or river and did not arrive in these weeks.")
-	economy._figure(figures, "Cost of the detours", economy._lost(data["extra_meur"] - data.get("delay_meur", 0.0) - data.get("works_meur", 0.0)), "million EUR", "The longer ways, and the waiting at lines that were blocked for hours, cost the buyers of the goods this much more.")
+	economy._figure(figures, "Cost of the detours", economy._lost(data["extra_meur"] - data.get("delay_meur", 0.0)), "million EUR", "The longer ways, and the waiting at lines that were blocked for hours, cost the buyers of the goods this much more.")
 	if data.get("delay_meur", 0.0) >= 0.05:
 		economy._figure(figures, "Cost of slow lines", economy._lost(data["delay_meur"]), "million EUR", "Snow makes lorries and trains slower until the winter service has cleared the lines. The buyers of the goods pay for the time.")
 	economy._figure(figures, "Lost output", economy._lost(data["lost_meur"]), "million EUR", "Output lost through closed and slow lines: the cost of the detours, of the longer time, and the goods that did not arrive.")
@@ -111,31 +109,6 @@ static func _slow_table(economy, body: Control, slowed: Array) -> void:
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
 	if slowed.size() > SLOW_ROWS:
 		Style.text(body, "More slow lines on the map: %d" % (slowed.size() - SLOW_ROWS), "small")
-
-
-## The largest renewal works that ran on the lines, who pays for them and how long they go on.
-static func _works(economy, body: Control, data: Dictionary) -> void:
-	var works := TransportMap.works_list(data)
-	if works.is_empty():
-		return
-	Style.text(body, "Renewal works on the lines: %d" % works.size(), "body", true)
-	Style.text(body, "Part of the usual maintenance: no budget of yours pays for them. The longer time at the sites cost the freight %s million EUR." % economy._lost(data.get("works_meur", 0.0)), "small", true)
-	var head: Control = economy._line(body)
-	economy._cell(head, "Largest works", 0, "small")
-	economy._cell(head, "Paid by", 0, "small", "The body that keeps the line.")
-	economy._cell(head, "Contract", 110, "small", "Value of the contract in prices of 2024.")
-	economy._cell(head, "Still to run", 110, "small")
-	Style.rule(body, Style.HAIRLINE, Style.INK)
-	for x in works.slice(0, WORK_ROWS):
-		var w: Dictionary = x[1]
-		var days := int(ceil(w["days_left"]))
-		var row: Control = economy._line(body)
-		row.set_meta("work_line", x[0]["id"])
-		_link(economy, row, TransportMap.link_name(x[0]), x[0]["id"])
-		economy._cell(row, w["payer"], 0, "small")
-		economy._cell(row, "%.1f million EUR" % w["value_meur"], 110, "small")
-		economy._cell(row, "finished" if days == 0 else "%d day%s" % [days, "" if days == 1 else "s"], 110, "small")
-		Style.rule(body, Style.HAIRLINE, Style.RULE)
 
 
 ## A name that leads to its place on the map.

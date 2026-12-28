@@ -635,7 +635,6 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
         snow: true,
         kt_year: None,
         slowed: Vec::new(),
-        works: Vec::new(),
         blocked: Vec::new(),
         closures: vec![ClosureView {
             cause,

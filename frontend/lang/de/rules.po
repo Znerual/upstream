@@ -1656,10 +1656,6 @@ msgid "Heat on railways, not in the sum above"
 msgstr "Hitze auf Bahnstrecken, nicht in der Summe oben"
 
 #: regions/common/explain.toml
-msgid "Renewal works on the lines, not in the sum above"
-msgstr "Erneuerungsarbeiten an den Strecken, nicht in der Summe oben"
-
-#: regions/common/explain.toml
 msgid "Cold on railways, not in the sum above"
 msgstr "Kälte auf Bahnstrecken, nicht in der Summe oben"
 
@@ -1678,10 +1674,6 @@ msgstr "Schnee blockierte Strecken für einige Stunden, durch hängengebliebene 
 #: regions/common/explain.toml
 msgid "Open lines that were slower for a time: {n}. Snow slows a line until the winter service has cleared it; great heat and cold slow railways."
 msgstr "Offene Strecken, die eine Zeit lang langsamer waren: {1}. Schnee bremst eine Strecke, bis der Winterdienst sie geräumt hat; große Hitze und Kälte bremsen Bahnen."
-
-#: regions/common/explain.toml
-msgid "Renewal works on the lines: {n}. How many there are, where, how large and who pays follows real contracts; how much they slow the freight is an estimate."
-msgstr "Erneuerungsarbeiten an den Strecken: {1}. Wie viele es sind, wo, wie groß und wer zahlt, folgt echten Aufträgen; wie stark sie den Güterverkehr bremsen, ist geschätzt."
 
 #: regions/common/explain.toml
 msgid "Days: {n}, speed {speed} %, capacity {capacity} %"

@@ -66,7 +66,7 @@ impl UpstreamActions {
     /// north), `km`, `abroad`, `snow` (avalanche danger can close it), `kt_year` (thousand t a year without closures), `closed` (at the end of the season) and `closures`:
     /// `cause`, `days` in all, `days_now` in the season, `days_left` after it, `kt` (thousand t that took another way or did not
     /// arrive), `meur` (part of the extra cost); `blocked`: closed for hours by snow, not among the `closures`: `cause`, `hours`, `meur`; `slowed`: open but slower, `cause`, `days` in the season, `speed` and `capacity` (shares of the
-    /// usual ones), `meur` (cost of the longer time); `works`: renewal works, the largest first, `payer`, `state` (code), `value_meur` (contract, prices of 2024), `site_km`, `days_left` after the season, `new` (let in this season), `meur` (cost of the longer time of the freight). For the season: `works_meur` (the part of the works in `extra_meur`), `extra_meur` (cost of the detours and delays), `delay_meur` (the part of the slow lines) and `transit_meur` (that of the transit,
+    /// usual ones), `meur` (cost of the longer time). For the season: `extra_meur` (cost of the detours and delays), `delay_meur` (the part of the slow lines) and `transit_meur` (that of the transit,
     /// not part of any loss), `detour_kt` and `stopped_kt` (thousand t with a longer way and without one, without the transit), `lost_meur`
     /// (lost value added by closed and slow links), `snow_lines` and `snowfalls` (lines closed for avalanche danger, and the snowfalls that did it).
     #[func]
@@ -132,19 +132,6 @@ impl UpstreamActions {
                 slowed.push(&y);
             }
             x.set("slowed", &slowed);
-            let mut works: Array<VarDictionary> = Array::new();
-            for w in &l.works {
-                let mut y = VarDictionary::new();
-                y.set("payer", m.payer(w).unwrap_or_default());
-                y.set("state", w.work.state);
-                y.set("value_meur", w.work.meur);
-                y.set("site_km", w.work.km);
-                y.set("days_left", w.days_left);
-                y.set("new", w.new);
-                y.set("meur", w.extra_meur);
-                works.push(&y);
-            }
-            x.set("works", &works);
             links.push(&x);
         }
         d.set("crs", CRS);
@@ -155,7 +142,6 @@ impl UpstreamActions {
         d.set("snow_lines", lines as i64);
         d.set("snowfalls", storms as i64);
         d.set("delay_meur", t.delay_meur);
-        d.set("works_meur", t.works_meur);
         d.set("extra_meur", t.extra_meur);
         d.set("transit_meur", t.transit_meur);
         d.set("detour_kt", t.detour_kt);

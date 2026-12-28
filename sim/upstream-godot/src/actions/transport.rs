@@ -86,8 +86,7 @@ impl Campaign {
             .losses
             .as_ref()
             .map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT])
-            - t.delay_meur
-            - t.works_meur;
+            - t.delay_meur;
         // Lines that snow blocked for hours only are not closed ones.
         let mut closed = t.closed.iter().filter(|c| !c.is_brief()).peekable();
         let first = *closed.peek()?;

@@ -7532,46 +7532,6 @@ msgid "More slow lines on the map: %d"
 msgstr "Weitere langsame Strecken auf der Karte: {1}"
 
 #: frontend/scripts/trade_transport.gd
-msgid "Renewal works on the lines: %d"
-msgstr "Erneuerungsarbeiten an den Strecken: {1}"
-
-#: frontend/scripts/trade_transport.gd
-msgid "Part of the usual maintenance: no budget of yours pays for them. The longer time at the sites cost the freight %s million EUR."
-msgstr "Teil der üblichen Erhaltung: Keines deiner Budgets zahlt dafür. Die längere Zeit an den Baustellen kostete den Güterverkehr {1} Millionen EUR."
-
-#: frontend/scripts/trade_transport.gd
-msgid "Largest works"
-msgstr "Größte Arbeiten"
-
-#: frontend/scripts/trade_transport.gd
-msgid "Paid by"
-msgstr "Bezahlt von"
-
-#: frontend/scripts/trade_transport.gd
-msgid "The body that keeps the line."
-msgstr "Die Stelle, die die Strecke erhält."
-
-#: frontend/scripts/trade_transport.gd
-msgid "Contract"
-msgstr "Auftrag"
-
-#: frontend/scripts/trade_transport.gd
-msgid "Value of the contract in prices of 2024."
-msgstr "Wert des Auftrags in Preisen von 2024."
-
-#: frontend/scripts/trade_transport.gd
-msgid "Still to run"
-msgstr "Restdauer"
-
-#: frontend/scripts/trade_transport.gd
-msgid "%.1f million EUR"
-msgstr "{1} Millionen EUR"
-
-#: frontend/scripts/trade_transport.gd
-msgid "%d day%s"
-msgstr "{1} {1|Tag|Tage}"
-
-#: frontend/scripts/trade_transport.gd
 msgid "Closed lines, above all: %s"
 msgstr "Gesperrte Strecken, vor allem: {1}"
 
@@ -7798,6 +7758,10 @@ msgstr "{1} {1|Stunde|Stunden}"
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s left"
 msgstr "noch {1} {1|Tag|Tage}"
+
+#: frontend/scripts/transport_map.gd
+msgid "%d day%s"
+msgstr "{1} {1|Tag|Tage}"
 
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s at %.0f %%"
