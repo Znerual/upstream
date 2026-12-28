@@ -102,6 +102,9 @@ shots=(
   "121-works-supply|UPSTREAM_MODE=campaign:2100 UPSTREAM_SEASONS=3 UPSTREAM_PANEL=supply UPSTREAM_DATA=$root/data/export/austria"
   # A save from 2028 on (UPSTREAM_LATE_SAVE), when the economic model acts: the sentence on the link to output.
   "122-works-supply-link|UPSTREAM_LOAD=${UPSTREAM_LATE_SAVE:-latest} UPSTREAM_PANEL=supply UPSTREAM_DATA=$root/data/export/austria"
+  # Electricity by federal state and over the borders (docs/modules/power.md, section 7): the window, the map.
+  "125-energy-states|UPSTREAM_MODE=scenario:dry-years UPSTREAM_SEASONS=5 UPSTREAM_PANEL=energy UPSTREAM_SCROLL=600 UPSTREAM_DATA=$root/data/export/austria"
+  "126-energy-map|UPSTREAM_MODE=scenario:dry-years UPSTREAM_SEASONS=5 UPSTREAM_PANEL=energy_map UPSTREAM_DATA=$root/data/export/austria"
   "65-new-game|UPSTREAM_MODE=ask"
   "66-debrief-governments|UPSTREAM_SEASONS=100 UPSTREAM_PANEL=run"
   # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.
