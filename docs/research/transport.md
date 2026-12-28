@@ -1610,7 +1610,7 @@ Frozen on 2026-12-28 on 335 contracts of ASFINAG and ÖBB and 88 of the road dep
 | ÖBB-Infrastruktur, 4,627 km | 148 | 0.0320 | 0.029 MEUR, 2.34, 0.75 MEUR | 227 |
 | state roads (Lower Austria) | not tested: published unevenly | | 0.021 MEUR, 1.75, 0.075 MEUR | no field |
 
-The distributions are cut at their least value, so the medians of the contracts are 1.8 and 1.2 MEUR and 0.17 MEUR. The fits are lognormal tails; the first number has no meaning of its own.
+The distributions are cut at their least value, so the medians of the contracts are 2.2, 1.7 and 0.17 MEUR. The fits are lognormal tails; the first number has no meaning of its own.
 
 On the open years themselves the rules give: P1 0.75, P3 0.86, S1 within 0.8 to 1.5, S2 0.08 and 0.12.
 

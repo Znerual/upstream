@@ -122,11 +122,11 @@ fn deck(mode: Mode, cause: Cause) -> &'static str {
     }
 }
 
-/// What the closed links of a season cost the economy, million EUR. Without the lines that were only slow: the stories are about closed ones.
+/// What the closed links of a season cost the economy, million EUR. Without the lines that were only slow, and without the works on them: the stories are about closed ones.
 fn transport_cost(r: &Report) -> f64 {
     let losses = r.losses.as_ref();
     let all = losses.map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT]);
-    let slow = r.transport.as_ref().map_or(0.0, |t| t.delay_meur);
+    let slow = r.transport.as_ref().map_or(0.0, |t| t.delay_meur + t.works_meur);
     (all - slow).max(0.0)
 }
 

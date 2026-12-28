@@ -83,6 +83,7 @@ func _made(real: Dictionary, kind: String) -> Dictionary:
 		l["closures"] = []
 		l["blocked"] = []
 		l["slowed"] = []
+		l["works"] = [] if kind == "open" or i >= 8 else [{"payer": "ASFINAG", "state": 7, "value_meur": 2.0 + i, "site_km": 3.0, "days_left": 40.0 * (i % 2), "new": true, "meur": 0.02}]
 		if kind != "open" and i >= SLOW_FROM and i < SLOW_FROM + 9:
 			l["slowed"] = [{"cause": "snow", "days": 1.0 + i - SLOW_FROM, "speed": 0.98 - 0.04 * (i - SLOW_FROM), "capacity": 0.9, "meur": 0.1 * (i - SLOW_FROM)}]
 		if kind != "open" and i == SLOW_FROM + 2:
@@ -142,6 +143,8 @@ func _trade(economy, layer, kind: String) -> void:
 	var rows: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("closed_line"))
 	var slow: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("slow_line"))
 	_check(slow.size() == (0 if kind == "open" else Economy.Trade.TradeTransport.SLOW_ROWS), "trade, transport %s: %d slow lines" % [kind, slow.size()])
+	var works: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("work_line"))
+	_check(works.size() == (0 if kind == "open" else Economy.Trade.TradeTransport.WORK_ROWS), "trade, transport %s: %d works" % [kind, works.size()])
 	_check(_has(words, "No line was closed for a day or longer.") == (kind == "slow"), "trade, transport %s: only slow lines" % kind)
 	_check(rows.size() == (0 if kind in ["open", "slow"] else Economy.Trade.TradeTransport.ROWS), "trade, transport %s: %d closed lines" % [kind, rows.size()])
 	_check(_has(words, TransportMap.NOTE), "trade, transport %s: the note on what is not known" % kind)
