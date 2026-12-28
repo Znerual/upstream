@@ -22,6 +22,7 @@
 //!   gives `SimInputs::energy_emissions`.
 
 use crate::data::{Config, PerSector, PolicyDef, PolicyKind, Stance};
+use crate::economy2::passengers::tickets;
 use crate::groups::{StanceTerm, delay_multiplier};
 use crate::projects::CapacityTotals;
 use crate::state::{CountryState, Pending, PolicyState};
@@ -197,6 +198,9 @@ pub fn enact(
         .position(|p| p.id == id)
         .ok_or("no state for policy")?;
     check_change(def, &st.policies[idx], level, choice)?;
+    if let Some(why) = tickets::refused(cfg, st, def) {
+        return Err(why.into());
+    }
     let (level, choice) = if def.kind == PolicyKind::Allocation {
         (0.0, choice.map(str::to_string))
     } else {

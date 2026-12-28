@@ -1908,3 +1908,36 @@ By payer, in 60 Japanese steps: school passes -0.47 [-0.64, -0.32], work passes 
 **Predictions:** Lisbon +24 %, Porto +49 % (mean of 2019), Reutlingen +185 %, Budapest +18 % holders. Inhabitants, rounded: Lisbon area 2.85, Porto area 1.72, Budapest 1.74 million, Reutlingen 165,000; of these 82 % adults, as in the development cases. Known weakness: the count of Lisbon holds all passes, with a new free pass for children.
 
 **Freeze:** program `test9.py` (SHA-256 `5d3ea0f34890dd20b6adc79b955f73fe72d507b808b98a176b76fb46c7fccd19`), list of all programs and inputs `freeze.sha` (`3ed99942cc675f335d79033468657bcfd58d289c89feea665c4a5c4bbf447c35`). It reads the two sealed files of the holders and nothing of the travel cases.
+
+### 20.4 Result of the holders (sealed files opened once, after the freeze)
+
+| Pass | Record | Prediction | Error in `ln` |
+|---|---|---|---|
+| Lisbon 2019 | +30.5 % | +24.2 % | +0.050 |
+| Porto 2019 | +42.1 % | +49.0 % | -0.048 |
+| Reutlingen 2019 | +258 % | +185 % | +0.229 |
+| Budapest 2014 | +10.8 % | +18.3 % | -0.066 |
+
+| Criterion | Value | Limit | Power: true law, wrong laws pass | |
+|---|---|---|---|---|
+| **H-holder** | **+0.001** [-0.05, +0.21] | within 0.15 | 91 %; 3 and 6 % | **passed** |
+| H-school, H-employer | not read out | | one case each | open |
+| T1, T3 | not opened | | 96 and 89 % for a true law | not tested |
+| T2 | not opened | | 6 % | open |
+
+- **How firm this is.** Four cases. The estimator gives Reutlingen little weight; the plain mean of the errors is +0.04, also inside the limit. The upper end of the interval (0.21) is outside it. All four are cuts of city and regional passes; no national ticket and no rise is among them. The rise has its own older test (U1, U2).
+- Lisbon counts all passes with the new free pass for children, so its record is too high by an unknown part.
+- Sealed rows of the school and employer cases lie in the same two files. The program read the files whole but printed only the four cases, and nobody has looked at the others.
+- **Slip in the freeze:** `test9.py` prints the names of the rows that it uses; this shows units and dates, no other figures.
+
+**Decision by 20.2: holders alone.** U1 and U2 hold, because the rule for rises is unchanged. The player can change the price of a ticket; the game reports the holders and what they pay, and says that their travel is not simulated. The travel stays off with the coupling `passengers`.
+
+**In the game** (`economy2/passengers/holders_only.rs`, switch `holders.enabled` of `passengers.toml`, on):
+
+- The national ticket and those of the nine states come as laws with their recorded prices.
+- **A ticket cannot be passed before its record begins:** nobody has counted its holders, and the test of such starts failed (18.5, 19.9).
+- The national ticket now uses the tested spread for cuts, 0.601, instead of 2.99. At 30 % below the recorded price it had about a tenth more holders and has about twice as many now. **No national ticket was among the tested cases.**
+- Fares lost and compensation are not shown: both need the travel.
+- **No purse pays anything.** The laws have sides (households and environmentalists like a cheap ticket), so a cheap ticket brings approval and costs only political capital. This was so in the switched-off model too; now it is in every game. It is the owner's decision whether it may stay.
+
+**Can open data still decide the travel?** Not with the properties tried here. A law with the fare paid before needs about 56 towns with that fare, and the open tables have it for the United States only. The 23 sealed towns stay unseen for it. What would decide it is in the owner's list (19.10): travel diaries of holders before and after, and counts of riders by kind of ticket.

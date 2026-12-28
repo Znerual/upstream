@@ -984,7 +984,7 @@ pub struct Config {
     pub voters: Option<crate::voters::rules::Voters>,
     /// Simulated news (`news.toml` of common and region); `None` unless the region enables them.
     pub news: Option<crate::news::rules::Rules>,
-    /// Laws of `policies.toml` whose model is switched off: the national ticket without `tickets.enabled`.
+    /// Laws on tickets whose model is switched off, or not known yet: without the travel of persons the package decides ([`Config::offer_tickets`]).
     held_back: Vec<PolicyDef>,
 }
 
@@ -1285,9 +1285,25 @@ impl Config {
         self.policies.extend(laws);
         self.validate()?;
         if !on {
-            self.policies.truncate(before);
+            self.held_back.extend(self.policies.split_off(before));
         }
         Ok(self)
+    }
+
+    /// Offers the laws on tickets that the loaded package has a record for. Call it after [`crate::economy2::Economy2::attach`].
+    pub fn offer_tickets(&mut self) {
+        let Some(model) = crate::economy2::model(self).cloned() else {
+            return;
+        };
+        let Some(t) = model.tickets() else {
+            return;
+        };
+        let (offered, rest) = std::mem::take(&mut self.held_back)
+            .into_iter()
+            .partition(|p| t.record(p).is_some());
+        self.held_back = rest;
+        let mut offered: Vec<PolicyDef> = offered;
+        self.policies.append(&mut offered);
     }
 
     /// Adds the population path after the record (texts of the region's

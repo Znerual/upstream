@@ -37,6 +37,8 @@ pub struct TicketRules {
     pub holders: Sourced<[f64; CATEGORIES]>,
     /// Spread `S` of the logarithm of the price at which people buy.
     pub spread: Sourced<f64>,
+    /// The same in the response to a price below the recorded one, from the price cuts of passes elsewhere.
+    pub cut_spread: Sourced<f64>,
     /// Share of the population in a category, and the price of a category against the full one.
     pub adults: Sourced<[f64; CATEGORIES]>,
     pub reduced: Sourced<f64>,
@@ -69,8 +71,10 @@ impl TicketRules {
         let share = |x: &f64| (0.0..1.0).contains(x) && *x > 0.0;
         let checks = [
             (
-                self.price.get() > 0.0 && self.spread.get() > 0.0 && self.prices.get() > 0.0,
-                "tickets: price, spread and prices must be positive",
+                [&self.price, &self.spread, &self.cut_spread, &self.prices]
+                    .iter()
+                    .all(|x| x.get() > 0.0),
+                "tickets: price, spread, cut_spread and prices must be positive",
             ),
             (
                 self.holders.value.iter().all(share)
@@ -237,7 +241,7 @@ impl Tickets {
                 old: 0.0,
                 reached,
                 counts: &self.counts[k],
-                spread: [r.spread.get(); 2],
+                spread: [r.spread.get(), r.cut_spread.get()],
                 response,
                 model: &|eur| r.wanted(k, eur),
                 build_up,
@@ -245,6 +249,53 @@ impl Tickets {
                 factor: drawn(seed, 0),
             });
         }
+    }
+
+    /// One season of the holders of a game; `first`: its first one, and with the recorded ticket in force it has its holders already.
+    pub(super) fn advance<'a>(
+        &self,
+        h: &'a mut Option<Holders>,
+        price: Option<f64>,
+        time: (i32, u32),
+        seed: u64,
+        first: bool,
+    ) -> &'a Holders {
+        let h = h.get_or_insert_with(|| match price {
+            Some(_) if first => self.until(time.0, time.1),
+            _ => Holders::default(),
+        });
+        self.season(h, price, time, seed);
+        h
+    }
+
+    /// The report without everything that needs the travel; `people`: those of the country. `None` without a ticket and its last holders.
+    pub(super) fn holders_report(
+        &self,
+        h: &Holders,
+        price: Option<f64>,
+        people: f64,
+    ) -> Option<TicketReport> {
+        if price.is_none() && h.share(0) <= 0.0 {
+            return None;
+        }
+        let r = &self.rules;
+        let holders: [f64; CATEGORIES] =
+            std::array::from_fn(|k| h.share(k) * r.adults.value[k] * people / 1e3);
+        // A quarter of the yearly price; EUR of 2020.
+        let paid = holders[0] + r.reduced.get() * holders[1];
+        Some(TicketReport {
+            price,
+            holders,
+            basis: h.basis(),
+            recorded: h.sum(r, Stock::recorded) * people / 1e3,
+            range: h.stocks[0].range().map(|_| {
+                [0, 1].map(|end| h.sum(r, |s| s.range().map_or(0.0, |x| x[end])) * people / 1e3)
+            }),
+            revenue: paid * price.unwrap_or(0.0) / (1.0 + r.vat.get()) / 4.0 / 1e3,
+            sales: holders.iter().sum::<f64>() * r.sales_eur.get() / 4.0 / 1e3,
+            beyond_evidence: price.is_some_and(|p| p < self.evidence_from()),
+            ..TicketReport::default()
+        })
     }
 
     /// The holders at the begin of a season if the recorded ticket was in force until then.
@@ -386,12 +437,7 @@ impl Passengers {
             return;
         };
         let seed = s.seed;
-        let h = s.tickets.get_or_insert_with(|| match x.ticket {
-            // A game that begins with the recorded ticket in force has its holders already.
-            Some(_) if first => t.until(x.year, x.season),
-            _ => Holders::default(),
-        });
-        t.season(h, x.ticket, (x.year, x.season), seed);
+        let h = t.advance(&mut s.tickets, x.ticket, (x.year, x.season), seed, first);
         let now = t.rules.felt(free(&t.rules, h.share(0)));
         for (felt, now) in s.prices.free.iter_mut().zip(now) {
             *felt = if now >= *felt || first {
@@ -462,20 +508,13 @@ impl Passengers {
     ) -> Option<TicketReport> {
         let (t, h, e) = (self.tickets.as_ref()?, s.tickets.as_ref()?, f.tickets?);
         let r = &t.rules;
-        if x.ticket.is_none() && h.share(0) <= 0.0 {
-            return None;
-        }
+        let people = self.rules.demand.base_people.get() * x.gdp / x.income;
+        let own = t.holders_report(h, x.ticket, people)?;
         let bn = f64::from(SEASON_DAYS) / 1e9;
         let mut now = [0.0; 3];
         for (c, t) in self.matrix.cells.iter().zip(&f.trips) {
             (0..3).for_each(|m| now[m] += t[m] * c.km[m]);
         }
-        let people = self.rules.demand.base_people.get() * x.gdp / x.income;
-        let holders: [f64; CATEGORIES] =
-            std::array::from_fn(|k| h.share(k) * r.adults.value[k] * people / 1e3);
-        // A quarter of the yearly price and km; EUR of 2020.
-        let price = x.ticket.unwrap_or(0.0);
-        let paid = holders[0] + r.reduced.get() * holders[1];
         let fare = self.rules.demand.fare_eur_km.get() / r.prices.get();
         let range = r.effect.value.map(|x| x / r.model_effect.get());
         let seats = self.rules.supply.seats.get();
@@ -488,23 +527,14 @@ impl Passengers {
                 .count() as u32
         };
         Some(TicketReport {
-            price: x.ticket,
-            holders,
-            basis: h.basis(),
-            recorded: h.sum(r, Stock::recorded) * people / 1e3,
-            range: h.stocks[0].range().map(|_| {
-                [0, 1].map(|end| h.sum(r, |s| s.range().map_or(0.0, |x| x[end])) * people / 1e3)
-            }),
             km: e.holders.map(|km| km * bn),
-            revenue: paid * price / (1.0 + r.vat.get()) / 4.0 / 1e3,
             lost_fares: e.before * bn * fare * 1e3,
             compensation: e.holders.iter().sum::<f64>() * bn * fare * 1e3,
-            sales: holders.iter().sum::<f64>() * r.sales_eur.get() / 4.0 / 1e3,
             rail_gained: range.map(|x| x * (now[TRAIN] - e.without[TRAIN]) * bn),
             car_avoided: range.map(|x| x * (e.without[CAR] - now[CAR]) * bn),
             crowded: taken(self.rules.supply.crowding.value[0]),
             full: taken(1.0),
-            beyond_evidence: x.ticket.is_some_and(|p| p < t.evidence_from()),
+            ..own
         })
     }
 }
@@ -522,11 +552,7 @@ pub fn in_force(cfg: &Config, st: &CountryState) -> Option<f64> {
 /// The recorded ticket as the law of the country: it comes by itself in its season, and its price follows the record until the player sets
 /// another one. A game that begins later has it in force. Returns the law when it comes into force.
 pub fn follow_record(cfg: &Config, st: &mut CountryState) -> Option<String> {
-    let t = super::super::model(cfg)?
-        .passengers
-        .as_ref()?
-        .tickets
-        .as_ref()?;
+    let t = super::super::model(cfg)?.tickets()?.tickets;
     let def = cfg
         .policies
         .iter()
@@ -534,6 +560,31 @@ pub fn follow_record(cfg: &Config, st: &mut CountryState) -> Option<String> {
     let (time, start) = ((st.year(), st.season_of_year()), st.season == 0);
     let law = st.policies.iter_mut().find(|p| p.id == def.id)?;
     default_law(&t.record, law, def, time, start).then(|| def.id.clone())
+}
+
+/// Laws on tickets that a save from before them does not know. They come with the price of the record, as in a game that begins now.
+pub fn join_saved(cfg: &Config, st: &mut CountryState) {
+    let Some(m) = super::super::model(cfg).and_then(|m| m.tickets()) else {
+        return;
+    };
+    for def in &cfg.policies {
+        let Some(record) = m.record(def) else {
+            continue;
+        };
+        if st.policy(&def.id).is_none() {
+            let mut law = PolicyState::new(def);
+            default_law(record, &mut law, def, (st.year(), st.season_of_year()), true);
+            st.policies.push(law);
+        }
+    }
+}
+
+/// Why a ticket cannot be passed now: before its record nobody was counted, and no test supports a number for it.
+pub fn refused(cfg: &Config, st: &CountryState, def: &PolicyDef) -> Option<&'static str> {
+    let record = super::super::model(cfg)?.tickets()?.record(def)?;
+    recorded(record, st.year(), st.season_of_year())
+        .is_none()
+        .then_some("nobody has counted the holders of this ticket yet, so the game cannot say how many people would buy it")
 }
 
 /// True when a record brings its law into force in this season. The price follows the record until the player sets another one.

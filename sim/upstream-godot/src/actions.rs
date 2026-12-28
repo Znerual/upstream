@@ -1145,6 +1145,7 @@ impl Campaign {
                 }
             },
         };
+        cfg.offer_tickets();
         // The share market runs only on the economic model.
         if let Some(m) = cfg.market.as_mut() {
             m.attach(cfg.economy2.as_ref());

@@ -1,6 +1,7 @@
 //! Pages of the flat-rate tickets. That of the national one (`upstream_game::economy2::passengers::tickets`): what it does this season, step by step from its price to
 //! the fares that the railways lose, and what is known about each step. Travel gained and avoided stand as ranges, because the record does not
 //! prove an effect on travel (`docs/research/klimaticket.md`, section 11). The page of the tickets of the states (section 13) lists their holders.
+//! In a game without the travel of persons both pages hold the holders and what they pay, and say why nothing stands there about travel (section 20).
 //! Without the model a page says why the game does not simulate the tickets (section 18.7).
 
 use upstream_game::economy2::{
@@ -19,26 +20,39 @@ use crate::ticket_history_api::shown;
 
 /// The page `ticket`; `None` without the switch and without a valid ticket.
 pub(super) fn page(b: &Builder) -> Option<Page> {
-    let model = economy2::model(b.ctx.campaign.config())?;
-    let p = model.passengers.as_ref()?;
-    let report = b.ctx.outcome.turn.economy2.as_ref()?.passengers.as_ref()?;
-    let from = p.tickets.as_ref()?.evidence_from();
-    Some(b.ticket(report.tickets.as_ref()?, &p.rules, from))
+    let m = economy2::model(b.ctx.campaign.config())?.tickets()?;
+    let r = b.ctx.outcome.turn.economy2.as_ref()?;
+    let from = m.tickets.evidence_from();
+    if let Some(r) = &r.holders {
+        return Some(b.ticket_holders(r.tickets.as_ref()?, m.rules, from));
+    }
+    Some(b.ticket(r.passengers.as_ref()?.tickets.as_ref()?, m.rules, from))
 }
 
 /// The page `state_tickets`; `None` without the switch and before the first law of a state.
 pub(super) fn states(b: &Builder) -> Option<Page> {
     let cfg = b.ctx.campaign.config();
-    let p = economy2::model(cfg)?.passengers.as_ref()?;
-    let from = p.state_tickets.as_ref()?.evidence_from();
-    let report = b.ctx.outcome.turn.economy2.as_ref()?.passengers.as_ref()?;
+    let m = economy2::model(cfg)?.tickets()?;
+    let from = m.states?.evidence_from();
+    let r = b.ctx.outcome.turn.economy2.as_ref()?;
+    let (reports, travel) = match (&r.holders, &r.passengers) {
+        (Some(r), _) => (&r.state_tickets, false),
+        (None, r) => (&r.as_ref()?.state_tickets, true),
+    };
     let name = |state: u32| {
         let law = law_of(cfg, Which::State(state));
         law.map(|l| l.name.clone()).unwrap_or_default()
     };
-    let rows = report.state_tickets.iter().filter(|t| t.price.is_some());
+    let rows = reports.iter().filter(|t| t.price.is_some());
     let rows: Vec<_> = rows.map(|t| (name(t.state), t)).collect();
-    (!rows.is_empty()).then(|| b.state_tickets(rows, &p.rules, from))
+    if rows.is_empty() {
+        return None;
+    }
+    let mut page = b.state_tickets(rows, m.rules, from);
+    if !travel {
+        b.only_holders(&mut page, "state_tickets", from, &["evidence.travel_state_tickets"]);
+    }
+    Some(page)
 }
 
 /// The page `ticket_history`: why a game without the model of the tickets shows them only as a record; `None` in one with it.
@@ -57,6 +71,34 @@ fn source(basis: Basis) -> Source {
 }
 
 impl Builder<'_, '_> {
+    /// Takes the travel out of a page: another text, and no line about it. `without`: the keys of its evidence that belong to the travel.
+    fn only_holders(&self, page: &mut Page, id: &str, evidence_from: f64, without: &[&str]) {
+        let more = self.ctx.text(&format!("{id}.beyond"), &[("limit", &format!("{evidence_from:.0}"))]);
+        let beyond = page.text.ends_with(&more);
+        page.title = self.ctx.text(&format!("{id}_holders.title"), &[]);
+        page.text = self.ctx.text(&format!("{id}_holders.text"), &[]);
+        if beyond {
+            page.text = format!("{} {more}", page.text);
+        }
+        let without: Vec<_> = without.iter().map(|k| self.ctx.text(k, &[])).collect();
+        page.evidence.retain(|e| !without.contains(&e.0));
+    }
+
+    /// The page of the national ticket in a game without the travel of persons.
+    pub(in crate::explain) fn ticket_holders(
+        &self,
+        t: &TicketReport,
+        rules: &PassengerRules,
+        evidence_from: f64,
+    ) -> Page {
+        let mut page = self.ticket(t, rules, evidence_from);
+        let paid = self.ctx.text("link.ticket_revenue", &[]);
+        page.links.retain(|l| l.text == paid);
+        let travel = ["evidence.ticket_effect", "evidence.ticket_seats"];
+        self.only_holders(&mut page, "ticket", evidence_from, &travel);
+        page
+    }
+
     /// What stands behind a number of holders, in words.
     fn basis(&self, basis: Basis, range: Option<[f64; 2]>) -> String {
         let [low, high] = range.unwrap_or_default().map(|x| format!("{x:.0}"));
