@@ -243,3 +243,52 @@ fn the_frozen_second_model_is_read() {
     // A camp without votes has no range: the reason why the test of the range failed.
     assert_eq!(q[4], [0.0, 0.0]);
 }
+
+#[test]
+fn the_fourth_model_is_read_and_its_additions_act_where_they_should() {
+    let m: fourth::Fourth = toml::from_str(include_str!(
+        "../../../../regions/common/voters_fourth.toml"
+    ))
+    .expect("frozen table");
+    let c = panel::read(PANEL).expect("table").remove(0);
+    let mut a = m.effects;
+    let base = panel::predict(&m.form, &a[..panel::EFFECTS], m.volatility, &c);
+    let none = fourth::Extra::default();
+    assert_eq!(fourth::predict(&m.form, &none, &a, m.volatility, &c), base);
+    // A loss of a new camp helps the camps that are old.
+    a[panel::EFFECTS + 2] = -0.5;
+    let mut young = c.clone();
+    young.stood = [9; model::N];
+    young.stood[0] = 1;
+    let extra = fourth::Extra { new: true, ..none };
+    let p = fourth::predict(&m.form, &extra, &a, m.volatility, &young);
+    assert!(p[0] < base[0] && p[1] > base[1]);
+}
+
+#[test]
+fn the_centred_chance_keeps_the_mean_of_a_small_camp() {
+    let p = [0.02, 0.98];
+    let still = entry::Chances {
+        enter: vec![0.0; 2],
+        size: vec![0.0; 2],
+        exit: vec![0.0; 2],
+    };
+    let mean = |centred: bool| {
+        let r = entry::Rule {
+            centred,
+            spread: panel::Spread {
+                freedom: f64::INFINITY,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut rng = 7;
+        let n = 20_000;
+        let sum: f64 = (0..n)
+            .map(|_| entry::draw(&p, &still, &r, 0.12, &mut rng)[0])
+            .sum();
+        sum / f64::from(n)
+    };
+    assert!((mean(true) - 0.02).abs() < 0.001, "{}", mean(true));
+    assert!(mean(false) > 0.024, "{}", mean(false));
+}
