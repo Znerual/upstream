@@ -2228,12 +2228,12 @@ msgid "Flow of the last season against the long-term mean of the same river."
 msgstr "Abfluss der letzten Jahreszeit im Vergleich zum langjährigen Mittel desselben Flusses."
 
 #: sim/upstream-godot/src/analysis_api.rs
-msgid "Water taken from the river"
-msgstr "Aus dem Fluss entnommenes Wasser"
+msgid "Water demand of towns and farms"
+msgstr "Wasserbedarf von Orten und Landwirtschaft"
 
 #: sim/upstream-godot/src/analysis_api.rs
-msgid "Water demand of the region against the mean flow of its river. Above 20 % a river is under stress."
-msgstr "Wasserbedarf des Gebiets im Vergleich zum mittleren Abfluss seines Flusses. Über 20 % steht ein Fluss unter Druck."
+msgid "Water demand of towns and farms against the mean flow of the river. Above 20 % a river is under stress. The own water of industry and power stations is not in it, because nearly all of it returns."
+msgstr "Wasserbedarf von Orten und Landwirtschaft gemessen am mittleren Abfluss des Flusses. Über 20 % steht ein Fluss unter Druck. Das eigene Wasser von Industrie und Kraftwerken zählt nicht mit, weil fast alles davon zurückkehrt."
 
 #: sim/upstream-godot/src/analysis_api.rs
 msgid "River health"
