@@ -2175,3 +2175,56 @@ Protocol 5f8e09c8, freeze 1a1d151b. Each test was run once (`data/logs/avalanche
 **Damages: passed.** The switch `damage` goes on with this law. Two limits: the winters are told apart no better than without weather, and for buildings and railways (78 spent days) the law found no more than the present rule. The rank of the valleys passes, but snowfall times terrain alone orders them better (0.653).
 
 **Closures: failed**, the switch `release` stays off with this law. Days, winters and the spread are right; the valleys are not. The rate knows the release terrain of a square of 10 km, not how much road lies under it.
+
+## 37. Closures again, and the level: protocol, fixed before the next unseen records are opened
+
+### Closures: what section 35 got wrong, and a second test in British Columbia
+
+The bar for the valleys was set from invented records whose places the law knows exactly. The real register moves: the recorded closures of Norway before July 2018 order the valleys of the time after it with a rank of only 0.753, so even the perfect memory of the old record fails 0.80. The verdict stands all the same, and the sealed slides are spent. (Looked at afterwards: the length of exposed road of NVDB type 824 lifts the rank from 0.63 to 0.66 and is no way out.)
+
+**Law:** as in section 35, with the Norwegian slides to April 2026 as further development rows (`closures.json`). A law that never saw British Columbia orders its days and lines of 2006/07 to 2017/18 with an area of 0.890 against 0.795 for the snowfall, and its lines with a rank of 0.54.
+
+**Unseen:** closures of the highways of British Columbia, winters **2019/20 to 2023/24**, November to April, all lines with at least 2 km2 of release terrain (DriveBC, Open Government Licence, read for the durations of closures by another round of this project; the new file was written by a script that prints its number of rows, 722, and its hash). November and December 2018 were in the development file, so 2018/19 is left out. The messages have another format from 2019 on. The weather is Daymet, as before.
+
+Criteria as in section 35 with two changes, both from invented records that also hold a **lasting factor of every line that no law here can know** (blasting, sheds, the practice of the district; variance 2.1, from 2006/07 to 2017/18): *valleys* asks for a rank of at least **0.35** over the lines, and *winters* is reported only (five winters: power 72 %). *Size* asks for 4 of 5 winters. All of order, timing, found, valleys and size must hold.
+
+| World (100 records each) | passes |
+|---|---|
+| the law is right, lines have their own factor | **91 %** |
+| half as many closures recorded | 74 % |
+| the snowfall is the law; no weather; all lines alike | 0; 0; 0 |
+
+If it passes, `release` goes on with this law. If it fails, closures stay off and no further record is at hand.
+
+### Level: one law for several services
+
+**Law:** boosted trees for level 2, 3 and 4 or more on 27 quantities of the region and 4 of its surroundings, the same as in section 28 but only such as the game already computes, and a column that names the service. Fitted on Tyrol (all winters from 1993/94, the last five with four times the weight), South Tyrol (weight 0.5 of Tyrol) and Norway 2012/13 to 2019/20 (weight 0.2). The game uses the column of Austria. Settings were chosen on left-out winters:
+
+| Winters left out | present law | Tyrol only | with South Tyrol and Norway |
+|---|---|---|---|
+| Tyrol, same level | 55.5 % | 64.4 % | **63.6 %** |
+| other Austrian services | 57.5 % | 61.1 % | **61.9 %** |
+| South Tyrol | 49.3 % | 45.5 % | **59.2 %** |
+| level 3 or 4 shown, Tyrol (bulletins 30.5 %) | 34.1 % | 29.4 % | 30.3 % |
+| level 4 found; false, Tyrol | 43; 29 % | 50; 26 % | 56; 29 % |
+
+**Why section 31 failed:** a law without the column was judged on another service. This time the services of the test are those of the fit, in winters that nobody has looked at.
+
+**Test 1, Austria, winter 2026/27, 1 November to 22 December 2026** (last whole day of the reanalysis today): this section names that winter as the test. The levels of both laws are committed before the ratings are downloaded. All Austrian services.
+
+| | Criterion | in the early winters 2021/22 to 2025/26, left out |
+|---|---|---|
+| A1 | the same level on at least 1 point more of the region days than the present law | 5 of 5 |
+| A2 | share of level 3 or 4 at most 2 points further from the bulletins than the present law | 5 of 5 |
+| A3 | days at level 3 or 4 given and shown, of those given or shown: at most 2 points lower | 5 of 5 |
+
+**Test 2, Norway, winters 2020/21 to 2025/26**, 21 regions, whole winters: what an early winter cannot show.
+
+| | Criterion | 2017/18 to 2019/20 left out, together (and by winter) |
+|---|---|---|
+| N1 | the same level on at least 5 points more than the most frequent level of the region and month | 65 against 50 % (3 of 3) |
+| N2 | share of level 3 or more within 10 points of the bulletins | 36.6 against 35.4 % (1 of 3) |
+| N3 | at least 55 % of the days at level 3 or more found | 71 % (3 of 3) |
+| N4 | level 4: right at least five times as often as its share of all days, and at least 10 % of its days found | met (2 of 3) |
+
+Six winters together are asked for, so the single winters are the hard case. **Both tests must pass**, else the present law stays. The display "2 to 3" then gets a band around the chance of level 3 that marks the same share of days as today (22 %).

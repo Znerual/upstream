@@ -43,9 +43,11 @@ DAYS = ROOT / "data/processed/austria/avalanche-2026/package/dates.txt"
 SLIDES = {
     "dev": "109941b4b38493f63ce3da1f0609c535702803c6c17e2a8d40b33eca476df88e",
     "sealed": "4fc9963837e5b74e9868c8f00e9799b8401b54b0a9236c64e5dbe454c32c52d8",
+    "columbia": "1697fa3ff242a42fd6a8e6843c34a9c0e57009f214d5f305c1cfa24facbaa8a4",
 }
 # SHA-256 of the frozen laws; the test refuses other ones.
 LAWS = {
+    "closures": "",
     "closed": "607d5d31e8bc5f8798f191c2d64327a3915599338ae70d177cf3bc438f258546",
     "damage": "f74ddc33a546f140e347bdb876506e9cd3adfb849c5387b2a2f82644bdfa5077",
 }
@@ -77,6 +79,10 @@ def release_features(means: np.ndarray, days: pd.DatetimeIndex, km2: np.ndarray,
 
 
 af.release_features = release_features
+
+
+def parts_of(m: dict) -> range:
+    return range(int(m["part"].max()) + 1)
 
 
 def slides(name: str) -> pd.DataFrame:
@@ -130,6 +136,45 @@ def norway(first: int, last: int) -> tuple[dict, dict]:
     return f, m | {"days": days[use], "day": np.nonzero(use)[0], "win": win[use]}
 
 
+def columbia(first: int, last: int) -> tuple[dict, dict]:
+    """The same for the lines of British Columbia with at least 2 km2 of release terrain; parts: coast and interior."""
+    days = pd.to_datetime(DAYS.read_text().split())
+    win, month, _ = af.calendar(days)
+    use = np.isin(month, af.MONTHS) & (win >= first) & (win <= last)
+    lines = pd.read_csv(af.LOGS / "bc/lines.csv", dtype={"hwy": str})
+    _, means, table = af.means_of(BC / "m.f32", len(pd.read_csv(BC / "tab/regions.csv")))
+    keep = (table.km2 > 2).to_numpy()
+    lines, km2 = lines.loc[table.unit[keep]], table.km2.to_numpy()[keep]
+    f = release_features(np.asarray(means[:, keep]), days, km2, range(1994, 2027))
+    f = {k: v[use] for k, v in f.items()}
+    f |= {f"mean_{k}": f[k] for k in ("t3", "t15", "t30", "snow_3d")}  # every line lies in a country of its own
+    af.QUIET = QUIET["closed"]
+    line = (lines.hwy + "|" + lines.lat0.astype(str) + "|" + lines.lon0.astype(str)).to_numpy()
+    m = {"km2": km2, "part": (lines.lon.to_numpy() > -122.5).astype(int), "group": pd.factorize((lines.lat0 // 2) * 1000 + lines.lon0 // 3)[0], "valley": np.arange(len(km2)), "line": line,
+         "closed": af.above(f["snow_3d"], 95.0), "days": days[use], "day": np.nonzero(use)[0], "win": win[use]}  # fmt: skip
+    return f, m
+
+
+def begun(name: str, m: dict) -> np.ndarray:
+    """Days and lines on which a closure begins (DriveBC); pauses of up to three days are one closure. `new`: sealed, winters 2019/20 to 2023/24."""
+    if name == "new":
+        file = LOGS / "bc/sealed.csv"
+        if hashlib.sha256(file.read_bytes()).hexdigest() != SLIDES["columbia"]:
+            raise SystemExit(f"{file} is not the file of the protocol")
+        q = pd.read_csv(file, parse_dates=["start"])
+    else:
+        q = pd.concat([pd.read_csv(af.LOGS / f"bc/closures_{h}.csv", parse_dates=["start"]) for h in ("fit", "test")])
+    out = np.zeros((len(m["day"]), len(m["km2"])), bool)
+    for j, line in enumerate(m["line"]):
+        d = m["days"].get_indexer(q[q.line == line].start.dt.normalize())
+        last = -9
+        for k in np.unique(d[d >= 0]):
+            if m["day"][k] - last > 3:
+                out[k, j] = True
+            last = m["day"][k]
+    return out
+
+
 def recorded(q: pd.DataFrame, m: dict) -> dict[str, np.ndarray]:
     """Days and squares with a slide, a full closure, a damage."""
     at = {(int(a), int(b)): j for j, (a, b) in enumerate(zip(m["x"], m["y"], strict=True))}
@@ -145,9 +190,9 @@ def recorded(q: pd.DataFrame, m: dict) -> dict[str, np.ndarray]:
 
 def rows(name: str) -> None:
     """All recorded days, all days with 30 mm in three days and a share of the others."""
-    if name == "no":
-        f, m = norway(*DEV)
-        hits, win, day, km2, group, part, share = recorded(slides("dev"), m), m["win"], m["day"], m["km2"], m["group"], m["part"], 0.05
+    if name in ("no", "late"):
+        f, m = norway(*(DEV if name == "no" else TEST))
+        hits, win, day, km2, group, part, share = recorded(slides("dev" if name == "no" else "sealed"), m), m["win"], m["day"], m["km2"], m["group"], m["part"], 0.05
     elif name == "at":
         r = af.Record()
         f, hits, win, day, km2, group, part, share = r.cold, {"any": r.hit[r.use]}, r.win[r.use], np.nonzero(r.use)[0], r.km2, pd.factorize(np.array([n[:8] for n in r.region]))[0], r.province, 0.04
@@ -195,10 +240,10 @@ def rows(name: str) -> None:
 # ---------------------------------------------------------------- laws
 
 
-def load(target: str) -> dict[str, np.ndarray]:
+def load(target: str, late: bool = False) -> dict[str, np.ndarray]:
     """The samples of all records. Outside Norway every recorded avalanche counts for both laws: those records name no closure or damage."""
     out = []
-    for n, name in enumerate(SETS):
+    for n, name in [*enumerate(SETS), *([(0, "late")] if late else [])]:
         z = np.load(LOGS / f"rows_{name}.npz")
         cols = list(z["cols"])
         decade = np.clip((z["winter"] - 1962) // 10, 0, 6)
@@ -267,7 +312,7 @@ def clusters(rate: np.ndarray, hit: np.ndarray, m: dict) -> dict[str, float]:
     """Variances of the factors of a winter, a storm and a storm in a group, as avalanche_forest.clusters; every part has its own storms."""
     storm = pd.factorize(m["day"] // af.STORM)[0]
     win = pd.factorize(m["win"])[0]
-    by = {k: np.stack([np.bincount(np.repeat(storm, (m["part"] == p).sum()), v[:, m["part"] == p].ravel().astype(float)) for p in range(3)], 1) for k, v in (("e", rate), ("s", hit))}
+    by = {k: np.stack([np.bincount(np.repeat(storm, (m["part"] == p).sum()), v[:, m["part"] == p].ravel().astype(float)) for p in parts_of(m)], 1) for k, v in (("e", rate), ("s", hit))}
     parts = [np.zeros((storm.max() + 1, m["group"].max() + 1)) for _ in range(2)]
     for v, out in zip((rate, hit), parts, strict=True):
         np.add.at(out, storm, np.stack([np.bincount(m["group"], x.astype(float), m["group"].max() + 1) for x in v]))
@@ -305,17 +350,38 @@ def fit(target: str) -> None:
     # Recorded days per unit of the rate in every part of the country since RECENT, for the order of size in the test.
     late = m["win"] >= RECENT
     own = rate_of(law, {k: v[late] for k, v in f.items()}, m["km2"])
-    law["norway"] = [float(hit[late][:, m["part"] == p].sum() / own[:, m["part"] == p].sum()) for p in range(3)]
+    law["norway"] = [float(hit[late][:, m["part"] == p].sum() / own[:, m["part"] == p].sum()) for p in parts_of(m)]
     OUT.mkdir(exist_ok=True)
     text = json.dumps(af.rounded(law), separators=(",", ":")) + "\n"
     (OUT / f"{target}.json").write_text(text)
     print(target, "variance", law["variance"], "scale", law["norway"], hashlib.sha256(text.encode()).hexdigest())
 
 
+def fit_columbia() -> None:
+    """The law for closures on all records spent by now, the Norwegian slides to April 2026 with them, and its scale and clusters in British Columbia."""
+    q = load("closed", late=True)
+    f, m = columbia(2007, 2018)
+    hit = begun("old", m)
+    # Clusters and the spread of the lines from a law that has not seen British Columbia.
+    apart = rate_of(fit_law(q, q["set"] != SETS.index("bc"), (1.0, 1.0, 1.0, 1.0, 0.0)), f, m["km2"])
+    scaled = scale(apart, hit, m, 2007)[0]
+    seen = hit.sum(0).astype(float)
+    one = np.ones(hit.size)
+    print("British Columbia 2006/07 to 2017/18, unseen by the law:", hit.sum(), "closures, area", round(af.curve(hit.ravel().astype(float), apart.ravel(), one), 4), "snowfall",
+          round(af.curve(hit.ravel().astype(float), f["snow_3d"].ravel(), one), 4), "rank of the lines", round(spearmanr(scaled.sum(0), seen)[0], 3))  # fmt: skip
+    law = fit_law(q, np.ones(len(q["y"]), bool), WEIGHTS["closed"])
+    law["variance"] = clusters(scaled, hit, m)
+    law["lines"] = af.spread(scaled.sum(0), seen)
+    law["columbia"] = scale(rate_of(law, f, m["km2"]), hit, m, 2007)[1]
+    text = json.dumps(af.rounded(law), separators=(",", ":")) + "\n"
+    (OUT / "closures.json").write_text(text)
+    print("variance", law["variance"], "lines", law["lines"], "scale", law["columbia"], hashlib.sha256(text.encode()).hexdigest())
+
+
 def scale(rate: np.ndarray, hit: np.ndarray, m: dict, late: int = RECENT) -> tuple[np.ndarray, list[float]]:
     """Rate as recorded days: one factor for every part of the country from the winters since `late`."""
     recent, out, factor = m["win"] >= late, rate.astype("f8"), []
-    for p in range(3):
+    for p in parts_of(m):
         c = m["part"] == p
         factor.append(hit[recent][:, c].sum() / rate[recent][:, c].sum())
         out[:, c] *= factor[-1]
@@ -329,7 +395,7 @@ def equal(score: np.ndarray, m: dict, target: str) -> np.ndarray:
     """Alarms of a score, as many in every part of the country as the present rule of the game gives."""
     af.QUIET = QUIET[target]
     out = np.zeros(score.shape, bool)
-    for p in range(3):
+    for p in parts_of(m):
         c = m["part"] == p
         n, low, high = m[target][:, c].sum(), 1e-9, float(score[:, c].max())
         for _ in range(35):
@@ -344,8 +410,8 @@ def draws(rate: np.ndarray, variance: dict, m: dict, seed: int, n: int = SAMPLES
     g = np.random.default_rng(seed)
     storm, win = pd.factorize(m["day"] // af.STORM)[0], m["win"] - m["win"].min()
     of = pd.Series(win).groupby(storm).first().to_numpy()
-    out = np.zeros((3, n, win.max() + 1))
-    for p in range(3):
+    out = np.zeros((len(parts_of(m)), n, win.max() + 1))
+    for p in parts_of(m):
         c = m["part"] == p
         group = pd.factorize(m["group"][c])[0]
         parts = np.zeros((storm.max() + 1, group.max() + 1))
@@ -357,13 +423,14 @@ def draws(rate: np.ndarray, variance: dict, m: dict, seed: int, n: int = SAMPLES
 
 
 def by_part(x: np.ndarray, win: np.ndarray, m: dict) -> np.ndarray:
-    return np.stack([np.bincount(win, x[:, m["part"] == p].sum(1).astype(float)) for p in range(3)])
+    return np.stack([np.bincount(win, x[:, m["part"] == p].sum(1).astype(float)) for p in parts_of(m)])
 
 
 def prepare(rate: np.ndarray, snow: np.ndarray, variance: dict, m: dict, target: str) -> dict:
     """What the criteria need from the weather alone; `rate` in recorded days."""
     terrain = snow * (m["km2"] / 20.0) ** 1.2
-    alarm = {"law": equal(rate, m, target), "present": m[target]}
+    rule = "closed" if target == "columbia" else target
+    alarm = {"law": equal(rate, m, rule), "present": m[rule]}
     winters = m["win"] - m["win"].min()
     flat = np.repeat(rate.mean(0)[None], len(rate), 0)
     return {"rate": rate, "snow": snow, "terrain": terrain, "place": flat, "alarm": alarm, "win": winters, "expected": by_part(rate, winters, m), "draws": draws(rate, variance, m, 11),
@@ -408,28 +475,29 @@ def judge(hit: np.ndarray, s: dict, m: dict) -> dict[str, tuple[bool, str]]:
     out["valleys"] = (ranks[0] >= VALLEYS[s["target"]], f"rank correlation of {len(seen)} valleys {ranks[0]:.3f} (snowfall times terrain {ranks[1]:.3f})")
     by = by_part(hit, s["win"], m)
     # Every part of the country has one scale for its winters.
-    chance = [sum(af.likelihood(by[p], s[e][p], s[k][p]) for p in range(3) if by[p].any()) for e, k in (("expected", "draws"), ("flat", "calm"))]
+    chance = [sum(af.likelihood(by[p], s[e][p], s[k][p]) for p in parts_of(m) if by[p].any()) for e, k in (("expected", "draws"), ("flat", "calm"))]
     out["winters"] = (chance[0] > chance[1], f"logarithm of the chance of the winters {chance[0]:.1f} against {chance[1]:.1f} without weather")
     total, expected = by.sum(0), s["expected"].sum(0)
     ratio = total.sum() / expected.sum()
     low, high = np.quantile(np.random.default_rng(13).poisson(s["draws"].sum(0) * ratio), [0.05, 0.95], axis=0)
     n = int(((total >= low) & (total <= high)).sum())
-    out["size"] = (n >= INSIDE, f"{n} of {len(total)} winters in the 90 % spread with one scale; record {total.astype(int).tolist()}, law {(expected * ratio).round(1).tolist()}, record over law {ratio:.2f} (reported)")
+    out["size"] = (n >= INSIDE[s["target"]], f"{n} of {len(total)} winters in the 90 % spread with one scale; record {total.astype(int).tolist()}, law {(expected * ratio).round(1).tolist()}, record over law {ratio:.2f} (reported)")
     return out
 
 
-VALLEYS = {"closed": 0.8, "damage": 0.55}  # least rank correlation of the valleys, set from `power` before the protocol
-INSIDE = 6  # of the eight winters
+VALLEYS = {"closed": 0.8, "damage": 0.55, "columbia": 0.35}  # least rank correlation of the valleys, set from `power` before the protocol
+INSIDE = {"closed": 6, "damage": 6, "columbia": 4}  # of eight winters, of five in British Columbia
 LEAST = 60  # fewer recorded days and squares give no verdict
 # With as few days as those with damage a right law beats the law without weather by winters in 7 of 10 records only: reported there.
-DECIDE = {"closed": ("order", "timing", "found", "valleys", "winters", "size"), "damage": ("order", "timing", "found", "valleys", "size")}
+DECIDE = {"closed": ("order", "timing", "found", "valleys", "winters", "size"), "damage": ("order", "timing", "found", "valleys", "size"),
+          "columbia": ("order", "timing", "found", "valleys", "size")}
 
 
-def invented(rate: np.ndarray, variance: dict, m: dict, g: np.random.Generator) -> np.ndarray:
-    """A record drawn from a law with its clusters."""
-    x = rate.copy()
+def invented(rate: np.ndarray, variance: dict, m: dict, g: np.random.Generator, lines: float = 0.0) -> np.ndarray:
+    """A record drawn from a law with its clusters; `lines`: variance of a lasting factor of every place, which no law here knows."""
+    x = rate * g.gamma(1 / lines, lines, rate.shape[1]) if lines else rate.copy()
     storm = pd.factorize(m["day"] // af.STORM)[0]
-    for p in range(3):
+    for p in parts_of(m):
         c = m["part"] == p
         group = pd.factorize(m["group"][c])[0]
         own = g.gamma(1 / variance["group"], variance["group"], (storm.max() + 1, group.max() + 1))[storm][:, group]
@@ -446,6 +514,11 @@ def frozen(target: str, check: bool = True) -> dict:
 
 
 def test_weather(target: str, check: bool = True) -> tuple[dict, dict, dict]:
+    if target == "columbia":
+        law = frozen("closures", check)
+        f, m = columbia(2020, 2024)
+        rate = rate_of(law, f, m["km2"]).astype("f8") * np.array(law["columbia"])[m["part"]]
+        return law, m, prepare(rate, f["snow_3d"].astype("f8"), law["variance"], m, target)
     law = frozen(target, check)
     f, m = norway(*TEST)
     rate = rate_of(law, f, m["km2"]).astype("f8") * np.array(law["norway"])[m["part"]]
@@ -461,14 +534,14 @@ def power(target: str, records: int = 100) -> None:
              "no places": np.repeat(s["rate"].mean(1)[:, None], s["rate"].shape[1], 1)}  # fmt: skip
     print(target, "expected days in the test", round(total, 1), "of", s["rate"].shape)
     for name, rate in mixed.items():
-        got = [judge(invented(rate, law["variance"], m, g), s, m) for _ in range(records)]
+        got = [judge(invented(rate, law["variance"], m, g, law.get("lines", 0.0)), s, m) for _ in range(records)]
         rank = [float(x["valleys"][1].split()[5]) for x in got]
         print(f"{name:22s}", {k: round(float(np.mean([x[k][0] for x in got])), 2) for k in got[0]}, "all", round(float(np.mean([all(x[k][0] for k in DECIDE[target]) for x in got])), 2), "valleys", np.quantile(rank, [0.02, 0.05, 0.5]).round(3), flush=True)
 
 
 def test(target: str) -> None:
     _, m, s = test_weather(target)
-    hit = recorded(slides("sealed"), m)[target]
+    hit = begun("new", m) if target == "columbia" else recorded(slides("sealed"), m)[target]
     out = judge(hit, s, m)
     for k, (ok, text) in out.items():
         af.verdict(k if k in DECIDE[target] else f"{k} (reported)", ok, text)
@@ -478,9 +551,12 @@ def test(target: str) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("step", choices=["rows", "left-out", "fit", "power", "test"])
-    p.add_argument("what", choices=[*SETS, "closed", "damage"])
+    p.add_argument("what", choices=[*SETS, "late", "closed", "damage", "columbia"])
     a = p.parse_args()
     resource.setrlimit(resource.RLIMIT_AS, (6 << 30, 6 << 30))
+    if (a.step, a.what) == ("fit", "columbia"):
+        fit_columbia()
+        return
     {"rows": rows, "left-out": left_out, "fit": fit, "power": power, "test": test}[a.step](a.what)
 
 
