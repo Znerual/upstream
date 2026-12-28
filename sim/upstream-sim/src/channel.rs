@@ -229,6 +229,17 @@ pub fn local_reference(reaches: &[crate::river::Reach], q_m3s: &[f64]) -> Vec<f6
         .collect()
 }
 
+/// Velocity of the local stores as a function of their flow, `v = v_set (Q / Q_ref)^m`
+/// ([`crate::river::local_store_day`]).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LocalVelocity {
+    /// The exponent `m`, above 0.
+    pub exponent: f64,
+    /// Mean flow of the local store of every reach, m3/s: the velocity of the parameter set holds at it.
+    /// Empty before the first reference: linear until then.
+    pub reference_m3s: Vec<f64>,
+}
+
 /// Muskingum-Cunge routing of the reaches of a network with at least `min_upstream_km2` of
 /// upstream area (see the module documentation).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -247,13 +258,10 @@ pub struct ChannelRouting {
     pub local_store: bool,
     /// Reference discharge of every reach last set, m3/s (empty before).
     pub reference_m3s: Vec<f64>,
-    /// Exponent `m` of the velocity of the local stores on their flow, `v = v_set (Q / Q_ref)^m`
-    /// ([`crate::river::local_store_day`]); 0: linear stores.
-    #[serde(default)]
-    pub local_exponent: f64,
-    /// Mean flow of the local store of every reach, m3/s: the velocity of the parameter set holds at it.
-    #[serde(default)]
-    pub local_reference_m3s: Vec<f64>,
+    /// The velocity of the local stores follows their flow; none: linear stores. Left out of a save when
+    /// none, so the saves of the linear stores keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_velocity: Option<LocalVelocity>,
 }
 
 impl ChannelRouting {
@@ -272,8 +280,7 @@ impl ChannelRouting {
             reaches: vec![None; reaches.len()],
             reference_m3s: Vec::new(),
             local_store: false,
-            local_exponent: 0.0,
-            local_reference_m3s: Vec::new(),
+            local_velocity: None,
         }
     }
 
@@ -286,7 +293,9 @@ impl ChannelRouting {
         storage_m3: &[f64],
     ) {
         self.reference_m3s = q_m3s.to_vec();
-        self.local_reference_m3s = local_reference(reaches, q_m3s);
+        if let Some(v) = self.local_velocity.as_mut() {
+            v.reference_m3s = local_reference(reaches, q_m3s);
+        }
         for i in 0..reaches.len() {
             self.reaches[i] = self.large[i].then(|| {
                 let (k, x) =

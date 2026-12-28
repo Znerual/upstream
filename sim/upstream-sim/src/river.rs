@@ -487,10 +487,10 @@ impl RiverNetwork {
                 // reservoir with the calibrated velocity (hillslope and small channels), before
                 // it joins the channel; the channel carries the water from upstream.
                 let k = (reach.length_km * 1000.0 / reach_velocity_ms.max(1e-6)).max(1.0);
-                let (exponent, reference) = self.channel.as_ref().map_or((0.0, 0.0), |c| {
-                    let q = c.local_reference_m3s.get(i).copied().unwrap_or(0.0);
-                    (c.local_exponent, q)
-                });
+                let (exponent, reference) = (self.channel.as_ref())
+                    .and_then(|c| c.local_velocity.as_ref())
+                    .and_then(|v| Some((v.exponent, *v.reference_m3s.get(i)?)))
+                    .unwrap_or((0.0, 0.0));
                 runoff =
                     local_store_day(&mut self.local_store_m3[i], runoff, k, exponent, reference);
             }
@@ -662,11 +662,15 @@ impl RiverNetwork {
         }
     }
 
-    /// Sets the exponent of the velocity of the local stores on their flow ([`local_store_day`]); nothing
-    /// without [`RiverNetwork::set_channel_routing`].
+    /// Lets the velocity of the local stores follow their flow with this exponent ([`local_store_day`]; 0:
+    /// linear stores) from the next reference discharge on; nothing without
+    /// [`RiverNetwork::set_channel_routing`].
     pub fn set_local_exponent(&mut self, exponent: f64) {
         if let Some(c) = self.channel.as_mut() {
-            c.local_exponent = exponent.max(0.0);
+            c.local_velocity = (exponent > 0.0).then(|| crate::channel::LocalVelocity {
+                exponent,
+                reference_m3s: Vec::new(),
+            });
         }
     }
 
