@@ -1350,11 +1350,11 @@ func _fill_supply() -> void:
 			for r in s["reasons"].slice(0, 2):
 				reasons.append("%s (%.0f m3)" % [r["text"], r["m3"]])
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
+	if not idle.is_empty():
+		_label(_window_body, "No demand this season: %s." % ", ".join(idle), 11, DIM_TEXT, true)
 	_fill_works(o.get("works", []))
 	if economy_panel != null:
 		economy_panel.add_supply_line(_window_body, self)
-	if not idle.is_empty():
-		_label(_window_body, "No demand this season: %s." % ", ".join(idle), 11, DIM_TEXT, true)
 	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "By unit (worst first)", 15)

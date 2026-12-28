@@ -384,7 +384,7 @@ impl UpstreamActions {
                 (sum[0] > 0.0).then(|| {
                     let k = crate::works_water::index(sector);
                     let mut e = VarDictionary::new();
-                    e.set("name", &g(["Industry", "Power stations"][k]));
+                    e.set("name", &g(["Industrial works", "Power stations"][k]));
                     for (key, v) in ["requested_m3", "delivered_m3", "river_m3", "wells_m3"]
                         .into_iter()
                         .zip(sum)

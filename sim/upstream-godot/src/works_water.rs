@@ -227,33 +227,27 @@ pub fn view_rows(game: &Game, unit: usize) -> Vec<(String, String)> {
     };
     (works.demands())
         .filter(|(u, _, m3d)| *u == unit && *m3d >= 1.0)
-        .map(|(u, sector, m3d)| {
+        .flat_map(|(u, sector, m3d)| {
             let label = if sector == Sector::Energy {
                 "Power stations, own water"
             } else {
                 "Industry, own water"
             };
+            let mut rows = vec![(label.to_string(), format!("{} m3/day", grouped(m3d)))];
             let used = (works.latest().iter()).find(|w| w.unit == u && w.sector == sector);
-            let text = match used {
-                Some(w) if w.requested_m3 > 0.0 => {
-                    let taken = (w.river_m3 + w.wells_m3).max(1e-9);
-                    let mut t = format!(
-                        "{} m3/day; last season {:.0} % from the river, {:.0} % from its own wells",
-                        grouped(m3d),
+            if let Some(w) = used.filter(|w| w.requested_m3 > 0.0) {
+                let taken = (w.river_m3 + w.wells_m3).max(1e-9);
+                rows.push((
+                    "Taken from (last season)".to_string(),
+                    format!(
+                        "river {:.0} %, own wells {:.0} %; {:.0} % of the demand delivered",
                         100.0 * w.river_m3 / taken,
-                        100.0 * w.wells_m3 / taken
-                    );
-                    if w.delivered_m3 < 0.995 * w.requested_m3 {
-                        t = format!(
-                            "{t}; {:.0} % of the demand delivered",
-                            100.0 * w.delivered_m3 / w.requested_m3
-                        );
-                    }
-                    t
-                }
-                _ => format!("{} m3/day", grouped(m3d)),
-            };
-            (label.to_string(), text)
+                        100.0 * w.wells_m3 / taken,
+                        100.0 * w.delivered_m3 / w.requested_m3
+                    ),
+                ));
+            }
+            rows
         })
         .collect()
 }

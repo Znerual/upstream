@@ -2108,6 +2108,10 @@ msgid "the load has no campaign"
 msgstr "der Ladevorgang enthält keine Kampagne"
 
 #: sim/upstream-godot/src/actions_api.rs
+msgid "Industrial works"
+msgstr "Industriebetriebe"
+
+#: sim/upstream-godot/src/actions_api.rs
 msgid "Power stations"
 msgstr "Kraftwerke"
 
@@ -4440,16 +4444,16 @@ msgid "Industry, own water"
 msgstr "Industrie, eigenes Wasser"
 
 #: sim/upstream-godot/src/works_water.rs
-msgid "{} m3/day; last season {:.0} % from the river, {:.0} % from its own wells"
-msgstr "{1} m³ pro Tag; letzte Jahreszeit {2} % aus dem Fluss, {3} % aus eigenen Brunnen"
-
-#: sim/upstream-godot/src/works_water.rs
-msgid "{t}; {:.0} % of the demand delivered"
-msgstr "{1}; {2} % des Bedarfs gedeckt"
-
-#: sim/upstream-godot/src/works_water.rs
 msgid "{} m3/day"
 msgstr "{1} m³ pro Tag"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "Taken from (last season)"
+msgstr "Herkunft (letzte Jahreszeit)"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "river {:.0} %, own wells {:.0} %; {:.0} % of the demand delivered"
+msgstr "Fluss {1} %, eigene Brunnen {2} %; {3} % des Bedarfs gedeckt"
 
 #: sim/upstream-godot/src/works_water.rs
 msgid "Not in the colours: industry takes {} m3/day from rivers and its own wells, power stations {} m3/day; nearly all of it returns to the rivers."
