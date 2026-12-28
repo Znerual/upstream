@@ -1630,7 +1630,7 @@ upstream_sim::snapshot! { SupplyQuality {
         dirty: bool,
     }
     fixed { units, base, boundary_water, regional_surplus, other_deposition, slope_pct, roads_km, surplus, n_ref, p_ref, area_ha, table }
-    runtime { distances_km }
+    runtime { distances_km, reduced_share }
 } }
 
 #[cfg(test)]

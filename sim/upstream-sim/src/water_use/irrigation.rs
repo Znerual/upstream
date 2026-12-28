@@ -957,10 +957,8 @@ name = "C"
 
     #[test]
     fn farms_start_at_different_states_of_the_soil_and_some_never() {
-        let mut region: toml::Table = REGION.parse().unwrap();
-        let rule: toml::Table = "start_lowest_usable_capacity = -0.45".parse().unwrap();
-        region.insert("rule".into(), Value::Table(rule));
-        let t = RegionIrrigation::parse(CROPS, &region.to_string()).unwrap();
+        let mut t = table();
+        t.lowest_start = Some(-0.45);
         let area = [vec![100.0, 0.0, 0.0]];
         let sys = IrrigationSystem::new(&t, &area, None);
         assert!((sys.irrigated_area_ha()[0] - 50.0).abs() < 1e-9);
@@ -980,9 +978,7 @@ name = "C"
         let all = use_of(&table());
         assert!(use_of(&t) > 0.0 && use_of(&t) < 0.6 * all);
         // A crop of contracts keeps its start.
-        let fixed: toml::Table = "[maize]\nfixed_start = true".parse().unwrap();
-        region.insert("crop_rule".into(), Value::Table(fixed));
-        let t = RegionIrrigation::parse(CROPS, &region.to_string()).unwrap();
+        t.fixed_start.fill(true);
         assert!((use_of(&t) - all).abs() < 1e-6 * all);
     }
 

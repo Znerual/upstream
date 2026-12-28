@@ -4756,5 +4756,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { works, history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record, region_power }
+    runtime { works, small, history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record, region_power }
 } }
