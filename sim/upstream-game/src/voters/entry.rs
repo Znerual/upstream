@@ -36,7 +36,11 @@ pub struct Rule {
     /// Whether the forecast sets a camp to zero, or lets one enter, at a chance of 50 percent or more.
     pub threshold: bool,
     /// Deviation of the chance in a state election in 1990.
+    #[serde(default)]
     pub states_deviation: f64,
+    /// Whether the chance keeps the mean of a share and not its median (section 15.9).
+    #[serde(default)]
+    pub centred: bool,
     /// `deviation` is that of 1990.
     pub spread: Spread,
 }
@@ -156,15 +160,8 @@ fn together(p: &mut [f64], new: &[f64]) {
 }
 
 /// One election: exits, entries and the chance of the camps that stand. `p` is the forecast in which nobody enters or vanishes.
-pub fn draw(
-    p: &[f64],
-    c: &Chances,
-    size_deviation: f64,
-    deviation: f64,
-    freedom: f64,
-    rng: &mut u64,
-) -> Vec<f64> {
-    let w = super::panel::scale(freedom, rng);
+pub fn draw(p: &[f64], c: &Chances, r: &Rule, deviation: f64, rng: &mut u64) -> Vec<f64> {
+    let w = super::panel::scale(r.spread.freedom, rng);
     let mut out = Vec::with_capacity(p.len());
     let mut new = Vec::with_capacity(p.len());
     // Every camp takes the same numbers whatever happens to it.
@@ -173,10 +170,12 @@ pub fn draw(
         out.push(if u < c.exit[i] {
             0.0
         } else {
-            p * (w * chance_deviation(deviation, *p) * z).exp()
+            let d = w * chance_deviation(deviation, *p);
+            let kept = if r.centred { 0.5 * d * d } else { 0.0 };
+            p * (d * z - kept).exp()
         });
         new.push(if u < c.enter[i] {
-            (c.size[i] + size_deviation * z).exp().min(LARGEST)
+            (c.size[i] + r.size_deviation * z).exp().min(LARGEST)
         } else {
             0.0
         });
@@ -361,14 +360,7 @@ pub fn draws(
     let mut rng = seed;
     let mut all = vec![Vec::new(); N];
     for _ in 0..number {
-        let x = draw(
-            p,
-            c,
-            r.size_deviation,
-            deviation,
-            r.spread.freedom,
-            &mut rng,
-        );
+        let x = draw(p, c, r, deviation, &mut rng);
         all.iter_mut().zip(x).for_each(|(a, x)| a.push(x));
     }
     all.iter_mut().for_each(|x| x.sort_by(f64::total_cmp));
