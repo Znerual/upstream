@@ -70,14 +70,8 @@ pub const LAYER_BOUNDS: [(&str, f64, f64); 3] = [
 /// Petzenkirchen, Lower Austria (Szeles et al. 2024, EGU24-20344), all surface paths together.
 pub const SATURATION_SHARE: &str = "saturation_runoff_share";
 
-/// Name of the optional wetting step in parameter files ([`SoilLayers::wetting_step_mm`], 0 when absent).
-pub const WETTING_STEP: &str = "wetting_step_mm";
-
 /// Name of the switch in parameter files: `soil_layers = 1` selects the layered soil.
 pub const SWITCH: &str = "soil_layers";
-
-/// Most parts of a day's water ([`SoilLayers::wetting_step_mm`]).
-pub const MAX_WETTING_PARTS: u32 = 40;
 
 /// Parameters of the layered soil of one column.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -110,11 +104,6 @@ pub struct SoilLayers {
     /// Share of the rain on the saturated contributing area (`w^beta`) that runs off over the
     /// surface instead of entering the upper response zone, 0 to 1.
     pub saturation_runoff_share: f64,
-    /// Largest depth of water, mm, that enters the soil at one wetness: a day with more is cut into equal
-    /// parts, and the contributing area `w^beta` grows from part to part as the soil fills. 0: the wetness at
-    /// the start of the day holds for the whole day.
-    #[serde(default)]
-    pub wetting_step_mm: f64,
     /// Largest relative loss of infiltration capacity of a dry, water-repellent topsoil, 0 to 1.
     pub repellency: f64,
     /// Topsoil wetness (store over capacity) below which repellency sets in, 0 to 1.
@@ -145,7 +134,6 @@ impl Default for SoilLayers {
             compaction_reference: 0.0,
             compaction_decades: 1.0,
             saturation_runoff_share: 0.0,
-            wetting_step_mm: 0.0,
             repellency: 0.5,
             repellency_wetness: 0.4,
             rain_hours: None,
@@ -189,7 +177,6 @@ impl SoilLayers {
             .collect();
         layers.set_calibrated(&values);
         layers.saturation_runoff_share = get(SATURATION_SHARE).unwrap_or(0.0).clamp(0.0, 1.0);
-        layers.wetting_step_mm = get(WETTING_STEP).unwrap_or(0.0).max(0.0);
         Some(layers)
     }
 
@@ -206,22 +193,10 @@ impl SoilLayers {
     /// Parameter-file lines of the values that are set but not calibrated (the share of
     /// saturation excess when it is in use).
     pub fn fixed_named(&self) -> String {
-        [
-            (SATURATION_SHARE, self.saturation_runoff_share),
-            (WETTING_STEP, self.wetting_step_mm),
-        ]
-        .into_iter()
-        .filter(|(_, value)| *value > 0.0)
-        .map(|(name, value)| format!("{name} = {value}\n"))
-        .collect()
-    }
-
-    /// Number of equal parts in which `infiltrated` mm enter the soil, 1 to [`MAX_WETTING_PARTS`].
-    pub fn wetting_parts(&self, infiltrated: f64) -> u32 {
-        if self.wetting_step_mm > 0.0 {
-            ((infiltrated / self.wetting_step_mm).ceil() as u32).clamp(1, MAX_WETTING_PARTS)
+        if self.saturation_runoff_share > 0.0 {
+            format!("{SATURATION_SHARE} = {}\n", self.saturation_runoff_share)
         } else {
-            1
+            String::new()
         }
     }
 
@@ -333,24 +308,20 @@ pub fn step(
     }
     .min(liquid);
     let infiltrated = liquid - excess;
-    let share = layers.saturation_runoff_share.clamp(0.0, 1.0);
-    let parts = layers.wetting_parts(infiltrated);
-    let (part, part_rain) = (
-        infiltrated / f64::from(parts),
-        (rain - excess).clamp(0.0, infiltrated) / f64::from(parts),
-    );
-    let mut saturation = 0.0;
-    for _ in 0..parts {
-        let wetness = ((state.soil + state.subsoil) / fc).clamp(0.0, 1.0);
-        let contributing = wetness.powf(params.beta);
-        let direct = part * contributing;
-        // Saturation excess: rain on the contributing area that stays on the surface.
-        let over = share * contributing * part_rain;
-        saturation += over;
-        recharge += direct - over;
-        state.soil += part - direct;
-        recharge += cascade(state, top, sub);
-    }
+    let wetness = ((state.soil + state.subsoil) / fc).clamp(0.0, 1.0);
+    let contributing = wetness.powf(params.beta);
+    let direct = infiltrated * contributing;
+    // Saturation excess: rain on the contributing area that stays on the surface.
+    let saturation = if layers.saturation_runoff_share > 0.0 {
+        layers.saturation_runoff_share.min(1.0)
+            * contributing
+            * (rain - excess).clamp(0.0, infiltrated)
+    } else {
+        0.0
+    };
+    recharge += direct - saturation;
+    state.soil += infiltrated - direct;
+    recharge += cascade(state, top, sub);
 
     // Root water uptake, compensated after Jarvis (1989).
     let r1 = layers.topsoil_root_fraction();

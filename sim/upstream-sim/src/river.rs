@@ -491,13 +491,8 @@ impl RiverNetwork {
                     let q = c.local_reference_m3s.get(i).copied().unwrap_or(0.0);
                     (c.local_exponent, q)
                 });
-                runoff = local_store_day(
-                    &mut self.local_store_m3[i],
-                    runoff,
-                    k,
-                    exponent,
-                    reference,
-                );
+                runoff =
+                    local_store_day(&mut self.local_store_m3[i], runoff, k, exponent, reference);
             }
             let local = runoff + input.return_m3.max(0.0) + input.boundary_m3.max(0.0);
             let routed_in: f64 = if any_routed {
@@ -695,6 +690,45 @@ mod tests {
         // Ten times the area: 10^0.1 = 1.259 times the velocity.
         assert!((downstream_velocity(0.5, 3000.0, 300.0) - 0.5 * 1.258_925).abs() < 1e-6);
         assert_eq!(downstream_velocity(0.5, 3000.0, 0.0), 0.5);
+    }
+
+    /// Closed balance, no negative store, and the linear solution for the exponent 0.
+    #[test]
+    fn local_store_keeps_the_water_with_and_without_the_exponent() {
+        for exponent in [0.0, STATION_VELOCITY_EXPONENT, 0.8] {
+            let (mut store, mut given, mut returned) = (0.0, 0.0, 0.0);
+            for day in 0..400 {
+                let runoff = [0.0, 1e5, 0.0, 4e7, 3.0][day % 5];
+                given += runoff;
+                let out = local_store_day(&mut store, runoff, 1.2 * DAY_S, exponent, 5.0);
+                assert!(out >= 0.0 && store >= 0.0, "{out} {store}");
+                returned += out;
+            }
+            assert!((given - returned - store).abs() < 1e-6 * given);
+        }
+        let mut store = 1e6;
+        let out = local_store_day(&mut store, 0.0, DAY_S, 0.0, 5.0);
+        assert!((out - 1e6 * (1.0 - (-1.0f64).exp())).abs() < 1e-6);
+    }
+
+    /// At a steady flow the store holds the travel time of `v ~ Q^m` (Leopold and Maddock 1953): `k` at the
+    /// reference flow, `k 10^-0.34 = 0.457 k` at ten times of it.
+    #[test]
+    fn local_store_velocity_follows_the_at_a_station_relation() {
+        let k = 1.5 * DAY_S;
+        for (relative, expected) in [(1.0, 1.0), (10.0, 0.457_088)] {
+            let q = 4.0 * relative;
+            let mut store = 0.0;
+            for _ in 0..400 {
+                local_store_day(&mut store, q * DAY_S, k, STATION_VELOCITY_EXPONENT, 4.0);
+            }
+            let travel = store / q / k;
+            // The coefficient is taken after half the inflow of a step: within 4 %.
+            assert!(
+                (travel / expected - 1.0).abs() < 0.04,
+                "{travel} {expected}"
+            );
+        }
     }
 
     /// Two headwater reaches joining into one outlet reach.

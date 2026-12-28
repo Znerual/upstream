@@ -247,3 +247,46 @@ All forms, development gauges (rain old or corrected; limits in section 4):
 **Frozen for the test: number 54** (`b7_a`): corrected rain, exponent 0.34, upper threshold at most 20 mm, k0 x 2, percolation x 1.6, conduits at most 1 day, degree-day factor x 0.9. Of the forms
 that meet every limit on the development gauges it has the fewest false alarms among those that leave the soil routine as it is. Its hit rate there is
 0.500, the limit itself, after a choice among 56: resampling gives about an even chance of passing criterion 1, less if the choice has fitted noise.
+
+## 8. Test on the held-out gauges (once, 103 gauges, 655 floods)
+
+| No. | Criterion | Limit | Main | Form 54 | Result |
+|---|---|---|---|---|---|
+| 1 | hit rate | >= 0.50 | 0.431 | 0.533 | holds |
+| 2 | false alarm ratio | <= 0.50 | 0.546 | 0.441 | holds |
+| 3a | mean annual maximum, sim/obs, median | 0.90 to 1.10 | 0.92 | 1.03 | holds |
+| 3b | quartiles | 0.75 to 1.25 | 0.80, 1.08 | 0.88, 1.16 | holds |
+| 4 | factor of the return period, 2002 / 2005 / 2013 | <= 3 each | 2.0 / 1.2 / 2.1 | 1.5 / 1.1 / 1.7 | holds |
+| 5a | median KGE, 1963-1992 | >= main - 0.01 | 0.8033 | 0.7917 (-0.0115) | **fails** by 0.0015 |
+| 5a | median KGE, 1993-2023 | >= main - 0.01 | 0.7733 | 0.7717 (-0.0016) | holds |
+| 5b | median KGE of the logarithms, both periods | >= main - 0.02 | 0.824 / 0.805 | 0.838 / 0.835 | holds |
+| 5c | median error of Q95, both periods | <= main + 0.02 | 0.151 / 0.164 | 0.150 / 0.163 | holds |
+| 6 | 1 and 2 not worse than main, one better | | | both better | holds |
+
+**The form fails the test.** All criteria had to hold; the game stays as it is. The limit is not moved and no second form was scored on these gauges, which
+are spent for this question.
+
+What follows was computed after the test, describes it and decides nothing.
+
+- Years without a flood named in the task: hit rate 0.373 to 0.490, false alarms 0.585 to 0.456 (520 floods).
+- By year, hit rate of main and form 54: 1999 0.50 and 0.38 (8 floods), 2002 0.67 and 0.73, 2005 0.35 and 0.35 (20), 2013 0.89 and 0.95, 2021 0.00 and 0.20 (5
+  floods). **2005 and 2021 stay largely missed.**
+- KGE of 1963 to 1992, 86 gauges: better at 56 % of them, median of the changes +0.005, mean -0.004; correlation 0.851 to 0.853, standard deviation 1.04 to 1.06 of the
+  record. Below 1,200 m the median rises (0.58 to 0.66 at 7 gauges, 0.76 to 0.78 at 34), above it falls (0.833 to 0.827 at 45). The resampling error of the change of the median is
+  0.011, as large as the limit: the criterion could not tell a loss of 0.01 from none.
+- A likely reason, not tested: the sets and precipitation factors of main were fitted to these gauges in just these years, on the old rain.
+
+**What would decide.** (1) A new test on gauges without a part in this round: eHYD gauges with fewer than 25 years, Bavarian gauges, or the years after
+2023 once the forcing reaches them, with a limit on the KGE wider than its resampling error, written down before. (2) A new
+choice of the sets and precipitation factors on the corrected rain (step `sets`, 53 country runs and the rounds, 1 to 2 hours on three threads), which needs (1) as
+well, because it sees every gauge. (3) The owner can decide to adopt form 54 in spite of the miss; that is a decision, not a passed test.
+
+**What is in the repository.** `pipeline/rain_from_gauges.py` (no step calls it), `country run --local-store-exponent` (default 0: a run equals main's bit for
+bit) and `country run --unit-days-out`. An adoption would still need the exponent in the game package, the rule for the parameter sets in the
+pipeline, a new fit of the weather generator, the effects on low flows, hydropower, sediment, the water fund and the campaigns, and a rule for old saves. None of
+these was measured, because the test failed before.
+
+## Sources
+
+Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional
+Paper 252. Hosking, J. R. M., Wallis, J. R. (1997): Regional frequency analysis. The studies of section 3 are named there.
