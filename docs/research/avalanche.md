@@ -2157,3 +2157,21 @@ Damage in Norway, as many triggers as the present rule: 31.4 % found by the pres
 ### Freeze
 
 `docs/research/avalanche-2026c/closed.json` (SHA-256 `607d5d31e8bc5f87…`) and `damage.json` (`f74ddc33a546f140…`), whole hashes in `pipeline/avalanche_roads.py`, which refuses other files. Variances of the clusters (winter, storm, group): closures 0.22, 1.10, 1.03; damages 1.11, 1.90, 1.91. Expected in the test at the scale of the winters since 2008/09: 657 days with a closure, 233 with damage.
+
+## 36. Results of the tests on Norwegian roads: damages passed, closures failed one criterion (2026-12-28)
+
+Protocol 5f8e09c8, freeze 1a1d151b. Each test was run once (`data/logs/avalanche-15/test_closed.log`, `test_damage.log`).
+
+| | Closures, 377 days and squares | | Damages, 227 days and squares | |
+|---|---|---|---|---|
+| order | area 0.877 against 0.804 and 0.799; larger in all samples | met | 0.876 against 0.822 and 0.830; in 100 and 99.4 % | met |
+| timing | larger than without weather (0.696) in all samples | met | (0.660) in all samples | met |
+| found | 5.8 against 2.7 %, 719 alarms each | met | **37.0 against 27.8 %**, 8,755 alarms each | met |
+| valleys | rank correlation 0.653, asked for 0.80 | **not met** | 0.571, asked for 0.55 | met |
+| winters | -72.8 against -78.8 | met | -80.5 against -79.6 | (reported) not met |
+| size | 8 of 8 winters in the spread | met | 8 of 8 | met |
+| record over law | 0.57 | reported | 0.98 | reported |
+
+**Damages: passed.** The switch `damage` goes on with this law. Two limits: the winters are told apart no better than without weather, and for buildings and railways (78 spent days) the law found no more than the present rule. The rank of the valleys passes, but snowfall times terrain alone orders them better (0.653).
+
+**Closures: failed**, the switch `release` stays off with this law. Days, winters and the spread are right; the valleys are not. The rate knows the release terrain of a square of 10 km, not how much road lies under it.
