@@ -737,9 +737,13 @@ mod tests {
     /// the pool, with nobody, a few or most of the nodes ill, and with and without hazards in the water.
     #[test]
     fn force_equals_the_plain_sums_bit_for_bit() {
-        for (n, ill_every, wet_every) in
-            [(61, 1, 1), (549, 11, 7), (549, 1000, 90), (549, 0, 90), (2_051, 3, 2)]
-        {
+        for (n, ill_every, wet_every) in [
+            (61, 1, 1),
+            (549, 11, 7),
+            (549, 1000, 90),
+            (549, 0, 90),
+            (2_051, 3, 2),
+        ] {
             let people: Vec<f64> = (0..n).map(|k| 1000.0 + (k * 37 % 101) as f64).collect();
             let dist: Vec<Vec<f64>> = (0..n)
                 .map(|k| {
