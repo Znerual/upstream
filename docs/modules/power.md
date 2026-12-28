@@ -221,7 +221,7 @@ APG's record, whose terms do not allow use in a game; they would have to be fitt
 | Part of round 2 | Cause | What follows |
 |---|---|---|
 | Internal element | **Record**: APG's file names no element and no power for internal measures; after the new conductors of 2021 the hours come from several unnamed places (section 6.4). **Input**: line outages and switching, the likely causes, are not open without a token. **Use**: the record is non-commercial, so no constant may come from it, and all its years (2014 to 2026) have been read. | It cannot be repaired here: there is neither an open target nor an unseen year. Not tested again. |
-| State balances | **Structure**: every state got its share of the country's hydropower, although the game simulates each plant. **Target**: monthly figures from press texts, only for the states that APG chose to name (70 of 162 state months), without a licence. **Power**: with 70 values and 80 % right, the rule on the sign was at its limit; one state (Vorarlberg, whose plants belong to the German control block and are partly missing in APG's figure) carried most of the error. | The plants of a state are added up, and the target is the energy balance of the states (Statistik Austria), complete for nine states and every year. |
+| State balances | **Structure**: every state got its share of the country's hydropower, although the game simulates each plant. **Target**: monthly figures from press texts, only for the states that APG chose to name (70 of 162 state months), without a licence. **Power**: with 70 values and 80 % right, the rule on the sign was at its limit; one state (Vorarlberg; the note on `storage`/`pumped_turbine_mw` in `power_balance.toml` says that its plants work in the German control block, so APG's figure may leave them out) carried most of the error. | The plants of a state are added up, and the target is the energy balance of the states (Statistik Austria), complete for nine states and every year. |
 | Border to Germany | Passed, but its target (hours) and its constants come from APG's record, and its drivers are recorded hourly schedules, which the game does not have. | See 7.2, last paragraph. |
 
 ### 7.2 Scope
@@ -272,3 +272,41 @@ The power figures resample the development years or count hindcasts; they are op
 **Decision.** The states are built if H1 to S5 all hold; the borders if B1 to B4 all hold. One failed rule in a part, and that part is not built. The record of all years then enters the game as data; the constants stay those of the freeze.
 
 **Freeze.** `pipeline/power_regions.py fit` writes the constants, the file is committed (all its sources allow it), then `test --open-the-seal` runs once. No change of model, constants or rules after the freeze.
+
+### 7.5 Result of the first test (freeze `a1690491`, one run)
+
+| Rule | Result | Met |
+|---|---|---|
+| H1 | Styria 13.9 %, Carinthia 11.5 %, the others 2.8 to 5.6 % (limit 12) | **no** |
+| H2 | 287 against 324 GWh | yes |
+| S1 | 594 GWh a year; Upper Austria 1,602 (limit 1,500) | **no** |
+| S2 | 35 of 45 (78 %) | **no** |
+| S3 | 594 against 1,027 GWh | yes |
+| S4 | largest state 10.1 % | yes |
+| S5 | 2024: 1,478 GWh (limit 1,000), 9 of 9 right | **no** |
+| B1 | 289 GWh a season, direction 100 % | yes |
+| B2 | 289 against 375 GWh | yes |
+| B3 | 1,082 GWh a year, direction 100 % | yes |
+| B4 | 1,082 against 1,387 GWh | yes |
+
+**The borders pass and are built. The states fail in this form and are not built in it.**
+
+### 7.6 Second form of the states (protocol written before its freeze and before 2018 to 2023 and 2025 were read)
+
+**Diagnosis on the opened years 2013 to 2017 and 2024.** (1) Wind and sun shared one key, but sun is spread over all states and wind stands in two: with one key Burgenland gets 5,600 instead of 3,600 GWh in 2024. (2) The hydropower mixed the level of the record with that of the listed plants; the levels differ by
+state and drift (Styria from 8.7 to 10.3 % of the country), only the *deviation* of a year is what the simulation knows. (3) Thermal plants moved between states within a few years, so the last year is as good as a mean of three.
+
+**Second form.** `H_s = H (r_s + p_s(t) - m_s)`, with `r_s` the mean share of the record and `m_s` the mean share of the simulated plants over the last three years that both have; weight 1 of the deviation, no constant fitted to it. Wind and sun have a key each. Consumption, wind, sun and thermal
+plants keep the shares of the last year, the other plants the mean of three. In eight hindcasts (last years 2009 to 2016, one to six years ahead) the error of the hydropower falls from 235 to 211 GWh and that of 2024 from about 1,300 to 710 to 830 GWh.
+
+**Two parts, decided separately.**
+
+1. **Years of the record (2005 to 2025): data.** The state shares of the record, applied to the mix of the game. This is no model of the split, so there is nothing to pass; it is built. Reported without a rule: the difference between the game's hydropower by state and the record.
+   Before 2005 the record has no sources by state: nothing is shown.
+2. **Years after the record: the second form.** Test, once: last year 2017; unseen years 2018 to 2023, and 2025. The rules H1 to S5 of section 7.4 stay as they are, with 54 state years in S2, the mean balance of 2015 to 2017 in S3 and 2025 in the place of 2024 in S5. If one fails, the game shows no figures by state after 2025.
+
+**What these years are worth.** They are not untouched: the state shares of 2018 to 2023 were an input of rounds 1 and 2, and the table of 2025 ships with the outage model. Nobody compared them with this model, and they were not read in this round (the file was written by the program and not opened).
+
+**Power.** Of the eight hindcasts H1 passes in 3 (limits: Styria before 2013, Carinthia in the dry year 2017), S1 in 7, S2 in 4 (0.74 to 0.89 of the state years), all of them with a last year of 2013 or later, and H2, S3 in all, S5 (one year, 2024) in 5 of 7. All rules together would hold in one hindcast of eight. So the test is hard to pass; the limits are those of 7.4 and are not changed for it.
+
+If the form passes, the constants of the game come from the same program with the last year 2025 (hydropower 2023, the end of the simulated record).

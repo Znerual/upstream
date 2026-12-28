@@ -5,6 +5,8 @@ Commands:
 fetch   Net imports of electricity by partner (Eurostat nrg_ti_eh, nrg_te_eh, CC BY 4.0) FROM to TO into WORK/trade-FROM-TO.csv.
 fit     The constants of the model on the development years; writes FROZEN.json.
 test    The rules of section 7.4 on the unseen years with FROZEN.json; refuses to run without --open-the-seal.
+fit2    The states of the second form (section 7.6) with the record up to --last; writes FROZEN.json.
+test2   The rules of section 7.6 on 2018 to 2023 and 2025; refuses to run without --open-the-seal.
 
 WORK holds states-dev.csv and states-unseen.csv (outage_tables.py years, 1988 to 2012 and 2013 to 2025), trade-*.csv, mix.csv and
 plants.csv (example power_states) and flows/ (energy-charts API, Fraunhofer ISE, CC BY 4.0). Energy in GWh.
@@ -189,6 +191,82 @@ def test(work: pathlib.Path, package: pathlib.Path, k: dict) -> bool:
     return all(ok.values())
 
 
+def record_states(work: pathlib.Path) -> pd.DataFrame:
+    """The record of the states 2005 to 2025 with wind and sun apart, GWh, index (year, state)."""
+    raw = pd.concat([pd.read_csv(work / f"states-{p}.csv") for p in ("dev", "unseen")]).set_index(["year", "state"]).sort_index() / 1000.0
+    return raw.loc[2005:].assign(generation=lambda d: d.hydro + d.wind + d.pv + d.fossil + d.other)
+
+
+def plant_shares(k: dict, plants: pd.DataFrame, small: pd.Series) -> pd.DataFrame:
+    raw = plants * np.array(k["plant_factor"]) + np.outer(small, k["small_share"])
+    return raw.div(raw.sum(axis=1), axis=0)
+
+
+def fit_states(work: pathlib.Path, package: pathlib.Path, last: int) -> dict:
+    """Constants of the second form from the record up to the year `last` (hydropower: at most the last simulated year)."""
+    d = record_states(work).loc[:last]
+    plants, mix = plants_by_state(work, package)
+    end = min(last, int(plants.index.max()))
+    fitted, level = list(range(end - 7, end + 1)), list(range(end - 2, end + 1))
+    record, model = d.hydro.unstack(), plants
+    rest = (record.loc[fitted] - model.loc[fitted]).mean()
+    k = {"last": last, "hydro_last": end,
+         "plant_factor": (record.loc[fitted].mean() / model.loc[fitted].mean()).where(rest < 0, 1.0).tolist(),
+         "small_share": (rest.clip(lower=0) / mix.small.loc[fitted].mean()).tolist()}
+    k["hydro_share"] = shares(d, "hydro").loc[level].mean().tolist()
+    k["plant_share"] = plant_shares(k, model.loc[level], mix.small.loc[level]).mean().tolist()
+    for key, years in (("use", 1), ("wind", 1), ("pv", 1), ("fossil", 1), ("other", 3)):
+        k[key + "_share"] = shares(d, key).loc[last - years + 1:last].mean().tolist()
+    return k
+
+
+def test_states(work: pathlib.Path, package: pathlib.Path, k: dict) -> bool:
+    ok = {}
+
+    def rule(name: str, text: str, met: bool) -> None:
+        ok[name] = bool(met)
+        print(f"{name:4} {'met' if met else 'NOT MET':8} {text}")
+
+    d = record_states(work)
+    plants, mix = plants_by_state(work, package)
+    years, big = list(range(k["last"] + 1, 2024)), slice(2, 9)
+    record = d.hydro.unstack().loc[years]
+    share = np.array(k["hydro_share"]) + plant_shares(k, plants.loc[years], mix.small.loc[years]) - np.array(k["plant_share"])
+    share = share.clip(lower=0)
+    share = share.div(share.sum(axis=1), axis=0)
+    model = share.mul(mix.hydro.loc[years], axis=0)
+    relative = ((model - record).abs().mean() / record.mean()).loc[big]
+    print("hydropower, mean error by state, %:", (100 * relative).round(1).to_dict())
+    rule("H1", f"largest state {100 * relative.max():.1f} % (12)", relative.max() <= 0.12)
+    total = record.sum(axis=1)
+    still = pd.DataFrame([k["hydro_share"]] * len(years), index=years, columns=record.columns)
+    a, b = ((s.mul(total, axis=0) - record).loc[:, big].abs().stack().mean() for s in (share, still))
+    rule("H2", f"{a:.0f} GWh against {b:.0f} with constant shares", a < b)
+    actual, use_record = (d.generation - d.use).unstack(), d.use.unstack()
+
+    def rest(y: int) -> np.ndarray:
+        now = d.loc[y].sum()
+        return sum(np.array(k[s + "_share"]) * now[s] for s in ("wind", "pv", "fossil", "other")) - np.array(k["use_share"]) * now.use
+
+    net = pd.DataFrame([model.loc[y].to_numpy() + rest(y) for y in years], index=years, columns=actual.columns)
+    error = (net - actual.loc[years]).abs()
+    print("balance, mean error by state, GWh a year:", error.mean().round(0).to_dict())
+    s1 = error.stack().mean()
+    rule("S1", f"{s1:.0f} GWh a year (700), largest state {error.mean().max():.0f} (1,500)", s1 <= 700 and error.mean().max() <= 1500)
+    sign = (np.sign(net) == np.sign(actual.loc[years])).to_numpy()
+    rule("S2", f"direction {sign.sum()} of {sign.size} (85 %)", sign.mean() >= 0.85)
+    carried = (actual.loc[years] - actual.loc[k["last"] - 2:k["last"]].mean()).abs().stack().mean()
+    rule("S3", f"{s1:.0f} against {carried:.0f} with the balance of the last three years", s1 < carried)
+    off = ((np.outer(d.use.unstack().loc[years].sum(axis=1), k["use_share"]) - use_record.loc[years]).abs() / use_record.loc[years]).mean()
+    print("consumption, mean error by state, %:", (100 * off).round(1).to_dict())
+    rule("S4", f"largest state {100 * off.max():.1f} % (15)", off.max() <= 0.15)
+    far = np.array(k["hydro_share"]) * d.loc[2025].hydro.sum() + rest(2025)
+    miss, right = np.abs(far - actual.loc[2025]).mean(), int((np.sign(far) == np.sign(actual.loc[2025])).sum())
+    print("2025:", pd.DataFrame({"model": far, "record": actual.loc[2025]}).round(0).astype(int).T.to_string())
+    rule("S5", f"2025: {miss:.0f} GWh (1,000), direction {right} of 9 (7)", miss <= 1000 and right >= 7)
+    return all(ok.values())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -196,22 +274,27 @@ def main() -> None:
     get.add_argument("work", type=pathlib.Path)
     get.add_argument("first", type=int)
     get.add_argument("last", type=int)
-    for name in ("fit", "test"):
+    for name in ("fit", "test", "fit2", "test2"):
         c = commands.add_parser(name)
         c.add_argument("work", type=pathlib.Path)
         c.add_argument("package", type=pathlib.Path)
         c.add_argument("frozen", type=pathlib.Path)
-        if name == "test":
+        if name == "fit2":
+            c.add_argument("--last", type=int, default=2017)
+        if name.startswith("test"):
             c.add_argument("--open-the-seal", action="store_true")
     args = parser.parse_args()
     if args.command == "fetch":
         fetch(args.work, args.first, args.last)
     elif args.command == "fit":
         args.frozen.write_text(json.dumps(fit(args.work, args.package), indent=1) + "\n")
+    elif args.command == "fit2":
+        args.frozen.write_text(json.dumps(fit_states(args.work, args.package, args.last), indent=1) + "\n")
     elif not args.open_the_seal:
         raise SystemExit("the unseen years are opened once, after the freeze: --open-the-seal")
     else:
-        print("passed" if test(args.work, args.package, json.loads(args.frozen.read_text())) else "failed")
+        run = test if args.command == "test" else test_states
+        print("passed" if run(args.work, args.package, json.loads(args.frozen.read_text())) else "failed")
 
 
 if __name__ == "__main__":
