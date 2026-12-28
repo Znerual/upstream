@@ -49,15 +49,15 @@ against the default and cannot play the scenarios (`actions/run.rs`, `package_id
 | Ybbs at Opponitz | 2000 | 66.3 | 74.6 |
 | | 2050 | 69.4 | 78.5 |
 | | 2100 | 68.8 | 78.3 |
-| Austria | 2000 | 48.2 | 51.3 |
-| | 2050 | 50.3 | 55.8 |
-| | 2100 | 49.7 | 57.4 |
+| Austria | 2000 | 48.9 | 52.1 |
+| | 2050 | 51.3 | 56.5 |
+| | 2100 | 50.3 | 57.8 |
 
-Measured on 2026-12-28 after the third round of the irrigation (validation entry 2026-12-28-10), with the default settings of a new run, so with the economic model and
+Measured on 2026-12-28 after the third round of the irrigation (validation entry 2026-12-28-14), with the default settings of a new run, so with the economic model and
 the firm network on in Austria; means of seeds 1 to 3, elections held, script of "The reference script". To 2100 the seeds agree within 0.4 points on the
-Ybbs at Opponitz, 1.5 on Greimpersdorf and 0.3 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
-seeds print "excellent" or "good" by the chance of the elections and by rounding. On Austria to 2000 the two references lie only 3.1 points apart,
-so the limits of "good" and "excellent" are 1.2 points apart: the spread of the scripted seeds there (1.0) is nearly as large as a grade. Earlier values: entries 2026-12-23-06, 2026-12-24-01,
+Ybbs at Opponitz, 1.5 on Greimpersdorf and 0.8 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
+seeds print "excellent" or "good" by the chance of the elections and by rounding. On Austria to 2000 the two references lie only 3.2 points apart,
+so the limits of "good" and "excellent" are 1.3 points apart: the spread of the scripted seeds there (0.9) is nearly as large as a grade. Earlier values: entries 2026-12-23-06, 2026-12-24-01,
 2026-12-27-22 and 2026-12-28-06.
 The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
 safe water. The integration of 2026-12-20 (channel routing with local stores, 07:00 rain day, storm field, society links, flood maps and
@@ -206,7 +206,7 @@ fish passes, strips and treatment plants alone reached 0.66 to 0.67 there.
 Since the irrigation by district (entry 2026-12-27-18) the towns get their water without any decision, so a passive run won "The summer of 2003" on both packages and "The dry
 years" on Austria. Since 2026-12-28 an ecology target in the middle between the two runs decides there. The targets for delivered water rose to 99 %: they
 do not separate the two runs, they keep the player from saving the rivers at the cost of the taps. The scripted run meets every target with each of the seeds 1 to 3, the passive run
-misses at least one of every scenario (entries 2026-12-28-06 and 2026-12-28-10).
+misses at least one of every scenario (entries 2026-12-28-06 and 2026-12-28-14).
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).

@@ -1,7 +1,7 @@
 # 2026-12-28: Irrigation, third round: area by the weather, passes, sub-regions, permits that bind, wells of the towns; scenarios and references
 
 
-Evidence and 12 new criteria, written before any change: `docs/research/irrigation-record.md`, sections 9 to 11 (commit 0f1531b6); all 35 criteria with their values in section 12. Base: main 05fe0271 (round 2). Passive campaign from 2002, seed 1, `irrigation_trace`; groundwater nitrate from `river_quality`, campaign from 1961.
+Evidence and 12 new criteria, written before any change: `docs/research/irrigation-record.md`, sections 9 to 11 (commit 0f1531b6); all 35 criteria with their values in section 12. Base: main 05fe0271 (round 2). Passive campaign from 2002, seed 1, `irrigation_trace`, the same values again after the merge of main fe1e727f; groundwater nitrate from `river_quality`, campaign from 1961.
 
 **Finding.** Of the 23 old criteria 19 pass (round 2: 18), of the 12 new ones 6. The irrigated area follows the weather now, and the years 2010 and 2022 come inside their bounds. **The restriction of the Seewinkel is not better, nobody runs short of water in a drought, and the nitrate of the Seewinkel and the Heideboden is still 2.6 and 3.5 times too high.**
 
@@ -27,7 +27,7 @@ Evidence and 12 new criteria, written before any change: `docs/research/irrigati
 - **Seewinkel** (19, 20, 30, 32): the limits of the authority are not published. The rule from the gauges closes 70 % of the area on the observed wells themselves in the third quarter of 2022, against 18 % by the authority. Limits taken from the audit would pass and prove nothing.
 - **Nitrate, tested and withdrawn:** denitrification with the recorded reduced share of the Seewinkel (0.46) and the common half-life (2.5 years) brings the body from 85 to 12 mg/l (measured 33) and the Parndorfer Platte from 70 to 59, out of its bound. In one mixed box the reaction eats the nitrate of the oxic part too. Next: a store with an oxic and a reduced part.
 
-**What the river water did to the scores.** The gain of round 2 on Austria is gone, and it was not earned. Rivers give 0.001 % of the public water now, close to the record (at most about 1 %). The share of people with safe water, mean of the passive campaign to 2100, falls from 96.7 to 95.5 %, and the score by 3.9 points.
+**What the river water did to the scores.** The gain of round 2 on Austria is gone, and it was not earned. Rivers give 0.001 % of the public water now, close to the record (at most about 1 %). The share of people with safe water, mean of the passive campaign to 2100, falls from 96.7 to 95.5 %, and the score to 2100 by 4.0 points (3.4 after the merge of the works).
 Checked by a run with the old sizes (wells 0.8, river 0.5) and everything else new, seed 1 to 2000: passive 49.6 points against 48.0 with the new sizes (round 2: 49.8), scripted 53.8 against 51.8 (53.4). So the sizing of the town works moves the scores, not the irrigation. The price of river water is charged but almost never due.
 
 **What else moved** (round 2 against this branch)
@@ -44,9 +44,9 @@ Checked by a run with the old sizes (wells 0.8, river 0.5) and everything else n
 
 **Old saves.** A save of round 2 (summer of 2003) loads and plays on. After three more seasons (winter of 2004) the outflow, the score and the recorded facts are equal bit by bit to those of the old version. Its 6,402 fields get `pass_mm = 0`; the works keep 0.8, 1.2 and 0.5. A save of round 1 loads as well.
 
-**Scenario targets.** Unchanged. 78 scenario runs: a passive run wins none, the scripted run meets every target in every seed. The rivers still decide the drought scenarios (Austria 0.539 against a target of 0.545 and 0.551 scripted).
+**Scenario targets.** Unchanged. 78 scenario runs, of them the two drought scenarios again after the merge: a passive run wins none, the scripted run meets every target in every seed. The rivers still decide the drought scenarios (Austria 0.539 against a target of 0.545 and 0.551 scripted).
 
-**References of the scores** (passive / scripted, means of seeds 1 to 3; protocol of entry 2026-12-27-22, 96 runs on this branch with main 38a5afde, all ended with return code 0):
+**References of the scores** (passive / scripted, means of seeds 1 to 3; protocol of entry 2026-12-27-22, 96 runs on this branch with main 38a5afde. Main then gave works and power stations water of their own (fe1e727f), so the 18 campaigns and the two drought scenarios with seed 1 were played again on the merged state; these values count. All 118 runs ended with return code 0. The first set gave 0.4 to 1.0 points less on Austria and the same on the Ybbs):
 
 | Package | To | Before | Now | Now: passive seeds 1, 2, 3 | Now: scripted seeds 1, 2, 3 |
 |---|---|---|---|---|---|
@@ -54,9 +54,9 @@ Checked by a run with the old sizes (wells 0.8, river 0.5) and everything else n
 | | 2050 | 64.9 / 73.4 | 64.4 / 73.4 | 64.4, 64.4, 64.4 | 73.4, 73.5, 73.3 |
 | | 2100 | 63.7 / 73.5 | 63.0 / 73.5 | 63.0, 63.0, 63.0 | 73.7, 74.1, 72.6 |
 | Ybbs at Opponitz | all | | unchanged | | |
-| Austria | 2000 | 50.1 / 53.3 | 48.2 / 51.3 | 48.0, 48.1, 48.4 | 51.8, 50.8, 51.4 |
-| | 2050 | 54.1 / 58.6 | 50.3 / 55.8 | 50.1, 50.3, 50.5 | 56.0, 55.5, 55.8 |
-| | 2100 | 53.7 / 60.1 | 49.7 / 57.4 | 49.5, 49.7, 49.8 | 57.6, 57.3, 57.3 |
+| Austria | 2000 | 50.1 / 53.3 | 48.9 / 52.1 | 48.7, 48.8, 49.1 | 52.5, 51.6, 52.1 |
+| | 2050 | 54.1 / 58.6 | 51.3 / 56.5 | 51.2, 51.3, 51.4 | 56.6, 56.2, 56.8 |
+| | 2100 | 53.7 / 60.1 | 50.3 / 57.8 | 50.3, 50.3, 50.4 | 57.4, 57.8, 58.2 |
 
 `regions/common/modes.toml` needs no change: its default reference (60 / 70) is for packages that were not measured.
 
