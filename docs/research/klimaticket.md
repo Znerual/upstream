@@ -1058,3 +1058,86 @@ By 16.4 `passengers`, `tickets.enabled` and `state_tickets.enabled` stay off. Th
 **What a next round needs:** a criterion for T2c and S8 that fits holders that follow counts (independent of the calendar only before the record begins); a reach that grows when a ticket is free; more openly published counts before and after (Nuremberg pupils lack one report); and a decision whether R5, which hangs on one event of 0.7 %, is worth a wider set of events.
 
 **Commuters** (amendment 1 of section 15): the growth of commuting now follows the jobs at both ends, `(jobs_a jobs_b)^0.5`, instead of the mean of people and jobs. This is an error of main's switched-off model and is corrected on this branch whatever the tests say.
+
+## 17. Sixth round: amendment and predictions (written before any new outcome is read, 2026-12-28)
+
+The model is the one frozen at `2469e9af`. No constant changes, no refit. This round completes the evidence and reads the verdict.
+
+### 17.1 Decisions of the coordinator
+
+1. **T2c and S8 apply to the time before the record begins.** Holders that follow counts must depend on the calendar. The criterion is now: two introductions before the first recorded ticket give the same curve. Both programs already compute this part.
+2. **R5 is repeated on a wider set**, defined below before its outcomes are collected. Criterion in the same form: right sign in at least 11 of 14 events (79 %), slope through zero between 0.5 and 2, lower end of its 90 % interval above zero.
+
+### 17.2 How the cases were collected, and what is not blind
+
+Assisting agents collected the inputs with documents and were told neither to report nor to use a figure after a step; several came across one and marked the case ("seen"). I have read none. The predictions come from frozen formulas, so nobody could bend them; what remains is the choice of the cases, and the rules for it are below. **From general knowledge I expect** that several hundred thousand young people in Scotland hold the free bus card, which is more than the model allows, and that ridership of Mexico City fell after 2013. Neither changed a rule.
+The search was wide but not complete: many cities on the list were not examined or gave no document. That is a limit, and no selection by result.
+
+### 17.3 R5, wider set: 57 events, at least 30 needed, 45 right signs needed
+
+An event is a change of the **real** fare (fare less consumer prices) of at least 8 % on a national or regional railway or a city network, rise or cut. Prediction as in 14.4, `-1.6 ln(1 - 0.2125 (1 - r))`. Record: change of travel less 0.525 times that of the service, less the comparison named here.
+
+| Group | Rule | Events |
+|---|---|---|
+| Known, 14 | section 14.4, records unchanged: 10 right signs | |
+| National railways, 14 new | Eurostat, all countries of the panel, prices alone: 8 % in a year or 12 % in two; from the year before to the year after; at least 8 % left over the window. Out: overlap with a known event, years after 2019 (donors, or seen), Greece (14.4), trains that jump by more than 25 %. Less people, 0.47 times income and the median of the countries without an event in the window. The person-km of these windows were inside the fit of `E`, but nobody looked at them one by one | CZ 2007-2010 (+12.4 %), EE 2004-2007 (+17.7 %), EE 2007-2011 (+27.8 %), HU 2005-2008 (+35.9 %), IE 2008-2011 (+13.1 %), IT 2008-2012 (+15.1 %), LT 2005-2008 (+11.6 %), LT 2008-2011 (+26.4 %), LT 2013-2016 (+13.1 %), LV 2006-2011 (+68.7 %), LV 2014-2017 (+9.9 %), PT 2010-2014 (+21.4 %), RO 2005-2008 (+14.8 %), SK 2010-2013 (+32.8 %) |
+| United States, 18 new | the 50 largest agencies of 2002; general fare changes 2003 to 2018 whose average, or prices of single ticket and monthly pass, stand in a primary document; steps within 12 months are joined; the four agencies of New York with one common step are one event. National Transit Database: twelve months before the first against twelve after the last step, less the median of the other agencies without a known step in that time. People and income cancel against them only roughly | NYCT-2009 (+11.6 %), CTA-2009 (+13.6 %), SF-2003 (+23.9 %), SF-2009 (+30.5 %), MBTA-2012 (+21.3 %), MBTA-2016 (+8.4 %), NJT-2010 (+22.5 %), NJT-2015 (+8.8 %), MARTA-2009 (+22.1 %), MARTA-2011 (+27.9 %), SEPTA-2013 (+9.0 %), HNL-2003 (+37.8 %), HNL-2009 (+40.5 %), KCM-2008 (+34.6 %), KCM-2010 (+25.3 %), KCM-2015 (+11.2 %), DART-2009 (+24.9 %), ACT-2009 (+16.8 %) |
+| Other networks, 11 new | the same limit; last full year before against first full year after (a step in the first days of January counts for that year); joined and merged as above; less people, 0.47 times national income and the network's own trend of up to three years before | LON-BUS-0506 (+22.9 %), LON-BUS-10 (+9.0 %), LIS-11 (+11.9 %), POR-11 (+11.0 %), MAD-11 (+21.7 %), TOR-10 (+8.0 %), CDMX-10 (+43.6 %), CDMX-13 (+60.3 %), SAO-10 (+12.2 %), PRG-08 (+15.7 %), PRG-11 (+9.4 %) |
+
+**Real changes are given in brackets.** All 43 new events are rises, because the cuts were in the first set: the wider set tests the other direction of the law. **Chance to pass if the law is exactly true:** about 84 %, from the scatter of windows without an event (6 to 10 %) and an assumed 5 % for a network over a year. With the national events alone it would be 54 %, so a narrow miss would say little and a clear one much.
+Dropped or not usable: 34 US steps (31 without a document for the average or the pass, 3 below the limit), 13 agencies not reached; London Underground, London bus 2004 and 2007, New Zealand 2022, Madrid 2012, Sao Paulo 2015 (below the limit or in the pandemic); Rome, Milan, Turin, Buenos Aires, Brisbane, Tallinn, Budapest (documents missing); Dunkirk, Montpellier and some twenty others were not examined.
+
+### 17.4 (a) Tickets without a record: eight cases, five needed
+
+Rules of 16.3 unchanged: record between half and twice the model in at least 80 % of the cases; the first count nine months or more after the step (a yearly number of sales: the first full year; monthly tickets: tickets in a month). A free ticket is wanted by all who are reached. No pass before: law of 15.3 with the mean level of the nine states, price in Austrian purchasing power of 2020. For a ticket held before: response of 16.7. **New rules, before any outcome:** a case needs a pass for a period as its unit, so registrations of a payment card (Malta 2022) are out; the price of the pass itself must change (England 2006 is out: the pass was free before).
+
+| Case | Before | Reached | Thousand after 12 months | after 24 |
+|---|---|---|---|---|
+| Portugal, rail pass 49 to 20 EUR a month, October 2024 | 2,680 | 34 % | 153.1 [76.5 to 306.1] | 157.1 [78.6 to 314.3] |
+| Geneva, under 25 free, January 2025 | 48,650 | 45 % | 51.4 [48.7 to 51.5] | 51.5 [48.7 to 51.5] |
+| Bari, yearly pass 250 to 20 EUR, February 2023 | 2,658 | 40 % | 78.2 [39.1 to 112.1] | 100.9 [50.4 to 112.1] |
+| Scotland, buses free under 22, January 2022 | 0 | 22 % | 143.4 [71.7 to 208.3] | 174.7 [87.3 to 208.3] |
+| Slovenia, pensioners free, July 2020 (counts from 2022) | 0 | 11 % | 44.2 [22.1 to 64.2] | 53.8 [26.9 to 64.2] |
+| Slovakia, trains free for pupils, students and pensioners, November 2014 | 0 | 42 % | 740.7 [370.3 to 1076.1] | 902.1 [451.1 to 1076.1] |
+| Hungary, county and country pass, May 2023 | 0 | 67 % | 2075.0 [1037.5 to 4149.9] | 2310.2 [1155.1 to 4620.3] |
+| Seoul, Climate Card, January 2024 | 0 | 100 % | 1347.9 [674.0 to 2695.9] | 1500.7 [750.4 to 3001.4] |
+
+Weak inputs, all from documents: Portugal has a mode share for Lisbon and Porto only (mean 13.5 %), and the ticket also covers more trains; Bari commuting trips only; Scotland and Slovenia all adults instead of those entitled; Slovakia 28 % of motorised trips times the 60 % of trips that are motorised; Geneva counts yearly passes plus a twelfth of the monthly ones; its people are 5 to 24 years old.
+Dropped: Strasbourg 2021 (count before is a lower bound of another definition, start in the pandemic); Porto 2019 (cut below a quarter); Portugal's pass of 2023 (its count is the start of the case above); Berlin 65plus, Berlin 29 euros, Hesse, Bavaria and pupils of North Rhine-Westphalia (overlap with the Deutschlandticket); Warsaw, Krakow, Flanders (no cut of a quarter); Ireland (discount card); Luxembourg, Dunkirk, Czechia 2018, Estonia (no holders to count). **No count before:** Lisbon 2019, Hesse pupils 2017, Montpellier, Brussels, Wallonia, Spain 2022, Tallinn, Paris 2015, Basel, Bonn, Wales, Lille, Stavanger, Genoa, Denmark, Baden-Wuerttemberg, Bavaria pupils.
+
+### 17.5 (b) Changes of the price of a pass: one case, five needed, so open whatever it says
+
+New minimum: 4 % real, because smaller steps drown in the trend (16.8). Three searches (some 600 calls) gave **one** case that meets all rules.
+
+| Case | Real price | Prediction, first year | |
+|---|---|---|---|
+| Madrid, monthly pass, January 2009 | +8.0 % | **-2.5 %** | counts 2004 to 2008, trend -0.1 % a year |
+| Madrid, monthly pass, 2013 on 2011 | +5.4 % | -1.8 % | reported only: overlaps the first |
+| Mannheim, yearly pass, 2015 and 2016 | +4.6 % | -1.9 % in the first year of the joint step | reported only: the price rise stands in a press reprint |
+
+Dropped: Swiss GA 2014 (the count of 2015 was an input of round 5: spent); GA and Halbtax 2010 and 2012 (counts 2008 to 2010 missing); GA 2007, 2011, Halbtax 2014, Freiburg 2012 (below 4 %); Munich and Helsinki 2019 (year after in the pandemic); Vienna 2026 (no full year); Lisbon 2011, Toronto 2010, Dresden, Cologne, Berlin, BahnCard (price or counts missing); Hamburg, Stuttgart, London, Zurich, Paris, Brussels, Stockholm, Copenhagen, Prague, Budapest and others (no yearly holders found).
+
+### 17.6 (c) Railway abroad: six new countries, three needed
+
+Law, windows and limit of 16.3 (mean absolute error 0.7 points a year, each country the same weight). Countries: none of the 25 of the fit and none of round 5; examined were all with a national railway statistics that could be read. **Rule for outliers, before looking:** out is a window whose network runs fewer than 5 million passenger train-km a year (one large order or one closed line then moves the total), or whose trains jump by more than 25 % between two years with a figure, or that holds the opening of a high-speed line. By this rule North Macedonia (some 1.4 million) would have been out; round 5 is not rewritten, and its two countries are not counted again.
+
+| Window | Prediction, % a year | People alone | |
+|---|---|---|---|
+| Israel 2014-2019 | +7.06 | +1.96 | counts |
+| Israel 2009-2014 | +4.46 | +1.88 | counts |
+| Netherlands 2014-2019 | +2.24 | +0.56 | counts |
+|  Serbia 2014-2019 | +1.11 | -0.53 | out: trains jump by more than 25 |
+| Serbia 2009-2014 | -1.90 | -0.52 | counts |
+| South Korea 2004-2009 | +4.08 | +0.50 | out: high-speed line 2004 inside |
+| South Korea 1999-2004 | +2.37 | +0.62 | out: high-speed line 2004 inside |
+| South Korea 1994-1999 | +4.65 | +0.87 | counts |
+| Taiwan 2014-2019 | +1.45 | +0.16 | counts |
+| Taiwan 2009-2014 | +3.72 | +0.28 | counts |
+| United States (Amtrak) 2009-2014 | +1.60 | +0.80 | counts |
+
+Weak: the Dutch trains grow by an even 1.9 % a year from 2015 on, which looks like an estimate of the office; the Taiwanese fare is the unchanged tariff, and the count is the state railway without the high-speed company; Israel has no exclusion for the line to Jerusalem (2018, below 200 km/h). For all of Serbia's lines in the floods of 2014 no document on closures was collected. Incomplete: India, Bosnia, Montenegro (one input each), Georgia, Moldova, Ukraine, Russia, Kazakhstan, Argentina, Chile, South Africa, Morocco, Tunisia, Malaysia, Indonesia, Thailand, Australia, New Zealand, Canada, Mexico (trains or fares); Egypt, China and Brazil were not searched.
+
+### 17.7 Decision
+
+As decided by the coordinator: all of (a), (b), (c), R1 to R5 (wider) and R6 (as amended) pass: the coupling and the recorded tickets go on. (b) fails: nothing goes on, diagnosis for a next round. Only (a) fails: nation and recorded state tickets may go on, a ticket without a record is refused. Only (c) fails: nothing goes on. **An open test is not a passed one (16.4), and (b) is open already, so nothing goes on by this round.** The tests are run all the same.
+Outcomes are read once after this commit, into `data/logs/mobility/ticket6/sealed`, with a log of each opening. Programs (SHA-256, first 16): `r5.py` ed6389b57c5faa92, `us_events.csv` c24de87199e21722, `world_events.csv` 7f5196912db4b24a, `a.py` 91e75171273f5467, `b.py` 083868abe4637f34, `c.py` 3e5ac73359446c3d, `panel/events.py` abf328bc0fc4e8c2.
