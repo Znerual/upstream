@@ -500,3 +500,14 @@ Criterion 16 is counted as it is written (people of units in which the household
 (h) Old saves keep their rules.
 
 A repair that fails its held-out part is reported and, if it makes the model less real, withdrawn.
+
+### 15.1 Decided after offline runs of the demand model, before the first campaign of the round
+
+A copy of the demand model in Python gives the volumes and areas of round 3 to the last digit printed. Tried on it, with criteria 1 to 3, 10 to 12 and 24 to 29 in view:
+
+- **Equipped land by district.** Mean of the surveys of 2016 and 2022 by state. In the Marchfeld all irrigable crops on the groundwater body (41,152 ha) count as equipped, since the plain is developed as a whole (60,000 ha, AREAL). Sum inside Austria 98,000 ha on the map; the survey mean of 117,809 ha includes land with crops the model has not.
+- **Two farms on every soil** (one from the early and one from the late half of the starts), so the irrigated crops have six groups instead of three.
+- **The free number** is the lower end of the starts, -0.06 of the usable water: 45,030 ha in the mean of 2013 and 2016 against 45,160. Below 0 a farm never irrigates; that is 17 % of the land with field crops.
+- **Winter carry-over stays**, though the version without it comes closer to criterion 28. Without it the irrigated cereals fall below the bound of criterion 29 and the area of 2020 and 2021 below that of 25, and leaving out the winter has no source.
+- **Expected**: 12 rises from 1.89 to about 2.5 and still fails (bound 3.1); 28 stays at about 125 mm (120). In dry years the season limits by crop bind, and they are the upper end of the depths of one cooperative. Raising them has no source and would worsen 28.
+- Permits (d) move land between the sub-regions only; the sum of the sub-regions stays.
