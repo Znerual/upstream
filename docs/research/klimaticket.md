@@ -1747,6 +1747,7 @@ Refused on the way and not tried again: single pages of tokyu.co.jp, tetsudo-ch.
 5. Deutschlandticket sales by month from April 2026 (ministry or VDV): one more year of a price step that is known to the day.
 6. SBB or Alliance SwissPass: GA and Halbtax with prices 2012 to 2025 (the workbook exists; robots.txt keeps a program out, a person can ask for it).
 7. An account for Destatis GENESIS (table 46181, passengers by quarter).
+8. Added in round 9: **the fare before, and trips before and after, for some 56 towns outside the United States that made their transport free or nearly free** (associations such as UTP or VDV, or the towns). The 23 sealed towns can serve only if their fares before are found.
 
 ## 20. Ninth round: a law with the place in it
 
@@ -1939,5 +1940,7 @@ By payer, in 60 Japanese steps: school passes -0.47 [-0.64, -0.32], work passes 
 - The national ticket now uses the tested spread for cuts, 0.601, instead of 2.99. At 30 % below the recorded price it had about a fifth more holders in the long run; now it has 2.3 times as many. **No national ticket was among the tested cases.**
 - Fares lost and compensation are not shown: both need the travel.
 - **No purse pays anything.** The laws have sides (households and environmentalists like a cheap ticket), so a cheap ticket brings approval and costs only political capital. This was so in the switched-off model too; now it is in every game. It is the owner's decision whether it may stay.
+
+**Known tests with the new spread for cuts.** R1 to R3 pass as before. **R4 fails:** the ticket at its price of 2024 brings +9.4 % of the railway, at most +8.0 are allowed (+7.5 with the old spread). The test keeps 885 EUR until 2030 while the record rises to 1,061, which the model now takes for a cut by 17 %. T2c in R6 fails as since round 5; S3 to S9 were not run again. By 20.2 these tests are conditions of the travel alone, so the holders stay on and the travel has one more reason to stay off.
 
 **Can open data still decide the travel?** Not with the properties tried here. A law with the fare paid before needs about 56 towns with that fare, and the open tables have it for the United States only. The 23 sealed towns stay unseen for it. What would decide it is in the owner's list (19.10): travel diaries of holders before and after, and counts of riders by kind of ticket.
