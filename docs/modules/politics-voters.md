@@ -607,6 +607,49 @@ Table: commit `cc1ee6dc`, `test.csv` with hash `5a6becbfcbc39616`. The frozen fi
 
 Reported: range over all six camps 84.0 percent, 50 percent range 56.9 percent; within the range are 20 of 20 camps that stay away, 0 of 3 that enter, 3 of 6 that vanish, 103 of 121 that stand; log score of the entries 0.357 (plain rate 0.388), of the exits 0.139 (0.192); right sign 58 of 103; better than the naive rule in 89.8 percent of the samples of countries. Austria 2024 alone: model 4.81 points, last result 5.69, families abroad 4.79.
 
+### 15.8 Why K1 failed (made after the test, no evidence for a new rule)
+
+`voters_diagnosis` prints these numbers; it fits nothing.
+
+- **A few large upheavals weigh as much as all the rest.** Hungary 2026 alone costs 1.66 points against the last result, spread over 25 elections 0.07 points; the threshold was missed by 0.005 points. The model took votes from the camp of the government, but the winner is of the same camp (a new party of the family chr), so the camp grew from 54 to 92 percent. Camps cannot show a change inside a family. Without Hungary the ratio would be 0.965. That is no result: nobody may take out an election after the test.
+- **The third camp rose by 5.5 points on average, the model gave it 0.9.** In the choice set the mean change was 0.8. The effect of the families abroad has the right sign (without it the ratio is 0.995), but it is small.
+- **The camp com goes the wrong way**: right sign in 28 percent of 18 cases, and a larger error than the last result, as in the hold-outs (49 percent of 120). In the choice set the model moves it up by 0.4 points on average, and in fact it fell by 0.2. That is the upward drift of small camps known from section 19 (the KPÖ in long campaigns), here in the point forecast. The pull towards the own mean does it. Without the pull the ratio of the test is 0.970, so the pull was of no use here.
+- **Incumbency and the economy held**: without them the ratio is 0.988 and 0.975.
+- **The test is weak.** The model has 0.954 on the choice set (without Austria) and 0.950 on the hold-outs. If 25 elections are drawn from these sets, only 58 and 68 percent of the draws stay at or below 0.97. A failure therefore does not show that the model has become useless, and a pass would not have shown much either. This was not worked out before the protocol was fixed; it should have been.
+
+### 15.9 Fourth round: protocol (2026-12-28, committed before any new fit)
+
+**What is spent.** The 25 elections of section 15.7 and hold-outs A and B. They now belong to the fitting set. The candidates below were chosen with section 15.8 in view, so no number on this set is evidence for them.
+
+**Fitting set.** All elections of `test.csv` (hash `5a6becbfcbc39616`): 36 countries to 2026-10-27, from the CC0 release of ParlGov 2024 and `pipeline/politics_test`. The provisional copy is not used any more. Austria is in it with all its elections.
+
+**Start:** the form of section 12.1 (pull in points with half-life 8, incumbency, economy, families abroad in logarithms), fitted again. **Candidates**, a closed list:
+
+| Candidate | Form | Prior | Reason |
+|---|---|---|---|
+| Small camps | the pull has a second slope for camps with a last share below 5 percent | 0.2, 0.2 | the camp com |
+| New camps | an effect on a camp that has stood at one or two elections in a row | 0, 0.1 | they have no own mean yet |
+| Third camp abroad | a second slope of the families abroad for the camp nat | 0.5, 0.5 | the third camp |
+| Age of the evidence | weight of an election in the fit halved every 40 or every 20 years | | voters move more today |
+
+**Choice.** As in section 12: mean error with each country left out; the candidate with the largest gain is added; stop when the gain is below 0.3 percent of the error of the last result.
+
+**Chance.** The form with its mean kept, `exp(d z - d^2 / 2)`, by section 19. This is set, not chosen. The rule for entry and exit and the grid of the range are those of section 15, fitted again on this set.
+
+**Criteria.** K1 to K4 are unchanged, 0.97 included. New is
+
+| No. | Criterion | Threshold |
+|---|---|---|
+| K5 | Long runs, no unseen data needed: from the last result of every country 25 elections in a row (200 draws; the largest camp governs alone for full terms; no change of the economy or abroad). Mean share of each of the six camps over all countries at the end | between the lowest and the highest mean of a decade (1950s to 2020s) in the table, with 2 points on either side |
+
+K5 is computed once at the freeze. If it fails, that is reported, the test still takes place, and the coupling may not be switched on with this form.
+
+**The unspent test.** Elections of the 36 countries that are not in the fitting set: the seven of section 15.6 without a usable source (Canada and Australia 2025, Romania 2024, Cyprus, Malta, New Zealand and Spain 2026), and every one after 2026-12-28. The ParlGov release of 2026 should have the first seven under CC0. No output of a model was compared with any of them. (Raw figures for Cyprus lie in a scratch folder outside the repository, from the collection for section 15.6.) New Zealand and Spain need their elections of 2023 as last results.
+
+**Judged** once, with the first 20 elections of 15 countries and 80 values, as before. Seven are there; the rest are the elections of 2027 and, by the usual terms, some of 2028. Austria is reported apart. A model that is as good as on the older sets passes K1 with a chance of about 60 percent only (section 15.8). The protocol accepts that; the threshold is not lowered after a failure.
+
+**Second check of the third round.** The run of the model of section 15 on the ParlGov release of 2026 (section 15.5) is still open. It cannot switch the coupling on: section 15.5 says that the test of 15.7 decides.
+
 ## 16. Elections of the game by the model (built 2026-12-27, off)
 
 Switch: `[coupling] elections` in `regions/<region>/voters.toml`. Rules: `regions/common/voters_coupling.toml`. Code: `voters/coupling.rs`, `voters/president.rs`, `politics/formation.rs`. State: `CountryState::elections`, absent when off. Report: `TurnResult::elections`.
