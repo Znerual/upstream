@@ -285,7 +285,7 @@ Together 25,800 s, or 2.4 hours with three at a time. A quarter is loading, near
 for itself. For a short scenario such as `drought-2003` (23 seasons, 28 to 78 s) that is most of the time.
 
 With the store (2026-12-28, three at a time, one thread each, load 20 to 47) the 18 reference campaigns took 4,937 s and 175 s for the program the
-first time, and 2 s the second time, with equal files; the six of Austria are 13,000 s of the first run and took 1 s the second time.
+first time, and 2 s the second time, with equal files; the six of Austria are 12,842 s of playing in the first run and took 1 s the second time.
 
 **Inside a campaign** (Austria to 2100, passive, seed 1, 603 seasons, wall time of the main thread, measured on 2026-12-28 with temporary clocks in
 `Campaign::advance` and `Game::advance_season` on a crowded machine, so only the shares count):
