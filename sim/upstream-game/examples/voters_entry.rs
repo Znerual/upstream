@@ -207,6 +207,18 @@ fn next(m: &Fourth, known: &[Case], cases: &[Case]) {
         let same = |k: &Case| k.country == c.country && (k.year - c.year).abs() < 0.02;
         !known.iter().any(same)
     };
+    // Too few elections must not be spent: nothing about them is printed but their number.
+    let judged: Vec<Case> = cases
+        .iter()
+        .filter(|c| c.country != "AUT" && new(c))
+        .cloned()
+        .collect();
+    let values: usize = judged.iter().map(|c| panel::counted(c).count()).sum();
+    let found = (judged.len(), countries(&judged).len(), values);
+    if found.0 < LEAST.0 || found.1 < LEAST.1 || found.2 < LEAST.2 {
+        println!("NOT RUN: {found:?} elections, countries and values, needs {LEAST:?}");
+        return;
+    }
     for (name, austria) in [
         ("without Austria", false),
         ("Austria (reported only)", true),

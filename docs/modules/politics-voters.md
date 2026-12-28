@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9), elections of the game by the model (16) and the player's party (17), **both built and off**. **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested**), elections of the game by the model (16) and the player's party (17), **both built and off**. **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -649,6 +649,42 @@ K5 is computed once at the freeze. If it fails, that is reported, the test still
 **Judged** once, with the first 20 elections of 15 countries and 80 values, as before. Seven are there; the rest are the elections of 2027 and, by the usual terms, some of 2028. Austria is reported apart. A model that is as good as on the older sets passes K1 with a chance of about 60 percent only (section 15.8). The protocol accepts that; the threshold is not lowered after a failure.
 
 **Second check of the third round.** The run of the model of section 15 on the ParlGov release of 2026 (section 15.5) is still open. It cannot switch the coupling on: section 15.5 says that the test of 15.7 decides.
+
+### 15.10 Fourth round: choice and frozen values (2026-12-28, committed before any test)
+
+Protocol: commit `67a2508a`. Program: `voters_entry fourth`. Table: `regions/common/voters_fourth.toml`, frozen with the commit that adds this section. 614 elections of 36 countries, each country left out:
+
+| Form | Mean error, points |
+|---|---|
+| Last result | 3.998 |
+| Form of section 12.1, fitted again | **3.827** (0.957 of it) |
+| with a pull of its own for small camps | 3.827 |
+| with an effect on new camps | 3.832 |
+| with families abroad of its own for the third camp | 3.829 |
+| with older elections at half weight after 40 years, 20 years | 3.828, 3.830 |
+
+**None of the candidates helps**, so the form stays. The three weak points that section 15.8 names are not cured by these terms. The effects are close to the old ones: pull 0.159, head of government -0.084, partner -0.149, unemployment -0.046 a point, families abroad 0.292; growth and inflation almost nothing.
+
+Entry and exit: 138 entries seen and 140 expected, 110 exits seen and 116 expected. The range holds 78.0 percent of 2,785 counted values and 83.4 percent of all six camps (stand 2,056 of 2,537, enter 42 of 138, vanish 74 of 110). Deviation 0.140 in 1990, 9.6 percent more per decade, 1.62 times as large in the young democracies.
+
+**K5, long runs: passed.** Mean share after 25 elections over all countries, percent, and the lowest and highest mean of a decade (2 points allowed on either side):
+
+| | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|
+| After 25 elections | 22.4 | 29.0 | 10.7 | 5.9 | 13.3 | 8.3 |
+| Record by decade | 19.7 to 34.9 | 27.3 to 41.7 | 1.3 to 16.4 | 0.0 to 4.6 | 10.7 to 14.8 | 4.7 to 7.5 |
+
+eco and com still end above the record, within the allowance. Whether the KPÖ in long campaigns of the game stays small was not measured: the game reads the third model, and only behind the switch.
+
+**What this means.** With these causes the gain over the last result is about 4 percent, and K1 asks for 3. Two rounds of additions have not raised it. A test with 20 to 30 elections therefore stays close to a coin toss, whatever is tuned. More elections or a new kind of evidence would change that, not another form of the same causes.
+
+**How to run the test** (once, when section 15.9 allows it):
+
+1. Download the ParlGov release of 2026 by hand (doi:10.7910/DVN/CZFMNF) or a later one into a new folder, and keep `data/politics/panel/test.csv` as it is (hash `5a6becbfcbc39616`).
+2. `git log --oneline -- regions/common/voters_fourth.toml` shows one commit.
+3. Write the new table as `data/politics/panel/next.csv`: run `politics_panel.py --release <folder>` on a copy of `data/politics` and take its `test.csv`.
+4. `cargo run --release -p upstream-game --example voters_entry -- regions/common data/politics/panel next | tee data/logs/voters-next-test.log`. It takes only the elections that are not in `test.csv` by country and date, and prints K1 to K4. With fewer than 20 elections, 15 countries or 80 values it prints only these numbers and stops, so nothing is spent.
+5. A pass allows the switch only after `coupling.rs` reads `voters_fourth.toml` and the campaigns are measured again.
 
 ## 16. Elections of the game by the model (built 2026-12-27, off)
 

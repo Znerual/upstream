@@ -38,3 +38,7 @@ NOT JUDGED: needs 20 elections, 15 countries and 80 values
 ```
 
 **Reading.** The ranges and the chances to enter and vanish hold. The expected shares are 2.9 percent better than the last result, and 3 percent were asked for. The distance to the threshold is far smaller than the uncertainty of 25 elections, but the threshold was fixed in advance and is not moved. The model gets the direction of a camp right in 58 of 103 cases, little more than chance.
+
+**Why** (`voters_diagnosis`, descriptive). Hungary 2026 alone costs 0.07 points of the mean, more than the 0.005 points that were missing: a new party of the same family as the government won, which camps cannot show. The third camp rose by 5.5 points on average, the model gave it 0.9. The camp com goes the wrong way in 13 of 18 cases. The test is also weak: 25 elections drawn from the older sets, where the model has 0.95, pass in 58 to 68 percent of the draws.
+
+**Fourth round.** Protocol `67a2508a` before any fit, then a fit on 614 elections of 36 countries (0.957 of the last result, each country left out). Four kinds of additions were tried and none helps. The chance now keeps the mean of a share. The long runs (K5) stay within the record. Frozen in `regions/common/voters_fourth.toml`, not tested; the test needs 20 elections that the project has not used (section 15.9).
