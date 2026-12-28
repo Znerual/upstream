@@ -9,6 +9,7 @@
 //!   shortages with a reason trace, and return flows.
 //! - [`totals`]: the same allocation for the members of an ensemble, without the record of the
 //!   claims.
+//! - [`works`]: industry and power stations with their own intakes and wells, served after the towns and farms.
 //!
 //! Units: volumes in m3 and rates in m3/day, depths in mm, populations in persons, areas in
 //! ha unless a field says otherwise. Nothing in here is tied to a place; every population,
@@ -24,6 +25,7 @@ pub mod level_rule;
 pub mod river_call;
 pub mod shared_cell;
 pub mod totals;
+pub mod works;
 
 pub use allocate::{
     Allocation, ClaimResult, EnvFlow, Law, Link, Model, Node, NodeDemand, ReturnFlow, ReturnKind,

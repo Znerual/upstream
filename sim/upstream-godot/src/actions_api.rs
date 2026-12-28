@@ -367,6 +367,36 @@ impl UpstreamActions {
             })
             .collect();
         d.set("sectors", &sectors);
+        // Industry and power stations with their own water: `name`, `requested_m3`, `delivered_m3`, `river_m3`, `wells_m3`;
+        // `link` is the factor on the volume if it followed output or generation (a shadow, 0 before the economic model acts).
+        let shadow = (campaign.state().economy2.as_ref())
+            .filter(|s| s.active)
+            .map(|s| s.works_shadow);
+        let works: VarArray = [Sector::Industry, Sector::Energy]
+            .into_iter()
+            .filter_map(|sector| {
+                let own = (out.works.iter())
+                    .filter(|w| w.sector == sector && campaign.ownership().is_own(w.unit));
+                let sum = own.fold([0.0; 4], |s, w| {
+                    let v = [w.requested_m3, w.delivered_m3, w.river_m3, w.wells_m3];
+                    std::array::from_fn(|k| s[k] + v[k])
+                });
+                (sum[0] > 0.0).then(|| {
+                    let k = crate::works_water::index(sector);
+                    let mut e = VarDictionary::new();
+                    e.set("name", &g(["Industrial works", "Power stations"][k]));
+                    for (key, v) in ["requested_m3", "delivered_m3", "river_m3", "wells_m3"]
+                        .into_iter()
+                        .zip(sum)
+                    {
+                        e.set(key, v);
+                    }
+                    e.set("link", shadow.map_or(0.0, |s| s[k]));
+                    e.to_variant()
+                })
+            })
+            .collect();
+        d.set("works", &works);
         // The player's units; foreign units are simulated, not governed (`neighbour_shares`).
         let owners = campaign.ownership();
         let units: VarArray = out

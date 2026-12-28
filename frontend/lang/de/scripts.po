@@ -780,6 +780,26 @@ msgid "In force %d seasons after the next one, costs %s."
 msgstr "In Kraft {1} Jahreszeiten nach der nächsten, kostet {2}."
 
 #: frontend/scripts/action_panels.gd
+msgid "Industry and power stations with their own water"
+msgstr "Industrie und Kraftwerke mit eigener Wasserversorgung"
+
+#: frontend/scripts/action_panels.gd
+msgid "%.1f %%  (%s of %s)"
+msgstr "{1} %  ({2} von {3})"
+
+#: frontend/scripts/action_panels.gd
+msgid "%.0f %% from rivers, %.0f %% from their own wells"
+msgstr "{1} % aus Flüssen, {2} % aus eigenen Brunnen"
+
+#: frontend/scripts/action_panels.gd
+msgid "They pay no water tariff, and nearly all of the water returns to the river. The volumes follow the national record."
+msgstr "Sie zahlen keinen Wassertarif, und fast das ganze Wasser kehrt in den Fluss zurück. Die Mengen folgen der österreichischen Statistik."
+
+#: frontend/scripts/action_panels.gd
+msgid "If this water followed output and power generation, it would differ by: %s. The record does not bear this link out, so the game does not use it."
+msgstr "Folgte dieses Wasser der Produktion und der Stromerzeugung, wiche es so ab: {1}. Die Statistik bestätigt diesen Zusammenhang nicht, daher verwendet ihn das Spiel nicht."
+
+#: frontend/scripts/action_panels.gd
 msgid "No season has been simulated yet. Press Next season."
 msgstr "Noch wurde keine Jahreszeit simuliert. „Nächste Jahreszeit“ drücken."
 
@@ -810,10 +830,6 @@ msgstr "Die Reserve ist stabil oder wächst: Tag Null droht jetzt nicht."
 #: frontend/scripts/action_panels.gd
 msgid "By sector: what was delivered, and why not"
 msgstr "Nach Sektoren: was geliefert wurde und warum nicht mehr"
-
-#: frontend/scripts/action_panels.gd
-msgid "%.1f %%  (%s of %s)"
-msgstr "{1} %  ({2} von {3})"
 
 #: frontend/scripts/action_panels.gd
 msgid "No demand this season: %s."
