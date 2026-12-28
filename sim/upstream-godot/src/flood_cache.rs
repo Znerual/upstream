@@ -223,9 +223,9 @@ pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
 }
 
 /// Region tables that cannot change the hydrology of the record (score, grades, scenario texts and targets,
-/// the political camps, the voters and their record, the advisors, the texts of the explanations, the economic model, the transport links, the share market, the simulated news, the hourly electricity balance and large outages, the avalanches, the sandbox collapse of the Atlantic circulation):
+/// the political camps, the voters and their record, the advisors, the texts of the explanations, the economic model, the transport links, the share market, the simulated news, the hourly electricity balance, the electricity of the states and over the borders and large outages, the avalanches, the sandbox collapse of the Atlantic circulation):
 /// left out of the key, so that a new scenario does not cost a new record.
-const NOT_HYDROLOGY: [&str; 33] = [
+const NOT_HYDROLOGY: [&str; 36] = [
     "avalanche.toml",
     "avalanche_display.toml",
     "outage.toml",
@@ -237,6 +237,9 @@ const NOT_HYDROLOGY: [&str; 33] = [
     "grid_ties.csv",
     "power_balance.toml",
     "power_parks.toml",
+    "power_regions.toml",
+    "power_states.csv",
+    "power_borders.csv",
     "economy2.toml",
     "economy_tables.toml",
     "transport.toml",

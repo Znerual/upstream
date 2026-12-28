@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-27: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **frozen, its test waits for the ParlGov release of January 2027**), elections of the game by the model (16) and the player's party (17), **both built and off**. **Two models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish and is not tested. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until it passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested**), elections of the game by the model (16) and the player's party (17), **both built and off**. **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -500,6 +500,191 @@ Once, when the CC0 release of ParlGov can be downloaded (Harvard Dataverse, week
 3. `uv run --no-project --with openpyxl --with xlrd python -I pipeline/politics_panel.py --release data/politics/release` writes `data/politics/panel/test.csv` and prints the number of elections after 2023-11-04, no result.
 4. `cargo run --release -p upstream-game --example voters_entry -- regions/common data/politics/panel test | tee data/logs/voters-entry-test.log` prints K1 to K4, or "NOT JUDGED". In that case nothing is decided and the test waits.
 5. Record the output here and in a validation entry, whatever it says. With K1 to K4 passed, set `elections = true` under `[coupling]` in `regions/austria/voters.toml`.
+
+### 15.5 Amendment: the test elections come from another source (2026-12-28, committed before any result was collected)
+
+**Why.** The first release of ParlGov with elections after 2023-11-04 is the release of 2026 (doi:10.7910/DVN/CZFMNF, CC0, in the archive since 2026-12-15, data to 2026-12-11). Harvard Dataverse answers programs with a check for robots, which this project does not go round. (The release of 2024, which section 15.4 also had in mind, ends in June 2023 and holds no test election.) The owner asked for other sources.
+
+**What does not change.** The frozen files (`git diff 4ce32ecd -- regions/common/voters_panel.toml regions/common/voters_entry.toml` prints nothing), the program `voters_entry test`, the criteria K1 to K4, the least numbers of a judgement (20 elections, 15 countries, 80 values), the 36 countries, Austria reported apart, one run. Only the source of the elections after June 2023 changes.
+
+**What the author knew.** The dates of the elections were looked up. No result was collected, and none was compared with an output of the model. As before, the author knows results in outline from general knowledge, so the rules below follow the published coding rules of ParlGov wherever there is one, and leave no choice by hand where possible.
+
+**Second check.** The test on the ParlGov release of 2026 may still be run, once, when somebody has downloaded it. It is reported beside this one. This test decides the switch; if the second one fails a criterion that this one passed, the owner is told and decides.
+
+**Period and elections.** National parliament (lower house), after 2023-11-04, to 2026-12-28. 32 elections of 27 countries are expected, and Austria 2024. The date is the last day of the vote (France: of the second round, with the votes of the first; Lithuania: of the first round), as in ParlGov.
+
+| Source: the authority that publishes the official result | Elections |
+|---|---|
+| Netherlands, Kiesraad | 2023-11-22, 2025-10-29 |
+| Portugal, Ministry of the Interior (SGMAI) or National Election Commission | 2024-03-10, 2025-05-18 |
+| Croatia, State Electoral Commission | 2024-04-17 |
+| Belgium, Federal Public Service Interior | 2024-06-09 |
+| Bulgaria, Central Election Commission | 2024-06-09, 2024-10-27, 2026-04-19 |
+| France, Ministry of the Interior (data.gouv.fr) | 2024-07-07 |
+| United Kingdom, House of Commons Library or Electoral Commission | 2024-07-04 |
+| Lithuania, Central Electoral Commission | 2024-10-13 |
+| Japan, Ministry of Internal Affairs and Communications | 2024-10-27, 2026-02-08 |
+| Ireland, Houses of the Oireachtas or Department of Housing | 2024-11-29 |
+| Iceland, Statistics Iceland or National Electoral Commission | 2024-11-30 |
+| Romania, Permanent Electoral Authority or Central Electoral Bureau | 2024-12-01 |
+| Germany, Federal Returning Officer | 2025-02-23 |
+| Canada, Elections Canada | 2025-04-28 |
+| Australia, Australian Electoral Commission | 2025-05-03 |
+| Norway, Directorate of Elections | 2025-09-08 |
+| Czechia, Czech Statistical Office | 2025-10-04 |
+| Slovenia, State Election Commission | 2026-03-22 |
+| Denmark, Statistics Denmark or Ministry of the Interior | 2026-03-24 |
+| Hungary, National Election Office | 2026-04-12 |
+| Cyprus, Ministry of the Interior | 2026-05-24 |
+| Malta, Electoral Commission | 2026-05-30 |
+| Sweden, Election Authority | 2026-09-13 |
+| Latvia, Central Election Commission | 2026-10-03 |
+| Israel, Central Elections Committee | 2026-10-27 |
+| New Zealand, Electoral Commission | 2026-11-07 |
+| Spain, Ministry of the Interior or Central Electoral Board | 2026-11-29 |
+
+**History.** The elections, cabinets, parties and families to June 2023 come from the ParlGov release of 2024 (CC0; the files of the repository `datasets/parlgov` with their checksums). Four elections between it and 2023-11-04 are needed as last results or for the families abroad and are collected in the same way: Spain 2023-07-23, Luxembourg 2023-10-08, New Zealand 2023-10-14, Switzerland 2023-10-22. They are not judged. Slovakia and Poland 2023 are left out, because no value of the test depends on them. Austria comes from the table of the game.
+
+**Licence.** A source is used when it states an open licence that allows commercial use, or when the result is an official text that the law of the country leaves free, or from Wikidata (CC0). If the authority cannot be reached or refuses programs, another official body of the country or Wikidata is used for the same official figures. An election without such a source is left out, and so is the next one of its country, whose last result would be missing. The licence decides this, never the result. Wikipedia is used to find sources only.
+
+**Rules for the votes** (codebook of ParlGov 2024, "Elections"):
+
+1. Percent of the valid votes. Mixed systems: votes for lists. Constituency systems: votes for the candidates of a party; first preferences; first round. Where the authority gives votes only, the share is computed.
+2. A list is recorded with at least 1.0 percent of the votes, or with two seats, or with one seat if it had an earlier result in ParlGov, or if it is the largest list without a seat and had an earlier result. Everything else, blank options and independent candidates included, falls to `other`.
+3. A party keeps its entry in ParlGov under a new name or as legal successor. After a merger or a split the largest predecessor's entry goes on when that party had at least 75 percent of the votes of all predecessors at the last election (merger), or with the part that keeps the organisation (split). Every other part is a new party.
+4. An alliance or joint list is one entry with all its votes, as in ParlGov. If it continues an alliance of the last election in ParlGov (most of the same parties), it keeps that entry. Else it takes the entry of its strongest member: the most seats won at this election, or, where the seats of the members are not published, the most votes at the last election. Votes are never divided by hand.
+5. France: the labels of the ministry are the lists. A label that existed in 2022 keeps the entry it has in ParlGov; a new label goes by rule 4.
+
+**Rules for the family.** An entry of ParlGov keeps its family. A new party gets the family of the largest predecessor under rule 3, if it comes from a merger. Else, in this order, the first that applies:
+
+1. Its European party, or without one its group in the European Parliament: PES soc; EPP chr; ALDE, EDP and Renew lib; Greens eco; PEL, ELA and The Left com; ID, Patriots, ESN nat; ECR nat if step 2 gives nat, else chr. EFA and the Christian movement ECPM: other and chr.
+2. The statements "political ideology" and "political alignment" in Wikidata on the day of collection. Each counts for one family by the words in its English label, in this order: *green, ecolog, environment* eco; *communis, marx, trotsky, socialis, left-wing populis, anti-capital, far-left* com, but *democratic socialism* soc; *social democra, labour, centre-left* soc; *nationalis, right-wing populis, national conserv, far-right, radical right, anti-immigration, identitarian, fascis* nat, but *left-wing nationalism* com and *civic nationalism* none; *christian, conservati, centre-right* chr; *liberal, libertarian* lib. The family with the most statements counts; on a tie the first in the order nat, com, eco, soc, chr, lib. *National liberalism* counts as nat by its word, *liberal conservatism* as chr.
+3. None: `other`.
+
+Agrarian, regional, ethnic and single-issue parties are `other` as in ParlGov when no step above gives a family.
+
+**Rules for the cabinets** (codebook, "Cabinets"): a new cabinet begins with an election, a new head of government or a change of the parties. Caretakers (resigned, dismissed, technical until an election) do not count, as in section 12. Parties that only support a cabinet are not in it. A head of government without a party has no camp. Source: Wikidata or the page of the government.
+
+**Data problems.** Errors of the table that are found before the run are corrected and written down. After the run nothing is corrected without saying so, with both results.
+
+### 15.6 The table (committed before the test)
+
+`pipeline/politics_test/`: `election.csv` (the lists of 28 elections with votes, shares, seats and entry), `cabinet.csv`, `new.csv` and `party.csv` (38 parties that ParlGov does not know, with family and reason), `statements.csv` (the statements of Wikidata behind them, 2026-12-28), `sources.csv` (publisher, address and licence of every source, used or not). `politics_panel.py --release data/politics/release-2024 --more pipeline/politics_test` makes `test.csv` from it.
+
+**25 elections of 20 countries** are judged, and Austria is reported apart: more than the 20 and 15 that a judgement needs. The seven others of section 15.5 are left out, each for its source alone:
+
+| Election | Reason |
+|---|---|
+| Canada 2025 | Elections Canada allows non-commercial use only |
+| Australia 2025 | the pages of the Commission with the votes and data.gov.au were out of service (announced until 2027-01-04) |
+| New Zealand 2026 | the sites of the Commission, the parliament and the gazette refuse programs, for 2023 too |
+| Romania 2024 | the sites of the authority and the gazette refuse programs |
+| Cyprus 2026 | no licence stated, and the law of Cyprus gives the government copyright |
+| Malta 2026 | the site of the Commission refuses programs |
+| Spain 2026 | the final result was not in the official gazette yet |
+
+Decisions under the rules, and corrections, all before the test:
+
+- Two faults in the words of step 2 for the families: "anti-communism" counted as communist, and Wikidata calls "far-right" *right-wing extremism* and "anti-immigration" *opposition to immigration*. Corrected in `politics_families.py`. This changes two parties: Sinya Balgariya (com to chr) and Sanseito (chr to nat).
+- 19 of the 38 new parties have no statement that names a family and are `other`, among them BSW (Germany), Yashar (Israel) and Demokrati (Slovenia). Nothing was filled in by hand.
+- Alliances whose seats by member are not published go to the member with the most votes at the last election: GroenLinks and PvdA (soc), AD of Portugal (PSD, which ParlGov counts as lib), Stačilo (KSČM, com), NSi with SLS and Fokus (chr), Levica and Vesna (com), Beyachad (Yesh Atid, lib). The New Popular Front of France continues the alliance of 2022, which ParlGov has under La France Insoumise (com); the United List of Latvia continues the one that ParlGov has under the Green Party (eco).
+- The label UXD of France goes to the National Rally as its strongest member. DPS of Bulgaria keeps its entry with the part that kept the name.
+- Seats by list in Lithuania are computed. The changes of the parties in the cabinet of Israel in 2025 rest on the press.
+- Two judged elections touch an unverified point of the licence: the figures of Israel are free as facts by section 5 of its copyright act, and those of Lithuania are free of charge with the source named. Those of Ireland are under CC BY-SA 4.0, so `election.csv` keeps its rows of Ireland under that licence.
+
+### 15.7 Result (test run once, 2026-12-28): not passed, the coupling stays off
+
+Table: commit `cc1ee6dc`, `test.csv` with hash `5a6becbfcbc39616`. The frozen files were unchanged since `4ce32ecd`. The program had four lines changed since then for the linter (loops written with iterators, no change of meaning).
+
+| No. | Criterion | Result | Verdict |
+|---|---|---|---|
+| K1 | Error at most 0.97 of the better naive rule | **0.9709** (model 5.187 points, last result 5.342, families abroad 5.356) | **failed** |
+| K2 | 70 to 90 percent of the counted values in the range | 81.5 percent of 130 | passed |
+| K3 | Entries within the central 95 percent | 3 seen, 3.5 expected, 1 to 7 | passed |
+| K4 | Exits within the central 95 percent | 6 seen, 3.6 expected, 1 to 7 | passed |
+
+25 elections of 20 countries, so the test is judged. K1 misses its threshold by 0.0009. A threshold fixed in advance is not moved afterwards, so the test is **not passed** and `elections` stays `false`.
+
+Reported: range over all six camps 84.0 percent, 50 percent range 56.9 percent; within the range are 20 of 20 camps that stay away, 0 of 3 that enter, 3 of 6 that vanish, 103 of 121 that stand; log score of the entries 0.357 (plain rate 0.388), of the exits 0.139 (0.192); right sign 58 of 103; better than the naive rule in 89.8 percent of the samples of countries. Austria 2024 alone: model 4.81 points, last result 5.69, families abroad 4.79.
+
+### 15.8 Why K1 failed (made after the test, no evidence for a new rule)
+
+`voters_diagnosis` prints these numbers; it fits nothing.
+
+- **A few large upheavals weigh as much as all the rest.** Hungary 2026 alone costs 1.66 points against the last result, spread over 25 elections 0.07 points; the threshold was missed by 0.005 points. The model took votes from the camp of the government, but the winner is of the same camp (a new party of the family chr), so the camp grew from 54 to 92 percent. Camps cannot show a change inside a family. Without Hungary the ratio would be 0.965. That is no result: nobody may take out an election after the test.
+- **The third camp rose by 5.5 points on average, the model gave it 0.9.** In the choice set the mean change was 0.8. The effect of the families abroad has the right sign (without it the ratio is 0.995), but it is small.
+- **The camp com goes the wrong way**: right sign in 28 percent of 18 cases, and a larger error than the last result, as in the hold-outs (49 percent of 120). In the choice set the model moves it up by 0.4 points on average, and in fact it fell by 0.2. That is the upward drift of small camps known from section 19 (the KPÖ in long campaigns), here in the point forecast. The pull towards the own mean does it. Without the pull the ratio of the test is 0.970, so the pull was of no use here.
+- **Incumbency and the economy held**: without them the ratio is 0.988 and 0.975.
+- **The test is weak.** The model has 0.954 on the choice set (without Austria) and 0.950 on the hold-outs. If 25 elections are drawn from these sets, only 58 and 68 percent of the draws stay at or below 0.97. A failure therefore does not show that the model has become useless, and a pass would not have shown much either. This was not worked out before the protocol was fixed; it should have been.
+
+### 15.9 Fourth round: protocol (2026-12-28, committed before any new fit)
+
+**What is spent.** The 25 elections of section 15.7 and hold-outs A and B. They now belong to the fitting set. The candidates below were chosen with section 15.8 in view, so no number on this set is evidence for them.
+
+**Fitting set.** All elections of `test.csv` (hash `5a6becbfcbc39616`): 36 countries to 2026-10-27, from the CC0 release of ParlGov 2024 and `pipeline/politics_test`. The provisional copy is not used any more. Austria is in it with all its elections.
+
+**Start:** the form of section 12.1 (pull in points with half-life 8, incumbency, economy, families abroad in logarithms), fitted again. **Candidates**, a closed list:
+
+| Candidate | Form | Prior | Reason |
+|---|---|---|---|
+| Small camps | the pull has a second slope for camps with a last share below 5 percent | 0.2, 0.2 | the camp com |
+| New camps | an effect on a camp that has stood at one or two elections in a row | 0, 0.1 | they have no own mean yet |
+| Third camp abroad | a second slope of the families abroad for the camp nat | 0.5, 0.5 | the third camp |
+| Age of the evidence | weight of an election in the fit halved every 40 or every 20 years | | voters move more today |
+
+**Choice.** As in section 12: mean error with each country left out; the candidate with the largest gain is added; stop when the gain is below 0.3 percent of the error of the last result.
+
+**Chance.** The form with its mean kept, `exp(d z - d^2 / 2)`, by section 19. This is set, not chosen. The rule for entry and exit and the grid of the range are those of section 15, fitted again on this set.
+
+**Criteria.** K1 to K4 are unchanged, 0.97 included. New is
+
+| No. | Criterion | Threshold |
+|---|---|---|
+| K5 | Long runs, no unseen data needed: from the last result of every country 25 elections in a row (200 draws; the largest camp governs alone for full terms; no change of the economy or abroad). Mean share of each of the six camps over all countries at the end | between the lowest and the highest mean of a decade (1950s to 2020s) in the table, with 2 points on either side |
+
+K5 is computed once at the freeze. If it fails, that is reported, the test still takes place, and the coupling may not be switched on with this form.
+
+**The unspent test.** Elections of the 36 countries that are not in the fitting set: the seven of section 15.6 without a usable source (Canada and Australia 2025, Romania 2024, Cyprus, Malta, New Zealand and Spain 2026), and every one after 2026-12-28. The ParlGov release of 2026 should have the first seven under CC0. No output of a model was compared with any of them. (Raw figures of the votes in Cyprus and the seats in Australia lie in a scratch folder outside the repository, from the collection for section 15.6.) New Zealand and Spain need their elections of 2023 as last results.
+
+**Judged** once, with the first 20 elections of 15 countries and 80 values, as before. Seven are there; the rest are the elections of 2027 and, by the usual terms, some of 2028. Austria is reported apart. A model that is as good as on the older sets passes K1 with a chance of about 60 percent only (section 15.8). The protocol accepts that; the threshold is not lowered after a failure.
+
+**Second check of the third round.** The run of the model of section 15 on the ParlGov release of 2026 (section 15.5) is still open. It cannot switch the coupling on: section 15.5 says that the test of 15.7 decides.
+
+### 15.10 Fourth round: choice and frozen values (2026-12-28, committed before any test)
+
+Protocol: commit `67a2508a`. Program: `voters_entry fourth`. Table: `regions/common/voters_fourth.toml`, frozen with the commit that adds this section. 614 elections of 36 countries, each country left out:
+
+| Form | Mean error, points |
+|---|---|
+| Last result | 3.998 |
+| Form of section 12.1, fitted again | **3.827** (0.957 of it) |
+| with a pull of its own for small camps | 3.827 |
+| with an effect on new camps | 3.832 |
+| with families abroad of its own for the third camp | 3.829 |
+| with older elections at half weight after 40 years, 20 years | 3.828, 3.830 |
+
+**None of the candidates helps**, so the form stays. The three weak points that section 15.8 names are not cured by these terms. The effects are close to the old ones: pull 0.159, head of government -0.084, partner -0.149, unemployment -0.046 a point, families abroad 0.292; growth and inflation almost nothing.
+
+Entry and exit: 138 entries seen and 140 expected, 110 exits seen and 116 expected. The range holds 78.0 percent of 2,785 counted values and 83.4 percent of all six camps (stand 2,056 of 2,537, enter 42 of 138, vanish 74 of 110). Deviation 0.140 in 1990, 9.6 percent more per decade, 1.62 times as large in the young democracies.
+
+**K5, long runs: passed.** Mean share after 25 elections over all countries, percent, and the lowest and highest mean of a decade (2 points allowed on either side):
+
+| | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|
+| After 25 elections | 22.4 | 29.0 | 10.7 | 5.9 | 13.3 | 8.3 |
+| Record by decade | 19.7 to 34.9 | 27.3 to 41.7 | 1.3 to 16.4 | 0.0 to 4.6 | 10.7 to 14.8 | 4.7 to 7.5 |
+
+eco and com still end above the record, within the allowance. Whether the KPÖ in long campaigns of the game stays small was not measured: the game reads the third model, and only behind the switch.
+
+**What this means.** With these causes the gain over the last result is about 4 percent, and K1 asks for 3. Two rounds of additions have not raised it. A test with 20 to 30 elections therefore stays close to a coin toss, whatever is tuned. More elections or a new kind of evidence would change that, not another form of the same causes.
+
+**How to run the test** (once, when section 15.9 allows it):
+
+1. Download the ParlGov release of 2026 by hand (doi:10.7910/DVN/CZFMNF) or a later one into a new folder, and keep `data/politics/panel/test.csv` as it is (hash `5a6becbfcbc39616`).
+2. `git log --oneline -- regions/common/voters_fourth.toml` shows one commit.
+3. Write the new table as `data/politics/panel/next.csv`: run `politics_panel.py --release <folder>` on a copy of `data/politics` and take its `test.csv`.
+4. `cargo run --release -p upstream-game --example voters_entry -- regions/common data/politics/panel next | tee data/logs/voters-next-test.log`. It takes only the elections that are not in `test.csv` by country and date, and prints K1 to K4. With fewer than 20 elections, 15 countries or 80 values it prints only these numbers and stops, so nothing is spent.
+5. A pass allows the switch only after `coupling.rs` reads `voters_fourth.toml` and the campaigns are measured again.
 
 ## 16. Elections of the game by the model (built 2026-12-27, off)
 

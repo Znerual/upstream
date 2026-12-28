@@ -490,7 +490,7 @@ impl Engine<'_> {
     fn draw(&self, p: &Shares, x: &entry::Chances, deviation: f64, rng: &mut u64) -> Shares {
         let r = &self.t.rule;
         for _ in 0..AGAIN {
-            let all = entry::draw(p, x, r.size_deviation, deviation, r.spread.freedom, rng);
+            let all = entry::draw(p, x, r, deviation, rng);
             let out = cleared(&all);
             let moved: f64 = (0..N).map(|i| (out[i] - p[i]).abs()).sum::<f64>() / 2.0;
             if moved <= LARGEST_MOVE {

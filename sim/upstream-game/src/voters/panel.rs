@@ -29,7 +29,7 @@ pub const NAMES: [&str; EFFECTS] = [
     "asylum",
 ];
 /// Priors of section 12, in the order of [`NAMES`].
-const PRIORS: [Prior; EFFECTS] = [
+pub(super) const PRIORS: [Prior; EFFECTS] = [
     [0.2, 0.2],
     [-0.05, 0.05],
     [-0.05, 0.05],
@@ -52,8 +52,8 @@ pub const GROUPS: [(&str, &[usize]); 7] = [
     ("asylum", &[9]),
 ];
 /// Bend of the loss and deviation of the errors in the likelihood, points.
-const BEND: f64 = 3.0;
-const ERROR: f64 = 3.0;
+pub(super) const BEND: f64 = 3.0;
+pub(super) const ERROR: f64 = 3.0;
 /// Weight of the usual volatility in that of a country, values.
 const VOLATILITY_WEIGHT: f64 = 10.0;
 

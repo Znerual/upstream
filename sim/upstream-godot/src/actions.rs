@@ -834,6 +834,8 @@ pub struct Campaign {
     economy_missing: Option<economy2::Missing>,
     /// The recorded tickets of public transport as history (`ticket_history_api.rs`): read from the package, never saved.
     ticket_record: Option<Arc<TicketRecord>>,
+    /// Electricity of the states and over the borders, and the next unit downstream of every unit.
+    region_power: Option<Arc<(crate::power_regions::RegionPower, Vec<Option<usize>>)>>,
 }
 
 impl Campaign {
@@ -1056,6 +1058,7 @@ impl Campaign {
             trial: false,
             economy_missing: None,
             ticket_record: None,
+            region_power: None,
         };
         let mut campaign = campaign;
         campaign.run.state.setup.economy = campaign.economy_model();
@@ -1220,6 +1223,22 @@ impl Campaign {
                 None
             })
             .map(Arc::new);
+        // Figures to look at as well: electricity by federal state and border, for a package of the whole country.
+        if campaign.owners.has_foreign() {
+            let down: Vec<Option<usize>> = game
+                .package()
+                .reaches
+                .iter()
+                .map(|r| r.downstream)
+                .collect();
+            campaign.region_power =
+                crate::power_regions::RegionPower::load(package_dir, regions_dir, region, &down)
+                    .unwrap_or_else(|e| {
+                        eprintln!("upstream: {e}; the game shows no electricity by state");
+                        None
+                    })
+                    .map(|r| Arc::new((r, down)));
+        }
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
         if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
             let transfers = crate::water::Transfer::parse_table(&text, units)?;
@@ -1346,6 +1365,14 @@ impl Campaign {
     }
     pub fn params(&self) -> &ActionParams {
         &self.params
+    }
+    /// Electricity by federal state and border (`power_regions.rs`); `None` when switched off or in a catchment.
+    pub fn region_power(&self) -> Option<&crate::power_regions::RegionPower> {
+        self.region_power.as_deref().map(|r| &r.0)
+    }
+    /// Next unit downstream of every unit; empty without the electricity by state.
+    pub(crate) fn downstream(&self) -> &[Option<usize>] {
+        self.region_power.as_deref().map_or(&[], |r| &r.1)
     }
     /// The recorded tickets of public transport, if the package has them.
     pub fn ticket_record(&self) -> Option<&TicketRecord> {
@@ -4715,5 +4742,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { works, history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record }
+    runtime { works, history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record, region_power }
 } }
