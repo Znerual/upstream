@@ -1297,14 +1297,14 @@ By the rule of 18.2 **T4 is taken**: one constant, smallest error. Rises and cut
 - **Not the supply measure and not the income:** with free constants the error does not fall. The miss is not a lasting property of a country either: its correlation with the miss of the five years before is 0.11.
 - **Not one direction:** the mean miss is -0.15 points a year, its scatter 2.9. In eastern Europe it is 3.2, elsewhere 1.5. In 20 of 68 windows the person-km jump by more than 10 % between two years, which none of the inputs explains (changes of the timetable, rival buses, closed lines, counting).
 - **The limit lies at the noise of the record.** A single year lies 2.7 % off the line of its neighbours. That alone makes an error of 0.77 points a year in a window of five years, even for a perfect law. 26 % of the windows lie within 0.7.
-- **Chance to pass (c)** with the scatter of the spent countries: 5 % with three countries, 1.4 % with five, 0.3 % with eight. The Austrian figures pass (R2: 0.60, 0.39 and 0.18), which is as good as the best foreign countries (Switzerland, Serbia, United Kingdom, Israel) and no proof that the law is general.
+- **Chance to pass (c)** with the scatter of the spent countries: 5 % with three countries, 1.4 % with five, 0.3 % with eight. The Austrian figures pass (R2: 0.22, 0.44 and 0.18), which is as good as the best foreign countries (Switzerland, Serbia, United Kingdom, Israel) and no proof that the law is general.
 
 **R1 to R4 with the slower response.** The game has one speed for all costs. I ran the known tests with both speeds for everything, which are the two ends; T4 changes ordinary fares only and lies between.
 
 | | Half in one year (frozen) | Half in two years | |
 |---|---|---|---|
 | R1 2025 against 2024 (record +0.9 %, 2 points) | +1.8 % | +2.1 % | passed |
-| R2 2004 to 2007, 2008 to 2015, 2015 to 2019 (+10.8, +16.8, +9.5 %) | +10.1, +13.2, +8.7 % | +8.8, +13.7, +8.6 % | passed (largest miss 0.65 points a year) |
+| R2 2004 to 2007, 2008 to 2015, 2015 to 2019 (+10.8, +16.8, +9.5 %) | +10.1, +13.2, +8.7 % | +8.8, +13.7, +8.6 % | passed (largest miss 0.6 points a year) |
 | R3 2019 to 2023, to 2024 (+8.9, +12.0 %) | +6.6, +12.6 % | +5.3, +11.2 % | passed |
 | R4 national ticket, settled | +7.5 % | +7.5 % | passed |
 | R6, T2a | +6.5 % | +5.3 % against +7.0 % settled, 1 point allowed: failed | so the speed of the ticket itself stays |
