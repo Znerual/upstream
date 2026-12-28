@@ -6,6 +6,7 @@ extends RefCounted
 
 const Travel := preload("res://scripts/travel.gd")
 const TravelMap := preload("res://scripts/travel_map.gd")
+const TicketHistory := preload("res://scripts/ticket_history.gd")
 const Language := preload("res://scripts/language.gd")
 
 const FIELDS := ["id", "mode", "link", "from", "to", "a", "b", "km", "abroad", "open", "new", "counted", "persons", "light", "heavy", "share", "hours",
@@ -112,6 +113,7 @@ func _tab() -> void:
 		var body := await _open(kind)
 		_check(_rows(body, "travel_mode").size() == 3, kind + ": rows of the ways to travel")
 		_check(body.find_child("TicketPart", true, false) == null, kind + ": a part on the tickets without their model")
+		_check(body.find_child("TicketHistory", true, false) != null and _has(body, TicketHistory.NONE), kind + ": the recorded tickets, none in 1950")
 		for text in [Travel.TESTS, Travel.ABROAD]:
 			_check(_says(body, text), kind + ": what is not known")
 		_check(_has(body, "The comparison begins after the first year.") == (kind == "first year"), kind + ": the comparison")

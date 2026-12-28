@@ -778,3 +778,137 @@ msgstr "Tarvis"
 #. Tab Market: what moved a share, a single word in small letters
 msgid "chance"
 msgstr "der Zufall"
+
+#. Tab Travel this season: a month of a source that names no day
+msgid "January %d"
+msgstr "Jänner {1}"
+
+msgid "February %d"
+msgstr "Februar {1}"
+
+msgid "April %d"
+msgstr "April {1}"
+
+msgid "May %d"
+msgstr "Mai {1}"
+
+msgid "June %d"
+msgstr "Juni {1}"
+
+msgid "July %d"
+msgstr "Juli {1}"
+
+msgid "August %d"
+msgstr "August {1}"
+
+msgid "September %d"
+msgstr "September {1}"
+
+msgid "October %d"
+msgstr "Oktober {1}"
+
+msgid "November %d"
+msgstr "November {1}"
+
+msgid "December %d"
+msgstr "Dezember {1}"
+
+#. Sources of the recorded tickets (regions/austria/passengers/)
+msgid "press"
+msgstr "Presse"
+
+msgid "ministry"
+msgstr "Ministerium"
+
+msgid "city of Salzburg"
+msgstr "Stadt Salzburg"
+
+msgid "state of Styria"
+msgstr "Land Steiermark"
+
+msgid "state of Upper Austria"
+msgstr "Land Oberösterreich"
+
+msgid "Court of Audit %s"
+msgstr "Rechnungshof {1}"
+
+msgid "Court of Audit %s; press"
+msgstr "Rechnungshof {1}; Presse"
+
+msgid "Court of Audit %s, table %d"
+msgstr "Rechnungshof {1}, Tabelle {2}"
+
+msgid "%s, mean of the variants"
+msgstr "{1}, Mittel der Varianten"
+
+msgid "%s, mean of the variants, all variants %s"
+msgstr "{1}, Mittel der Varianten, alle Varianten {2}"
+
+msgid "OOeVV"
+msgstr "OÖVV"
+
+msgid "In force on %s"
+msgstr "In Kraft seit {1}"
+
+msgid "In circulation"
+msgstr "Im Umlauf"
+
+msgid "In circulation, rounded"
+msgstr "Im Umlauf, gerundet"
+
+msgid "Mean of %d (Court of Audit %s), disabled persons moved to the reduced price"
+msgstr "Mittel von {1} (Rechnungshof {2}), Menschen mit Behinderung zum ermäßigten Preis gezählt"
+
+msgid "More than, customers of the first year"
+msgstr "Mehr als; Kundschaft des ersten Jahres"
+
+msgid "Price of August %d (Court of Audit %s); its begin in January %d is inferred"
+msgstr "Preis vom August {1} (Rechnungshof {2}); der Beginn im Jänner {3} ist erschlossen"
+
+msgid "Sold and turned over from the old passes, rounded"
+msgstr "Verkauft und aus alten Jahreskarten umgestellt, gerundet"
+
+msgid "Sold until then"
+msgstr "Bis dahin verkauft"
+
+msgid "Sold until then, rounded"
+msgstr "Bis dahin verkauft, gerundet"
+
+msgid "With route passes"
+msgstr "Mit Streckenkarten"
+
+msgid "Yearly passes of Wiener Linien"
+msgstr "Jahreskarten der Wiener Linien"
+
+msgid "open data of the city, MA %d"
+msgstr "offene Daten der Stadt, MA {1}"
+
+msgid "Yearly passes without KlimaTickets"
+msgstr "Jahreskarten ohne KlimaTickets"
+
+msgid "energy report of the city"
+msgstr "Energiebericht der Stadt"
+
+msgid "VOR Region, %s"
+msgstr "VOR Region, {1}"
+
+msgid "doubtful"
+msgstr "zweifelhaft"
+
+msgid "%d/AB XXVII. GP"
+msgstr "{1}/AB XXVII. GP"
+
+msgid "%d/AB XXVIII. GP"
+msgstr "{1}/AB XXVIII. GP"
+
+msgid "Wiener Linien"
+msgstr "Wiener Linien"
+
+msgid "VVT"
+msgstr "VVT"
+
+msgid "ORF"
+msgstr "ORF"
+
+msgid "APA, %s"
+msgstr "APA, {1}"

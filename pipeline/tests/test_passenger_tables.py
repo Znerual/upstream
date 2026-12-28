@@ -83,9 +83,26 @@ def test_years_with_a_footnote_mark_have_a_fuel_price():
 
 
 def test_a_ticket_loses_real_value_between_the_steps_of_its_price():
-    steps = [[2021, 0, 1000.0, "published", "a"], [2022, 3, 1200.0, "published", "b"]]
+    steps = [[2021, 0, "2021-01", 1000.0, "published", "a"], [2022, 3, "2022-08-01", 1200.0, "published", "b (press)"]]
     rows = t.ticket_prices(steps, {2020: 1.0, 2021: 1.0, 2022: 1.25, 2023: 1.5})
-    assert [r[:4] for r in rows] == [[2021, 0, 1000, 1000], [2022, 0, 800, 1000], [2022, 3, 960, 1200], [2023, 0, 800, 1200]]
+    assert [[*r[:2], *r[3:5]] for r in rows] == [[2021, 0, 1000, 1000], [2022, 0, 800, 1000], [2022, 3, 960, 1200], [2023, 0, 800, 1200]]
+    assert [r[2] for r in rows] == ["2021-01", "2021-01", "2022-08-01", "2022-08-01"] and [r[6] for r in rows] == ["", "", "press", "press"]
+
+
+def test_a_figure_that_only_the_press_names_is_marked():
+    assert t.marks("1 July 2025 (press)") == "press" and t.marks("Sold until then (ORF)", "doubtful") == "doubtful press"
+    assert t.marks("1 January 2023 (Court of Audit 2025/38; press)") == "" and t.marks("October 2021, mean of the variants (state)") == "mean"
+
+
+def test_the_recorded_prices_and_the_expense_of_the_region():
+    rows = t.read(TABLES / "tickets.csv") + t.read(TABLES / "state_tickets.csv")
+    for r in rows:
+        # A step stands at the season whose begin is nearest to its day.
+        year, month = map(int, r["from"].split("-")[:2])
+        begin = 12 * int(r["year"]) + 3 * int(r["season"]) - 1
+        assert 12 * year + month - 1 - begin <= 1 and r["source"] and set(r["mark"].split()) <= {"press", "mean"}
+    [cost] = t.read(TABLES / "expense.csv")
+    assert float(cost["meur"]) == pytest.approx(float(cost["sales_meur"]) + float(cost["budget_meur"]), abs=0.01) and cost["source"]
 
 
 def test_a_count_for_two_states_is_split_by_their_people():
@@ -118,6 +135,8 @@ def test_the_counted_holders_of_the_region():
             times = [float(r["time"]) for r in own]
             assert times == sorted(set(times)) and all(0 < float(r["share"]) < 1 for r in own)
             assert all(r["source"] and r["status"] in ("measured", "estimated") for r in own)
+    marked = lambda mark: {(int(r["area"]), r["date"]) for r in rows if mark in r["mark"].split()}
+    assert marked("doubtful") == {(6, "2021-12-28"), (6, "2022-09-30")} and {area for area, _ in marked("split")} == {1, 3}
 
 
 def test_the_tables_of_the_region():

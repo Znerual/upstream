@@ -148,11 +148,14 @@ func entry_tip() -> String:
 	return "The quarterly accounts of the economy begin in %d. The window opens then." % s["cycle_from"]
 
 
-## The tabs of this season: the market joins when it runs and its record has begun, the others with the table of the industries.
+## The tabs of this season: the market joins when it runs and its record has begun, the others with the table of the industries. Without the
+## travel of persons its tab holds only the recorded tickets, which need no such table.
 func tabs() -> Array:
 	return TABS.filter(func(id):
 		if id == "market":
 			return api.market_on() and not _read("market").is_empty()
+		if id == "travel" and not api.economy_travel_on() and Travel.TicketHistory.on(self):
+			return true
 		return id == "overview" or structure())
 
 
@@ -242,6 +245,9 @@ func _read(what: String) -> Dictionary:
 				_cache[what] = api.economy_travel_change()
 			"tickets":
 				_cache[what] = {"list": api.economy_ticket_list()}
+			"ticket_history":
+				_cache[what] = api.economy_ticket_history()
+				Language.add_names(PackedStringArray(_cache[what].get("tickets", []).map(func(t): return t["name"]).filter(func(n): return n != "")))
 			"ticket_lines":
 				_cache[what] = {"lines": api.economy_ticket_lines()}
 			"chain_losses":
