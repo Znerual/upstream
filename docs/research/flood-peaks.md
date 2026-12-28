@@ -361,6 +361,129 @@ round 1 against main. "Equal" shifts the changes so that their mean is zero, "wo
   freeze**, and no second form is scored on these gauges.
 - All criteria must hold. If one fails, the game stays as it is.
 
+## 12. Diagnosis of round 2 (all 180 gauges of round 1)
+
+Of 1,123 recorded floods above HQ10 form 54 finds 52 %. The misses by their largest cause:
+
+| Cause | Misses | Meaning |
+|---|---|---|
+| Rain and melt of the units | 250 | the input of the days before the flood has a return period far below that of the flow |
+| Generation of runoff | 168 | the input is as rare as the flood, the runoff is not |
+| Near the limit | 114 | the simulated peak lies just below the model's HQ10 |
+| Routing | 8 | the runoff is rare enough, the flow is not |
+
+- **2005.** August 2005 is found (hit rate 0.83, 29 floods). The low rate of the year comes from July 2005 (18 floods, hit rate 0.06): showers on wet ground. The flood took 32 % of the water in
+  the record and 19 % in the model.
+- **2021** (20 floods, hit rate 0.15 to 0.35): most lie in the Hohe Tauern, Zillertal, Salzach and Isel catchments above 1,500 m. The volume is right (ratio 1.02), the peak is not (0.70). The
+  rain has a median return period of 9 years, the recorded flow of 32 years, so rain and generation both fall short.
+- **Short storms** (121 floods, hit rate 0.29): of 86 misses 42 come from generation, 26 from the input, 15 lie near the limit and 3 come from routing. The day has only 70 % of the rain of the storm on its
+  wettest date, and the peak is 59 % of the record. **Hours inside the day are not the limit**: other draws of the hourly pattern (three seeds) move the hit rate by 0.007 at most. What
+  is missing is the areal rain of a shower between the stations, and quick runoff from a part of the unit.
+- **High catchments.** One mean temperature per unit makes a unit of 10 km all rain or all snow within a narrow range, although its relief spans 1,000 m and more. A wider change from snow to
+  rain (section 13) raises the hit rate at the high gauges.
+- **Room that is left.** A regression (gradient boosting, river systems left out) on the rain, melt, runoff and flow of the model reaches a hit rate of 0.56 and a false alarm ratio of 0.40, on rain and
+  melt alone 0.53 and 0.43. With this rain no form can be expected far above 0.56 over all gauges.
+
+## 13. Forms of round 2 and the frozen form
+
+**Refit.** For each rule the 53 parameter sets ran over the country with the corrected rain; the step `sets` then chose a set per unit and the step for the precipitation factors fitted a
+factor per unit, both as in main, on 1963 to 1992. Column "left out" scores every gauge by a fit that did not see its river system (five folds); column "fit" by the fit on all gauges.
+KGE is the median in 1963-1992 / 1993-2023.
+
+| No. | Rule for all sets | Hit / false, left out | KGE, left out | Hit / false, fit | KGE, fit |
+|---|---|---|---|---|---|
+| 0 | main (old rain) | 0.406 / 0.577 | 0.719 / 0.684 | 0.424 / 0.557 | 0.768 / 0.755 |
+| 54 | round 1, sets and factors of main's rain | 0.515 / 0.460 | 0.726 / 0.716 | 0.519 / 0.448 | 0.775 / 0.765 |
+| 57 | A: number 54, fitted again | 0.517 / 0.457 | 0.747 / 0.731 | 0.520 / 0.455 | 0.783 / 0.781 |
+| 58 | A, floods in the choice (weight 1.5) | 0.524 / 0.462 | 0.740 / 0.722 | - | - |
+| 59 | B: perc x 1.6, conduit <= 1 | 0.492 / 0.479 | 0.735 / 0.734 | 0.474 / 0.500 | 0.790 / 0.770 |
+| 60 | A and B, both offered to every unit | 0.503 / 0.470 | 0.739 / 0.732 | - | - |
+| 61 | C: A, t_snow - 2.5, t_rain + 2.5 | 0.539 / 0.438 | 0.741 / 0.719 | 0.536 / 0.443 | 0.787 / 0.785 |
+| 62 | D: C, UZL <= 10, ddf x 0.75 | 0.544 / 0.453 | 0.757 / 0.737 | 0.545 / 0.441 | 0.793 / 0.776 |
+| **63** | **E: D, k0 x 2.6, t_snow - 3, t_rain + 3, satshare 0.25** | **0.551 / 0.443** | **0.757 / 0.729** | **0.551 / 0.426** | **0.795 / 0.776** |
+| 64 | E, floods in the choice (weight 1.5) | 0.549 / 0.443 | 0.762 / 0.745 | 0.573 / 0.417 | 0.794 / 0.773 |
+| 65 | C's rule on A's fit, rain interpolated with 15 km and 0.05 | - | - | 0.535 / 0.454 | - |
+
+(Factors in ddf refer to the calibrated sets.) The refit brings the KGE back that round 1 lost, also at gauges it did not see. Rule E was put together from the single changes below; number 64 gains only
+at the gauges of its fit, so it was not taken.
+
+Single changes without a new choice of sets, on the fit of number 57 (hit 0.520, false 0.455, below 250 km2 0.458 / 0.504):
+
+| No. | Change | Hit | False | Below 250 km2, hit / false | Maxima median (quartiles) | 2002 / 2005 / 2013 | KGE | KGE log | Q95 |
+|---|---|---|---|---|---|---|---|---|---|
+| 66 | t_snow -1.5 t_rain +1.5 | 0.528 | 0.455 | 0.481 / 0.502 | 1.00 (0.87, 1.13) | 1.5 / 1.9 / 1.7 | 0.788 / 0.791 | 0.823 / 0.816 | 0.14 / 0.17 |
+| 67 | infcap x 0.6 | 0.513 | 0.473 | 0.462 / 0.526 | 1.04 (0.91, 1.20) | 1.5 / 1.5 / 1.7 | 0.781 / 0.766 | 0.818 / 0.818 | 0.15 / 0.16 |
+| 68 | beta x 0.7 | 0.518 | 0.466 | 0.462 / 0.516 | 1.00 (0.86, 1.13) | 1.6 / 3.0 / 1.8 | 0.786 / 0.777 | 0.827 / 0.822 | 0.14 / 0.16 |
+| 69 | beta x 1.4 | 0.519 | 0.457 | 0.458 / 0.510 | 1.03 (0.90, 1.16) | 1.5 / 2.2 / 1.7 | 0.788 / 0.768 | 0.811 / 0.804 | 0.18 / 0.17 |
+| 70 | fc x 0.8 | 0.526 | 0.454 | 0.481 / 0.504 | 1.05 (0.92, 1.20) | 1.4 / 3.1 / 1.7 | 0.785 / 0.762 | 0.818 / 0.819 | 0.14 / 0.14 |
+| 71 | fc x 1.25 | 0.516 | 0.461 | 0.447 / 0.527 | 0.96 (0.84, 1.09) | 1.6 / 2.0 / 1.7 | 0.784 / 0.782 | 0.823 / 0.819 | 0.15 / 0.18 |
+| 72 | k0 x 0.75 | 0.519 | 0.458 | 0.455 / 0.504 | 1.05 (0.92, 1.21) | 1.4 / 1.8 / 1.7 | 0.776 / 0.773 | 0.819 / 0.818 | 0.15 / 0.16 |
+| 73 | k0 x 1.5 | 0.516 | 0.458 | 0.458 / 0.510 | 0.96 (0.83, 1.06) | 1.6 / 2.2 / 1.7 | 0.791 / 0.787 | 0.821 / 0.817 | 0.14 / 0.16 |
+| 74 | UZL <= 10 | 0.517 | 0.455 | 0.477 / 0.485 | 1.05 (0.92, 1.19) | 1.5 / 1.9 / 1.7 | 0.783 / 0.753 | 0.817 / 0.813 | 0.14 / 0.16 |
+| 75 | k1 x 0.7 | 0.516 | 0.459 | 0.462 / 0.508 | 1.03 (0.90, 1.17) | 1.5 / 1.9 / 1.7 | 0.783 / 0.772 | 0.821 / 0.819 | 0.14 / 0.16 |
+| 76 | k1 x 1.4 | 0.519 | 0.455 | 0.455 / 0.510 | 0.99 (0.86, 1.13) | 1.5 / 2.1 / 1.7 | 0.786 / 0.785 | 0.818 / 0.817 | 0.14 / 0.17 |
+| 77 | perc x 0.8 | 0.516 | 0.461 | 0.451 / 0.508 | 1.04 (0.90, 1.18) | 1.5 / 2.0 / 1.7 | 0.785 / 0.763 | 0.814 / 0.805 | 0.15 / 0.16 |
+| 78 | perc x 1.3 | 0.518 | 0.461 | 0.458 / 0.514 | 0.98 (0.86, 1.10) | 1.5 / 2.0 / 1.7 | 0.789 / 0.786 | 0.806 / 0.812 | 0.14 / 0.18 |
+| 79 | exponent 0.5 | 0.521 | 0.456 | 0.455 / 0.504 | 1.02 (0.90, 1.17) | 1.5 / 2.0 / 1.6 | 0.787 / 0.778 | 0.819 / 0.819 | 0.14 / 0.16 |
+| 80 | conduit share x 0.7 | 0.521 | 0.456 | 0.462 / 0.506 | 0.98 (0.82, 1.12) | 1.5 / 2.1 / 1.7 | 0.770 / 0.777 | 0.803 / 0.789 | 0.15 / 0.19 |
+| 81 | conduit share x 1.3 | 0.518 | 0.454 | 0.462 / 0.502 | 1.06 (0.92, 1.17) | 1.5 / 1.9 / 1.7 | 0.759 / 0.754 | 0.788 / 0.772 | 0.19 / 0.20 |
+| 82 | ddf x 0.85 | 0.523 | 0.458 | 0.470 / 0.500 | 1.00 (0.88, 1.14) | 1.5 / 1.9 / 1.7 | 0.785 / 0.783 | 0.820 / 0.824 | 0.14 / 0.16 |
+| 83 | t_melt +0.7 | 0.515 | 0.462 | 0.458 / 0.508 | 1.01 (0.89, 1.16) | 1.5 / 2.0 / 1.7 | 0.782 / 0.775 | 0.812 / 0.820 | 0.15 / 0.15 |
+| 84 | t_snow -2.5 t_rain +2.5 | 0.532 | 0.455 | 0.485 / 0.504 | 0.99 (0.85, 1.11) | 1.5 / 1.9 / 1.6 | 0.794 / 0.792 | 0.818 / 0.813 | 0.14 / 0.17 |
+| 85 | t_snow -3.5 t_rain +3.5 | 0.537 | 0.449 | 0.473 / 0.504 | 0.98 (0.85, 1.10) | 1.6 / 1.9 / 1.6 | 0.793 / 0.790 | 0.817 / 0.811 | 0.14 / 0.18 |
+| 86 | t_snow -3.0 t_rain +2.0 | 0.536 | 0.450 | 0.489 / 0.490 | 0.98 (0.85, 1.11) | 1.5 / 1.9 / 1.7 | 0.789 / 0.785 | 0.818 / 0.803 | 0.14 / 0.19 |
+| 87 | t_snow -2.0 t_rain +3.0 | 0.534 | 0.456 | 0.466 / 0.525 | 0.99 (0.86, 1.11) | 1.6 / 1.9 / 1.6 | 0.788 / 0.790 | 0.824 / 0.821 | 0.14 / 0.16 |
+| 88 | t_snow -2.5 t_rain +2.5 fc x 0.8 k0 x 1.5 | 0.532 | 0.463 | 0.477 / 0.516 | 0.98 (0.83, 1.08) | 1.5 / 3.3 / 1.7 | 0.791 / 0.781 | 0.820 / 0.810 | 0.13 / 0.15 |
+| 89 | t_snow -2.5 t_rain +2.5 UZL <= 12 k0 x 1.5 | 0.531 | 0.450 | 0.481 / 0.498 | 0.96 (0.83, 1.07) | 1.5 / 2.0 / 1.7 | 0.790 / 0.787 | 0.822 / 0.815 | 0.14 / 0.16 |
+| 90 | t_snow -2.5 t_rain +2.5 k0 x 1.5 | 0.525 | 0.462 | 0.462 / 0.518 | 0.94 (0.80, 1.03) | 1.6 / 2.1 / 1.7 | 0.794 / 0.793 | 0.819 / 0.812 | 0.14 / 0.17 |
+| 91 | t_snow -2.5 t_rain +2.5 topsoil x 0.7 | 0.533 | 0.455 | 0.481 / 0.508 | 0.99 (0.85, 1.11) | 1.5 / 2.1 / 1.7 | 0.794 / 0.789 | 0.820 / 0.812 | 0.15 / 0.17 |
+| 92 | t_snow -2.5 t_rain +2.5 topsoil x 1.4 | 0.535 | 0.454 | 0.489 / 0.504 | 0.98 (0.86, 1.11) | 1.5 / 2.8 / 1.8 | 0.793 / 0.788 | 0.819 / 0.815 | 0.14 / 0.17 |
+| 93 | t_snow -2.5 t_rain +2.5 UZL <= 10 ddf x 0.9 | 0.534 | 0.445 | 0.500 / 0.463 | 1.02 (0.90, 1.16) | 1.4 / 1.8 / 1.7 | 0.793 / 0.774 | 0.824 / 0.819 | 0.14 / 0.16 |
+| 94 | t_snow -2.5 t_rain +2.5 infcap x 1.5 | 0.535 | 0.456 | 0.477 / 0.514 | 0.97 (0.85, 1.10) | 1.6 / 2.5 / 1.7 | 0.793 / 0.790 | 0.818 / 0.813 | 0.14 / 0.17 |
+| 95 | t_snow -2.5 t_rain +2.5 velocity x 1.6 | 0.534 | 0.453 | 0.473 / 0.510 | 0.99 (0.87, 1.13) | 1.5 / 1.9 / 1.7 | 0.792 / 0.791 | 0.819 / 0.813 | 0.14 / 0.17 |
+| 96 | t_snow -2.5 t_rain +2.5 UZL <= 5 k0 x 1.3 | 0.533 | 0.453 | 0.496 / 0.488 | 1.01 (0.87, 1.15) | 1.5 / 1.9 / 1.6 | 0.791 / 0.767 | 0.818 / 0.810 | 0.15 / 0.16 |
+| 97 | t_snow -2.5 t_rain +2.5 ddf x 0.8 | 0.538 | 0.450 | 0.496 / 0.482 | 0.97 (0.85, 1.10) | 1.5 / 1.8 / 1.7 | 0.791 / 0.795 | 0.820 / 0.821 | 0.14 / 0.16 |
+| 98 | t_snow -2.5 t_rain +2.5 uptake x 0.8 | 0.533 | 0.451 | 0.489 / 0.508 | 0.97 (0.84, 1.08) | 1.6 / 1.9 / 1.7 | 0.792 / 0.789 | 0.815 / 0.790 | 0.19 / 0.20 |
+| 99 | t_snow -2.5 t_rain +2.5 | --hourly-seed 2 exponent 0.34 | 0.536 | 0.451 | 0.473 / 0.527 | 0.99 (0.86, 1.12) | 1.5 / 2.7 / 1.8 | 0.794 / 0.785 | 0.819 / 0.812 | 0.14 / 0.17 |
+| 100 | t_snow -2.5 t_rain +2.5 | --hourly-seed 3 exponent 0.34 | 0.539 | 0.447 | 0.496 / 0.502 | 0.99 (0.86, 1.11) | 1.5 / 2.4 / 1.7 | 0.794 / 0.788 | 0.819 / 0.813 | 0.14 / 0.17 |
+| 101 | t_snow -2.5 t_rain +2.5 | --hourly-seed 4 exponent 0.34 | 0.532 | 0.459 | 0.473 / 0.514 | 0.98 (0.85, 1.12) | 1.5 / 2.5 / 1.8 | 0.792 / 0.790 | 0.819 / 0.813 | 0.14 / 0.17 |
+| 102 | t_snow -2.5 t_rain +2.5 UZL <= 10 ddf x 0.83 | 0.540 | 0.445 | 0.508 / 0.476 | 1.02 (0.90, 1.16) | 1.4 / 1.8 / 1.7 | 0.792 / 0.777 | 0.821 / 0.820 | 0.14 / 0.16 |
+| 103 | t_snow -3.5 t_rain +3.5 UZL <= 10 ddf x 0.83 | 0.544 | 0.442 | 0.492 / 0.478 | 1.01 (0.89, 1.15) | 1.4 / 1.7 / 1.7 | 0.792 / 0.782 | 0.822 / 0.820 | 0.14 / 0.17 |
+| 104 | t_snow -2.5 t_rain +2.5 UZL <= 10 ddf x 0.83 k0 x 1.3 perc x 1.2 | 0.539 | 0.452 | 0.500 / 0.484 | 0.96 (0.84, 1.08) | 1.5 / 1.8 / 1.7 | 0.792 / 0.789 | 0.813 / 0.808 | 0.14 / 0.18 |
+
+On the fit of number 62 (0.545, 0.441, 0.492 / 0.467):
+
+| No. | Change | Hit | False | Below 250 km2, hit / false | Maxima median (quartiles) | 2002 / 2005 / 2013 | KGE | KGE log | Q95 |
+|---|---|---|---|---|---|---|---|---|---|
+| 105 | satshare 0.25 | 0.555 | 0.437 | 0.500 / 0.486 | 1.07 (0.93, 1.23) | 1.4 / 2.2 / 1.7 | 0.787 / 0.759 | 0.816 / 0.819 | 0.16 / 0.15 |
+| 106 | satshare 0.35 | 0.556 | 0.435 | 0.504 / 0.491 | 1.10 (0.96, 1.31) | 1.4 / 2.2 / 1.6 | 0.780 / 0.744 | 0.802 / 0.800 | 0.19 / 0.16 |
+| 107 | satshare 0.25 k0 x 1.5 | 0.551 | 0.434 | 0.504 / 0.479 | 1.01 (0.87, 1.15) | 1.5 / 2.6 / 1.8 | 0.796 / 0.780 | 0.818 / 0.818 | 0.17 / 0.15 |
+| 108 | satshare 0.3 k0 x 2 | 0.547 | 0.435 | 0.489 / 0.488 | 1.01 (0.86, 1.15) | 1.5 / 2.5 / 1.7 | 0.794 / 0.785 | 0.817 / 0.813 | 0.17 / 0.16 |
+| 109 | UZL = 0 k0 x 1.6 | 0.536 | 0.440 | 0.481 / 0.484 | 0.99 (0.86, 1.10) | 1.4 / 2.6 / 1.7 | 0.794 / 0.767 | 0.805 / 0.811 | 0.15 / 0.13 |
+| 110 | k1 x 0.6 | 0.542 | 0.443 | 0.504 / 0.470 | 1.05 (0.92, 1.20) | 1.4 / 2.2 / 1.6 | 0.786 / 0.767 | 0.820 / 0.816 | 0.15 / 0.14 |
+
+On the fit of number 63 (0.551, 0.426, 0.515 / 0.451):
+
+| No. | Change | Hit | False | Below 250 km2, hit / false | Maxima median (quartiles) | 2002 / 2005 / 2013 | KGE | KGE log | Q95 |
+|---|---|---|---|---|---|---|---|---|---|
+| 111 | UZL <= 6 | 0.552 | 0.425 | 0.515 / 0.447 | 1.03 (0.90, 1.17) | 1.4 / 2.2 / 1.6 | 0.792 / 0.767 | 0.816 / 0.804 | 0.16 / 0.15 |
+| 112 | satshare 0.35 | 0.548 | 0.430 | 0.511 / 0.460 | 1.07 (0.93, 1.24) | 1.4 / 2.0 / 1.6 | 0.786 / 0.760 | 0.815 / 0.801 | 0.17 / 0.16 |
+| 113 | t_snow -1 t_rain +1 | 0.555 | 0.425 | 0.500 / 0.463 | 1.01 (0.87, 1.13) | 1.5 / 2.1 / 1.8 | 0.794 / 0.778 | 0.823 / 0.801 | 0.16 / 0.16 |
+| 114 | fc x 0.85 | 0.553 | 0.432 | 0.519 / 0.471 | 1.04 (0.93, 1.19) | 1.4 / 2.1 / 1.6 | 0.787 / 0.765 | 0.818 / 0.818 | 0.15 / 0.14 |
+| 115 | k0 x 0.8 | 0.552 | 0.431 | 0.511 / 0.460 | 1.05 (0.92, 1.19) | 1.4 / 2.0 / 1.7 | 0.790 / 0.772 | 0.823 / 0.816 | 0.16 / 0.15 |
+| 116 | velocity x 1.6 | 0.552 | 0.425 | 0.515 / 0.458 | 1.03 (0.90, 1.17) | 1.5 / 2.3 / 1.6 | 0.790 / 0.774 | 0.823 / 0.811 | 0.17 / 0.15 |
+
+These are 60 forms in this round. Around number 63 every change stays within 0.005 of its hit rate: the parameters are on a plateau.
+
+**Frozen for the test: number 63.** Corrected rain `oi25` and velocity exponent 0.34 as in round 1. For every parameter set of the country: upper threshold at most 10 mm, k0 x 2.6,
+percolation x 1.6, conduits at most 1 day, degree-day factor x 0.75, `t_snow` 3 degrees lower, `t_rain` 3 degrees higher, share of saturation runoff 0.25. The set of the glacier layer (`oetztaler-ache-tumpen`) stays as
+it is. Sets and precipitation factors are fitted again by the steps of main on 1963 to 1992. SHA-256 of the frozen files: choice of sets `c9abaf9a14a9ab61`, factors `aa98ed34b50b961b`,
+parameter files in order of name `c430de75bf42392d`, forcing `b47148406b3d6611`, daily outflow of the units `723c022ea221ce74`; of the test script `582cc6af62bd4da7`, the test set `eb914857d27bbc06`, the
+small gauges `3b7a376db7a80b18`.
+
+On the development gauges number 63 meets every limit. **Expected at the test set:** weighted to the sizes and heights of the test gauges (known from the static table), its development hit rate is
+0.49 to 0.50 and its false alarm ratio 0.46 to 0.48. The chance to pass criterion 1 is about 40 %, that of criterion 2 about 90 %.
+
 ## Sources
 
 Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional
