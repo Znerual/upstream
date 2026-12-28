@@ -112,6 +112,7 @@ step smoke "SMOKE OK" "${gd[@]}" res://scripts/smoke.gd
 together step parse "CHECK SCRIPTS OK" "${gd[@]}" res://scripts/check_scripts.gd
 together step theme "THEME OK" "${gd[@]}" res://scripts/make_theme.gd -- --check
 together step charts "CHARTS OK" "${gd[@]}" res://scripts/chart_checks.gd
+together step energy_regions "ENERGY REGIONS OK" "${gd[@]}" res://scripts/energy_regions_checks.gd
 # The translation (docs/modules/language.md): every text has a German entry, nothing is cut off in German.
 together step language_files "LANGUAGE CATALOGUES OK" uv run -q --no-project python -I "$here/tools/language.py" check
 together step package "PACKAGE OK" "${gd[@]}" res://scripts/check_package.gd

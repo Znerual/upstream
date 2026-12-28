@@ -658,7 +658,7 @@ func _build_actions() -> void:
 	# Energy: plant symbols of the Hydropower view and the Energy window.
 	var energy = Energy.new()
 	add_child(energy)
-	energy.setup(sim, actions.api, views)
+	energy.setup(sim, actions.api, views, layout)
 	action_panels.energy_panel = energy
 	# Food and virtual water: the Food window.
 	action_panels.food_panel = Food.new(actions.api)

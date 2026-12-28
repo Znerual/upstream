@@ -6,6 +6,7 @@ fetch   Net imports of electricity by partner (Eurostat nrg_ti_eh, nrg_te_eh, CC
 fit     The constants of the model on the development years; writes FROZEN.json.
 test    The rules of section 7.4 on the unseen years with FROZEN.json; refuses to run without --open-the-seal.
 fit2    The states of the second form (section 7.6) with the record up to --last; writes FROZEN.json.
+tables  The record for the game: regions/<region>/power_states.csv (2005 to the last year) and power_borders.csv (from 1990).
 test2   The rules of section 7.6 on 2018 to 2023 and 2025; refuses to run without --open-the-seal.
 
 WORK holds states-dev.csv and states-unseen.csv (outage_tables.py years, 1988 to 2012 and 2013 to 2025), trade-*.csv, mix.csv and
@@ -44,6 +45,8 @@ def fetch(work: pathlib.Path, first: int, last: int) -> None:
         table_["CH"] += table_.get("LI", 0.0)
         table_ = sign * table_[list(BORDERS)]
         net = table_ if net is None else net + table_
+    # A year that is not published yet comes without values.
+    net = net[(net != 0.0).any(axis=1)]
     net.rename_axis("year").to_csv(work / f"trade-{first}-{last}.csv", float_format="%.1f")
 
 
@@ -267,6 +270,22 @@ def test_states(work: pathlib.Path, package: pathlib.Path, k: dict) -> bool:
     return all(ok.values())
 
 
+def tables(work: pathlib.Path, region: pathlib.Path) -> None:
+    d = record_states(work)
+    d["wind_solar"] = d.wind + d.pv
+    note = "# Written by pipeline/power_regions.py tables; do not edit.\n"
+    with open(region / "power_states.csv", "w", newline="") as f:
+        f.write("# Electricity by federal state, GWh a year: consumption with the energy sector and losses, generation by source.\n"
+                "# Source: STATISTIK AUSTRIA, Energiebilanzen der Bundeslaender 1988-2025; edited (summed over sectors and plant classes).\n" + note)
+        d[["use", "hydro", "wind_solar", "fossil", "other"]].to_csv(f, float_format="%.1f")
+    trade = pd.concat([pd.read_csv(work / f"trade-{p}.csv", index_col="year") for p in ("1990-2012", "2013-2025")])
+    trade = trade[(trade != 0.0).any(axis=1)]
+    with open(region / "power_borders.csv", "w", newline="") as f:
+        f.write("# Net import of electricity over every border, GWh a year (negative: export).\n"
+                "# Source: Eurostat, nrg_ti_eh and nrg_te_eh, CC BY 4.0; modified (imports less exports, Liechtenstein with Switzerland).\n" + note)
+        trade.to_csv(f, float_format="%.1f")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -274,6 +293,9 @@ def main() -> None:
     get.add_argument("work", type=pathlib.Path)
     get.add_argument("first", type=int)
     get.add_argument("last", type=int)
+    write = commands.add_parser("tables")
+    write.add_argument("work", type=pathlib.Path)
+    write.add_argument("region", type=pathlib.Path)
     for name in ("fit", "test", "fit2", "test2"):
         c = commands.add_parser(name)
         c.add_argument("work", type=pathlib.Path)
@@ -286,6 +308,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "fetch":
         fetch(args.work, args.first, args.last)
+    elif args.command == "tables":
+        tables(args.work, args.region)
     elif args.command == "fit":
         args.frozen.write_text(json.dumps(fit(args.work, args.package), indent=1) + "\n")
     elif args.command == "fit2":

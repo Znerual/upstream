@@ -29,6 +29,7 @@ pub mod policy_text;
 pub mod politics;
 pub mod population_path;
 pub mod power_balance;
+pub mod power_regions;
 pub mod projects;
 pub mod rng;
 pub mod state;

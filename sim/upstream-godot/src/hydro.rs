@@ -389,6 +389,31 @@ impl Hydro {
         }
     }
 
+    /// Output of the plants the player built in the season `s`, by unit, GWh (national share). An upgraded plant counts with the
+    /// share the player added; the sum is `HydroSeason::player_gwh`.
+    pub fn player_output(&self, s: &HydroSeason) -> Vec<(usize, f64)> {
+        let mut out: Vec<(usize, f64)> = self
+            .fleet
+            .plants
+            .iter()
+            .zip(&s.plants)
+            .zip(&self.player_share)
+            .filter(|(_, built)| **built > 0.0)
+            .map(|((p, x), built)| {
+                (
+                    p.plant.unit,
+                    x.energy_mwh * built * p.plant.national_share / 1000.0,
+                )
+            })
+            .collect();
+        // The share is that of today: a plant upgraded since then is brought back to the sum of the season.
+        let sum: f64 = out.iter().map(|x| x.1).sum();
+        if sum > 0.0 {
+            out.iter_mut().for_each(|x| x.1 *= s.player_gwh / sum);
+        }
+        out
+    }
+
     fn national_at(&self, year: i32, season: usize) -> (f64, f64) {
         if let Some(r) = self
             .national
