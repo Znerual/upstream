@@ -225,7 +225,7 @@ With the store of campaigns (2026-12-28, load 17 to 30, 3 threads, an empty stor
 |---|---|---|
 | store empty, branch with the sources of main | 675 s: program of main 276 s, campaigns 36 + 232 + 128 s | 1,613 s with everything to compile (sum of two runs: 938 s, whose identity stopped at once on a fault of the new script, and the 675 s) |
 | the same head again | 3 s | 288 s |
-| the branch changes `sim/`, main in the store | 592 s: program 196 s, campaigns 43 + 244 + 106 s | not measured |
+| a branch that changes `sim/`, main in the store | 592 s: program 196 s, campaigns 43 + 244 + 106 s | not measured |
 
 Of the 232 and 244 s about 180 s are the flood record. The script before the store plays the campaigns of the branch at every gate: 173 s at the least load, median
 473 s. The states of the three campaigns equal those that the older script keeps for the same commit of main, byte by byte.
@@ -284,6 +284,9 @@ Austria from 2023 94 s; the same again for the branch, and `gate.sh warm` once m
 Together 25,800 s, or 2.4 hours with three at a time. A quarter is loading, nearly all of it the flood record, which every run computed
 for itself. For a short scenario such as `drought-2003` (23 seasons, 28 to 78 s) that is most of the time.
 
+With the store (2026-12-28, three at a time, one thread each, load 20 to 47) the 18 reference campaigns took 4,937 s and 175 s for the program the
+first time, and 2 s the second time, with equal files; the six of Austria are 13,000 s of the first run and took 1 s the second time.
+
 **Inside a campaign** (Austria to 2100, passive, seed 1, 603 seasons, wall time of the main thread, measured on 2026-12-28 with temporary clocks in
 `Campaign::advance` and `Game::advance_season` on a crowded machine, so only the shares count):
 
@@ -320,8 +323,11 @@ and the daily step 53 %. Saving takes 0.2 s and loading a save 2 s, once in a ca
   - climate: energy mix and carbon price set the emissions, and these the generated weather after the record (`climate.set_multiplier`);
   - land take and zoning change the land cover (`step_land_take`, `step_zoning`).
 
-  FEEDBACK
-  There is no campaign without them, so it is offered nowhere.
+  Measured on passive campaigns of Austria: with the economic model off instead of on, the sediment concentration of the reaches (which follows
+  their flow) is the same bit for bit up to spring 2028 and differs from summer 2028 on, the first year of the simulated economy, in 10,387 values
+  of unit and season up to 2030. Between seeds 1 and 2 nothing differs from 1950 to 1975. So parts of two runs can be equal, but that is seen
+  only after both have been played: which change of the economy leaves demand, laws and emissions alone up to which season does not follow from
+  its key. A check mode that replays everything would cost the campaign it saves. It is offered nowhere.
 - **The natural reference basin** sees no water use and would be the only part without most of these feedbacks. It runs in a second thread, and
   the main thread waits for it 6 % of the time. After the record its weather still depends on the emissions. Below the 15 % that would justify it.
 
