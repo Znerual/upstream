@@ -484,11 +484,7 @@ fn works_cost_the_freight_time_and_nothing_without_the_switch() {
     let mut rules = super::works::parse(&text.replacen("enabled = false", "enabled = true", 1))
         .unwrap()
         .unwrap();
-    for b in [
-        &mut rules.main_road,
-        &mut rules.other_road,
-        &mut rules.rail,
-    ] {
+    for b in [&mut rules.main_road, &mut rules.other_road, &mut rules.rail] {
         b.per_km.value = 0.2;
     }
     e.works = Some(rules);
@@ -499,9 +495,5 @@ fn works_cost_the_freight_time_and_nothing_without_the_switch() {
     assert!(r.works_meur > 0.0 && (sum - r.extra_meur - r.transit_meur).abs() < 1e-9);
     // In the size of the table: the payers bear what the report says.
     assert!((s.extra.iter().sum::<f64>() * 2.0 - r.works_meur).abs() < 1e-9);
-    assert!(
-        r.works
-            .windows(2)
-            .all(|w| w[0].work.meur >= w[1].work.meur)
-    );
+    assert!(r.works.windows(2).all(|w| w[0].work.meur >= w[1].work.meur));
 }

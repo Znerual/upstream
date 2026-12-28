@@ -211,7 +211,11 @@ impl WorksRules {
         season: usize,
     ) {
         let at = |k: i32| (season as i32 + k - number).rem_euclid(4) as usize;
-        let first = if works.is_none() { number - LEAD } else { number };
+        let first = if works.is_none() {
+            number - LEAD
+        } else {
+            number
+        };
         let list = works.get_or_insert_default();
         for k in first..=number {
             list.extend(self.begin(graph, main_years, seed, k, at(k)));
@@ -297,7 +301,11 @@ mod tests {
     #[test]
     fn the_sizes_have_the_medians_of_the_contracts() {
         let (_, r) = setup();
-        for (b, median) in [(&r.main_road, 2.19), (&r.rail, 1.69), (&r.other_road, 0.168)] {
+        for (b, median) in [
+            (&r.main_road, 2.19),
+            (&r.rail, 1.69),
+            (&r.other_road, 0.168),
+        ] {
             let s = &b.size.value;
             assert!((s.at(0.5) / median - 1.0).abs() < 0.01, "{}", s.at(0.5));
             assert!((s.at(0.0) / s.least - 1.0).abs() < 1e-3);

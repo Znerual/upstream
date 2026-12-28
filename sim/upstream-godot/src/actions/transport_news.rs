@@ -126,7 +126,10 @@ fn deck(mode: Mode, cause: Cause) -> &'static str {
 fn transport_cost(r: &Report) -> f64 {
     let losses = r.losses.as_ref();
     let all = losses.map_or(0.0, |l| l.causes()[economy2::shock::TRANSPORT]);
-    let slow = r.transport.as_ref().map_or(0.0, |t| t.delay_meur + t.works_meur);
+    let slow = r
+        .transport
+        .as_ref()
+        .map_or(0.0, |t| t.delay_meur + t.works_meur);
     (all - slow).max(0.0)
 }
 
