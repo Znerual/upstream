@@ -1,5 +1,7 @@
 # Flood peaks of the country model: evidence, protocol and results
 
+Round 1 (sections 1 to 8) and round 2 (sections 9 to 14) both missed their test, so the game runs without the changes.
+
 Branch `game/flood-peaks-1` from main e4f93f00 (2026-12-28). Sections 1 to 5 are the evidence note and the protocol. They were
 committed before any change to the model and before any peak skill of a gauge was computed in this round.
 
@@ -483,6 +485,64 @@ small gauges `3b7a376db7a80b18`.
 
 On the development gauges number 63 meets every limit. **Expected at the test set:** weighted to the sizes and heights of the test gauges (known from the static table), its development hit rate is
 0.49 to 0.50 and its false alarm ratio 0.46 to 0.48. The chance to pass criterion 1 is about 40 %, that of criterion 2 about 90 %.
+
+## 14. Test on the unseen gauges (once, 93 gauges, 591 floods)
+
+Freeze 937db859, then one call of the test script (2026-12-28). **Seven of nine criteria hold; the hit rate (1) and the low flow of 1993 to 2023 (5c) fail. The round fails, and the game stays as it is.**
+
+| No. | Criterion | Limit | Main | Number 63 | Result |
+|---|---|---|---|---|---|
+| 1 | hit rate | >= 0.50 | 0.379 | 0.475 | **fails** (-0.025) |
+| 2 | false alarm ratio | <= 0.50 | 0.611 | 0.483 | holds |
+| 3a | ratio of the mean annual maximum, median | 0.90 to 1.10 | 0.897 | 0.944 | holds |
+| 3b | the same, quartiles | 0.75 to 1.25 | 0.715, 1.037 | 0.780, 1.152 | holds |
+| 4 | factor of the return period, 2002 / 2005 / 2013 | <= 3 each | 1.86 / 7.05 / 2.16 | 1.70 / 2.87 / 1.73 | holds |
+| 5a | median KGE, 1963-1992 (147 gauges) | >= main - 0.019 | 0.6016 | 0.6323 | holds (+0.031) |
+| 5a | median KGE, 1993-2023 (180 gauges) | >= main - 0.019 | 0.6084 | 0.6467 | holds (+0.038) |
+| 5b | median KGE of the logarithms, 1963-1992 | >= main - 0.02 | 0.624 | 0.685 | holds |
+| 5b | the same, 1993-2023 | >= main - 0.02 | 0.628 | 0.651 | holds |
+| 5c | median error of Q95, 1963-1992 | <= main + 0.02 | 0.301 | 0.298 | holds |
+| 5c | the same, 1993-2023 | <= main + 0.02 | 0.270 | 0.360 | **fails** (+0.090) |
+| 6 | 1 and 2 not worse than main, one better | | | both better | holds |
+
+Reported, decides nothing: the limit of round 1 on the KGE (main - 0.01) would hold too, on the 93 gauges (0.663 to 0.684, 0.644 to 0.681) and on all 180. The median of the paired changes is
++0.023 and +0.020. Resampling error by river system: hit rate 0.026, false alarm ratio 0.025, gain in the hit rate 0.024 (the gain of 0.096 is four times that).
+
+| Group | Gauges | Floods | Hit rate, main to 63 | False alarms, main to 63 |
+|---|---|---|---|---|
+| below 200 km2 | 59 | 377 | 0.36 to 0.46 | 0.62 to 0.50 |
+| 200 km2 and more | 34 | 214 | 0.41 to 0.51 | 0.60 to 0.45 |
+| mean height below 600 m | 31 | 184 | 0.46 to 0.52 | 0.54 to 0.48 |
+| 600 to 1,200 m | 29 | 182 | 0.42 to 0.54 | 0.55 to 0.42 |
+| above 1,200 m | 33 | 225 | 0.28 to 0.39 | 0.72 to 0.54 |
+
+By year: 1999 0.47 to 0.33 (15 floods), 2002 0.73 to 0.84 (51), 2005 0.24 to 0.38 (21), 2013 0.74 to 0.84 (31), 2021 0.00 to 0.38 (8).
+
+**After the test** (the gauges are spent now; none of this changes the result):
+
+- **The rain sets the ceiling of the hit rate here.** A regression trained on the 180 development gauges and applied to the test gauges reaches 0.479 / 0.499 (hit / false) from rain and melt alone and
+  0.496 / 0.459 with the flows of the model added. At these gauges a limit of 0.50 is about what the corrected rain holds, whatever the model does with it.
+- 11 % of the floods have a simulated peak between 0.9 and 1.0 times the model's HQ10, a tenth one below half of it.
+- **Criterion 5c had no power on this set.** The resampling error of the difference is 0.059 against a margin of 0.02. The bias of the low flow fell (median ratio 0.90 to 1.00 in 1993 to 2023, 0.87 to
+  0.95 before), the scatter grew: the median of the paired changes of the error is +0.021 (+0.014 before). The growth sits below 600 m (0.56 to 0.63) and below 200 km2 (0.35 to 0.42);
+  at 200 km2 and more the error stays (0.18 to 0.19). So a small loss at small lowland gauges is likely, one of 0.09 is not shown. The protocol took this limit over from round 1 without a dry run; the dry
+  run covered 5a only. That was a gap of the protocol.
+- The median KGE at these gauges is 0.60 to 0.65 against 0.76 to 0.80 at the development gauges, for main as well: main's scores at its own gauges do not carry over to small unmeasured catchments.
+
+**What a third round needs.**
+
+1. **Better rain between the stations**, first of all. Candidates: hourly radar and station analyses of GeoSphere Austria for the recent years (licence, start year and `robots.txt` to be checked), and
+   the hourly station rain of eHYD. They must cover storms of the test years. Without them more fitting of the model gains little: the regression says so.
+2. **Snow and rain by height inside a unit** (bands of the snow store) instead of the widened ramp, for the high catchments; and quick runoff of a wet part of a unit for showers. Both are changes of structure.
+3. **Low flow of small lowland catchments**: percolation x 1.6 acts everywhere; its effect below 600 m needs its own look.
+4. **A new test set.** Left are gauges below 50 km2, years after 2023 (the forcing ends in 2023), and records of neighbours whose terms and `robots.txt` allow the fetch. All 273 gauges of
+   100 km2 or more used so far, and the 87 small ones, are development data now. Every criterion needs its power computed beforehand, 5c as well as 5a.
+5. Or a decision of the owner: number 63 beats main at gauges neither has seen (hits 0.38 to 0.48, false alarms 0.61 to 0.48, KGE +0.03), and misses the absolute limit of 0.50. To adopt it all the same is a
+   decision, not a passed test.
+
+**What is in the repository.** Nothing new runs: no step, switch or table was added, and the default results are those of main. The rule, its parameter values and the checksums stand in section 13. Not measured,
+because the test failed before: effects on low-flow rules, hydropower, sediment, the water fund, irrigation, campaigns, references, scenario targets, play time, saves and the weather
+generator.
 
 ## Sources
 
