@@ -148,6 +148,75 @@ power law for the damage and the maps for the zone), `flood_maps::tests::protect
 - One return period per unit: a tributary of the unit floods with the return period of the outlet peak.
 - Asset values are land-use averages; deep alpine valley floors (depths of 10 to 35 m in the maps) saturate the curves.
 
+## 8. Second round (2026-12-28): diagnosis, model of three parts, protocol
+
+### 8.1 Where the factor of twelve comes from (no fitting)
+
+Package of main 38a5afde, June 2013, million EUR at 2020 prices. Recorded 985 (866 nominal, EU Solidarity Fund). The maps
+with the FLOPROS standards give 43 on the mapped units and the power law 92 off them, 135 in all (0.14 of the record; 80 in
+December 2026 with the older flood record). Missing: 850.
+
+| Part | MEUR | Share of the missing | Evidence |
+|---|---|---|---|
+| Protection standard on the Danube | 315 | 37 % | recorded loss along the Danube 276.8 MEUR nominal (event documentation 2013, part 5, table 8-1); the maps give about nothing, because FLOPROS sets 1,000 years for the whole of Upper and Lower Austria |
+| Comparison: infrastructure off the Danube that no JRC class holds (rail, protection works, waterways, forest roads, energy) | about 194 | 23 % | the sectors of the 866 MEUR (part 1 of the documentation) |
+| Rivers below their state-wide 100 or 1,000 years, and small rivers off the Danube | about 341 | 40 % | the rest; the ministry lists 2,654 km of risk areas, 12 % without protection against even the 30-year flood |
+
+Not the cause: the **return period** (simulated 80 to 118 years on the Danube, as recorded; twice the return period gives
+3,077, half gives 0: the result hangs on a step); the **exposure** (913,000 people against 957,000); the **depth-damage
+functions**, which err the other way (54,000 to 66,000 EUR per flooded person; the undefended Danube footprint of 2013 holds
+17,174 MEUR, 5,284 in Upper Austria without the protected Machland, against 315 recorded on the whole river).
+
+A second fault concerns every event: the simulated peaks. At 190 eHYD gauges (daily means, one GEV shape) the gauges above
+the 30-year flood number, observed / simulated: 2002 36 / 33, 2005 18 / 7 (Tyrol 9 / 1), 2009 6 / 18, 2013 36 / 30.
+
+### 8.2 Data added
+
+- Protection per unit at the end of 2011: maps "bestehender Hochwasserschutz" of the areas of potential significant flood
+  risk, 22 December 2011 (BMLFUW, three sheets 1:250,000; protected to HQ30 or more along the whole area, in parts, not).
+  The lines were read from the georeferenced sheets as river km per unit (2,665 km against 2,654 published; 316 km without
+  protection against 311). Protected share = whole + half of "in parts"; 1 in a unit without a risk area. No licence is
+  stated; only a share per unit would ship.
+- People in the red and yellow torrent zones of the hazard zone plans (WLV_GZP, 51,866 zones, 307,000 people; "no conditions
+  apply", CREDITS flag 27), and the event cadastre of the control service (rate of events by return period, 8,190 events).
+- Torrent damage by year and Land 1972 to 2004 (Oberndorfer et al. 2007 in WIFO 2009, quoted): 33 MEUR a year at 2020
+  prices, 127 in 2002. Torrents are about 3 % of the loss of 2002.
+
+### 8.3 Model (form 4)
+
+With `W` the real GDP over that of 2010, `T` the return period of the unit's peak, `P` its people and `F(T; S) =
+Phi(ln(T / S) / sigma)`:
+
+- River: `kappa W D_JRC(T) [ (1 - c) F(T; S0) + c F(T; S) ]`, `c` the protected share of 2011 times a line from `r` (1950) to
+  1 (2011); Vienna 10,000 years from 1988, Machland `c = 0` until 2011.
+- Small rivers: `w W P F(T'; S0) (T' / 100)^b`, `T'` capped at 1,000 years.
+- Torrents: `520 EUR W P_zone g(T') (T' / 100)^1.2`, `g` the event rate of the cadastre over that at 70 years and more.
+
+`T'` is the unit's own return period up to 500 km2 upstream, else the mean of the three nearest such units. Play-time cost: a
+handful of operations per unit and season, no new state.
+
+### 8.4 Protocol (committed before any held-out figure was read)
+
+- **Order, as it was.** Four model forms were fitted on the open events before this protocol was committed; the task asked for
+  the protocol first. The held-out figures were collected by a separate agent into sealed files and were not read. Known of
+  them: which totals exist, their sources and coverage, the dates, the simulated and gauged return periods, and the general
+  knowledge that all were notable floods. 2002, 2005 and 2013 had been compared with both older models before.
+- **Fit**: 1966, 2002, 2005, 2009, 2013 (totals; states of 2002 and 2005; the Danube part of 2013), with the return periods
+  corrected at the gauges, so that errors of the hydrology do not enter the parameters; torrents on the yearly series
+  without the years of held-out events. Forms: 1 (river and torrent zones), 2 (threshold and severity), 3 (own level for the
+  Danube, no gain, dropped), 4 (above). Forms 1 to 3 were fitted on simulated return periods.
+- **Held out, tested once**: 1965, 1975, 1991, 1997, 1999, 2006, 2016, 2018, 2021, 2023. Not testable: 1954 and 1959 (no total
+  published), 2024 (the forcing ends in 2023). The total of 2018 includes storm damage; it stays in.
+- **Record**: the total accepted for the EU Solidarity Fund, else a government total, else HANZE v3.1 (doi
+  10.5281/zenodo.25014146, CC BY 4.0); GDP deflator AMECO to 2020 prices; months of the HANZE dates.
+- **Criteria**, with the peaks the game simulates (this mode alone decides), each also better than the power law:
+  (1) at least 8 of the 10 events within a factor of 2; (2) none off by more than a factor of 4; (3) rank of the states: mean
+  Spearman correlation of at least 0.5 over 1965 (three Laender, statements in the Nationalrat) and 2016, 2018, 2021, 2023
+  (nine Laender, payments of the Katastrophenfonds in the year and the next, all natural hazards); (4) the sum over all
+  events of 1951 to 2023 with a published total within 30 % of the recorded sum.
+- **Second mode, decides nothing**: the same with the return periods corrected at the gauges. It separates the damage step
+  from the hydrology.
+
 ## Sources
 
 - Dottori, F., Alfieri, L., Bianchi, A., Skoien, J., Salamon, P. (2022): A new dataset of river flood hazard maps for
