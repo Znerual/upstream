@@ -21,7 +21,7 @@ extends Node3D
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
 ##                          law_health, law_land, law_buildings, law_energy, law_food and law_transport: the law window at its Public health,
 ##                          Land, fields and roads, Towns and buildings, Energy and hydropower, Food and trade or Public transport section; energy, food: the
-##                          Energy and Food windows); economy: the Economy window (only with the economic model on)
+##                          Energy and Food windows; energy_map: the balance of the federal states on the map); economy: the Economy window (only with the economic model on)
 ##                          diplomacy, politics: the windows of these names;
 ##                          why, why:<id>[>id...]: the chain of causes, its questions or a trail of pages (explain.gd);
 ##                          balance[:country|above:N|unit:N][,year][,m3]: the water balance (water_balance.gd);
@@ -658,7 +658,7 @@ func _build_actions() -> void:
 	# Energy: plant symbols of the Hydropower view and the Energy window.
 	var energy = Energy.new()
 	add_child(energy)
-	energy.setup(sim, actions.api, views)
+	energy.setup(sim, actions.api, views, layout)
 	action_panels.energy_panel = energy
 	# Food and virtual water: the Food window.
 	action_panels.food_panel = Food.new(actions.api)
@@ -1256,6 +1256,8 @@ func _screenshot_actions() -> void:
 		for i in 3:
 			await get_tree().process_frame
 		scroll.ensure_control_visible(scroll.find_child("AskAdvisors", true, false))
+	elif panel == "energy_map":
+		action_panels.energy_panel.regions.show_map()
 	elif panel == "law_health":
 		action_panels.show_law_health()
 	elif panel == "law_land":

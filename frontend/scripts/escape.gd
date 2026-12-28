@@ -46,4 +46,8 @@ func close_top() -> bool:
 	if main.economy != null and main.economy.map_shows != "":
 		main.economy.clear_map()
 		return true
+	var energy = main.action_panels.energy_panel if main.action_panels != null else null
+	if energy != null and energy.regions.map_on:
+		energy.regions.clear_map()
+		return true
 	return false
