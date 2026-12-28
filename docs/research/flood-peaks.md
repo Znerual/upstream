@@ -286,6 +286,81 @@ bit) and `country run --unit-days-out`. An adoption would still need the exponen
 pipeline, a new fit of the weather generator, the effects on low flows, hydropower, sediment, the water fund and the campaigns, and a rule for old saves. None of
 these was measured, because the test failed before.
 
+# Round 2
+
+Branch `game/flood-peaks-2` from main 41dd2d90 (2026-12-28). Sections 9 to 11 were committed before any fit of this round and before any model
+output at the new gauges was read. The 103 held-out gauges of round 1 are spent: all 180 gauges of round 1 are now development gauges.
+
+## 9. New unseen test set
+
+**Where it comes from.** The country validation places a gauge on the outlet of a unit and drops it when the two areas differ by more than 20 %. 151 gauges of
+eHYD with 100 km2 or more were dropped for that reason, most of them with 40 to 63 years of record, and gauges below 100 km2 were never read. No calibration, choice of
+sets, factor or test has used them. The flow inside a unit follows from the outflows of the units: the units that drain through the gauge, plus the
+gauge's share (by area) of what its own unit adds. At 172 of the 180 development gauges this gives the scores of the unit outlets (hit rate 0.427 against
+0.429, ratio of the maxima 0.91 and 0.91, median KGE 0.785 / 0.763 against 0.767 / 0.758).
+
+**Rules**, set from static data, the record and the rain of main. In the set are gauges with 100 km2 or more and 25 complete years in 1961 to 2023 (as in
+round 1) whose river lies on the grid with their area within 10 %. Out are: gauges that `country.toml` excludes or skips (15), gauges of donor
+catchments (2), gauges that share more than 80 % of their catchment with a spent gauge (2) or with a longer record of the set, headwater gauges with less than a quarter
+of their unit, and gauges whose recorded runoff differs by more than a factor of 1.6 from a regression on rain and height fitted to the spent gauges
+(water passes beside them or is led in; 9 with 100 km2 or more).
+
+| Set | Gauges | River systems | Floods above HQ10 | Used for |
+|---|---|---|---|---|
+| **Test set**, 100 km2 or more | 93 (4,951 gauge-years) | 51, of which 21 have no spent gauge | 591 in 180 storms; 159 above HQ30, 38 above HQ100 | criteria 1 to 4, 5b, 5c, 6 |
+| **Small gauges**, 50 to 100 km2, same rules | 87 | 48 (73 with the test set) | not counted in | criterion 5a only, with the test set |
+
+Test set by size: 40 gauges below 150 km2, 50 to 1,000 km2, 3 above; by mean height 31 below 600 m, 29 to 1,200 m, 33 above. 41 share less than a tenth of their catchment
+with a spent gauge, 34 up to half, 18 up to 80 %. Recorded floods 1999 15, 2002 51, 2005 21, 2013 31, 2021 8.
+
+- **What is not independent.** The storms are those of round 1, seen at other gauges, and part of the gauges lie on rivers with a spent gauge. The test asks
+  whether the model finds floods at unmeasured places, not in unseen years.
+- **It is harder than the test of round 1.** Half of its gauges are smaller than 200 km2, where the hit rate of main was 0.31 on the development gauges of round
+  1 (0.43 over all). Criteria 1 and 2 keep their limits all the same.
+- **Not used.** Bavarian gauges (GKD): the licence is CC BY 4.0, but `https://www.gkd.bayern.de/robots.txt` (April 2026) disallows `/de/downloadcenter/enqueue_download` and
+  `/de/downloadcenter/download`, the only way to the full records (read 2026-12-28). The Bavarian records already on disk came through that path, so they stay out of the test as
+  well. Years after 2023: the forcing ends in 2023, and the gain would be one great storm (September 2024). They are left for a later round, with the gauges below 50 km2.
+- Source of all records: eHYD, bundle `owf` (`https://ehyd.gv.at/services/AreaSelection/download?cat=owf&reg=10`), CC BY 4.0, as in round 1; no `robots.txt` (404). Nothing of it is committed.
+
+Test set (HZB): 200048 200212 200261 201251 201335 201558 201566 201574 201624 201848 201921 201939 202036 203224 203265 203364 203455 203463 203554 203711 203760 203828 204057 204610 204719 204875 204925 205013 205054 205179 205393 205419 205518 205658 205740 205799 205823 205898 206169 206326 206383 206573 206581 207613 207696 207738 207795 207803 207811 208017 208579 208702 209338 209551 209734 209759 210039 210062 210237 210252 210328 210815 210856 211193 211268 211276 211441 211458 211474 211508 211649 211698 211706 211730 211797 211854 212027 212043 212183 212431 212522 212613 212928 213025 213116 213124 213181 213199 213256 213405 213454 213538 215640.
+
+Small gauges (HZB): 200105 200204 200311 200378 200451 200501 200592 201053 201152 201582 201640 201657 201665 201897 202101 202218 202226 203034 203083 203133 203315 203547 203810 203851 203919 204008 204545 204586 204701 204735 204784 204834 204974 205377 205401 205534 205732 205815 205856 205948 205997 206656 206763 206805 206813 206854 207746 207860 207951 207977 208108 208272 208694 208736 208819 209197 209247 209445 209478 209486 209510 209536 209569 210203 210245 210484 210625 210880 210955 210963 211383 211391 211631 211664 211813 211862 211888 211896 211953 212076 212217 212381 212704 213207 213314 213330 230300.
+
+## 10. Criteria of round 2
+
+Criteria 1 to 4, 5b, 5c and 6 are those of section 4, word for word, on the test set. "Main" is the model of main 41dd2d90.
+
+**5a, new margin.** In both periods the median KGE of the test set and the small gauges together (147 gauges in 1963 to 1992, 180 in 1993 to 2023, each with 3,650 days or more) must be
+at least that of main **- 0.019**.
+
+The margin comes from a dry run on the development gauges below 2,000 km2 (141 gauges, 55 systems): 6,000 sets of the planned size, drawn by river system, for forms of
+round 1 against main. "Equal" shifts the changes so that their mean is zero, "worse" lowers one of the two periods by 0.03.
+
+| Form of round 1 | Resampling error, 1963-92 / 1993-2023 | Equal form passes both periods | Form worse by 0.03 fails, first / second period |
+|---|---|---|---|
+| 54 (`b7_a`) | 0.009 / 0.013 | 0.91 | 0.91 / 0.83 |
+| 47 (`b5_e`) | 0.008 / 0.011 | 0.96 | 0.92 / 0.87 |
+| 50 (`b6_b`) | 0.008 / 0.012 | 0.94 | 0.92 / 0.84 |
+| 40 (`b4_c`) | 0.012 / 0.013 | 0.89 | 0.82 / 0.83 |
+| 7 (`oi_nl`) | 0.008 / 0.014 | 0.93 | 0.93 / 0.72 |
+| 27 (`b3_b`) | 0.015 / 0.020 | 0.74 | 0.81 / 0.73 |
+
+- With the test set alone (93 gauges) no margin reaches both 90 % and 80 % (form 54: a margin of 0.0265 for the first, which leaves 0.54 for the second). This is why the small gauges
+  join for this criterion. With them the aim is met for forms near number 54, not for every form: a form that changes single gauges as much as number 27 has less power.
+- The dry run has no gauges below 100 km2. If the small gauges scatter more, the power is lower than stated.
+- A paired statistic (median of the changes per gauge) would have more power, but it asks something else than criterion 5a, so it is reported and does not
+  decide. The limit of round 1 (main - 0.01, on the 93 gauges) is reported too and does not decide.
+
+## 11. Rules of round 2
+
+- Choices use the 180 development gauges. A form with sets or factors fitted again is compared by its scores at gauges left out of the fit (five folds by
+  river system), because a fit sees its own gauges.
+- The rule is countrywide. The step `sets` gives each unit a set and a factor from the gauges around it in 1963 to 1992, as in main; nothing else
+  is set per gauge, and nothing per event. It sees none of the gauges of section 9.
+- One form is frozen by a commit. The test runs once after it: one call prints main and the frozen form at the new gauges. **The protocol does not change after the
+  freeze**, and no second form is scored on these gauges.
+- All criteria must hold. If one fails, the game stays as it is.
+
 ## Sources
 
 Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional
