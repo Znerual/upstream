@@ -433,6 +433,13 @@ pub fn export_landscape(
         if present(&scale) {
             write(&dir.join("unit_scale.csv"), &read(&scale)?)?;
         }
+        // Sub-regions of the limits by groundwater level, read by `export_well_limits`.
+        let zones = catchment
+            .join("irrigation")
+            .join(crate::landscape::LEVEL_ZONES);
+        if present(&zones) {
+            write(&dir.join(crate::landscape::LEVEL_ZONES), &read(&zones)?)?;
+        }
         parts.push("irrigation".into());
     }
 

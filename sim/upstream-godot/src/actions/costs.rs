@@ -394,6 +394,9 @@ impl Campaign {
         CostDrivers {
             works_added_m3d: own_works(&self.works_added_m3d),
             works_grown_m3d: own_works(&self.model.works_grown_m3d),
+            surface_treatment_usd: own_works(
+                &nodes.iter().map(|n| n.surface_cost_usd).collect::<Vec<_>>(),
+            ),
             supply_connected: connected * k,
             sewer_connected: people * sewer * k,
             stations: self.station_counts(game),

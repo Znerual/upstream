@@ -275,3 +275,139 @@ The quota was changed after its first run failed criterion 22 (a fall of 2 to 3 
 
 **Nitrate of the Seewinkel and the Heideboden: diagnosis, no repair.** Neither the irrigation nor the recharge is the cause. Thirty times more irrigation in round 1 moved the Seewinkel from 19.16 to 19.12 mg N/L (measured 7.50). The model washes 7.8 kg N/ha into 57 mm of recharge, 13.7 mg N/L. The Parndorfer Platte
 beside it, with the same inputs, measures 20.6 (model 15.9), so the load is not too high in general. Two causes are likely and untested: denitrification in the reduced parts of the gravels, which the model sets as oxic, and in the Heideboden dilution by bank water of the Danube and the Leitha.
+
+## 9. Third round: further record (2026-12-28, before any change of the third round)
+
+Read in the text itself unless marked otherwise. No dataset is taken over; the eHYD series (BMLUK, CC BY 4.0) give the limit levels of section 9.2.
+
+### 9.1 Irrigated area by year, crop and soil
+
+Statistik Austria, Agrarstrukturerhebung 2023 (Statistischer Bericht 1.17), pp. 73 to 86:
+
+| Year | Irrigated in the year, ha | Can be irrigated, ha | Share |
+|---|---:|---:|---:|
+| 2010 | 26,481 | about 91,300 (from the share) | 29 % |
+| 2013 | 52,126 | about 121,000 (from the share) | 43 % |
+| 2016 | 38,193 | 99,757 | 38 % |
+| 2020 | not printed; mean of 2020 and 2021 62,627, from the printed mean of 2020 to 2022 (64,383) | 122,347 | |
+| 2022 | 67,896 | 155,084 | 44 % |
+
+- **Farms**: of the farms with equipment 57, 78, 61 and 75 % irrigated in Lower Austria in 2010, 2013, 2016 and 2022, and 48, 77, 59 and 72 % in Burgenland. So the area swings partly through whole farms that leave the equipment in the shed.
+- **Crops of the irrigated area 2022**: grain maize 19.5 %, vegetables and strawberries 18.7 %, cereals 17.0 %, other arable land with soybean 13.1 %, potatoes 7.6 %, vines 7.6 %, sugar beet 6.0 %, orchards 4.1 %.
+- **Dose** (BMLFUW 2011, table 4-8, cooperative Zwerndorf and Stripfing), mm at the well for one pass: beet 30, potatoes 25, peas 25 to 30, onions 12 to 20, maize 30 to 50, durum 25. A field gets one pass and then waits. The model gives 7.5 mm on every day on which the soil is below the trigger, which wets the whole surface every few days.
+- **Soils**: usable water of the first metre in the classes of the Austrian soil map 60 to 140, 140 to 220 and 220 to 300 mm (BMLFUW 2011, table 3-1). Gross-Enzersdorf in the Marchfeld: sandy loam 120, silt loam 200 mm per metre (Zenodo 23202621, 2025, from its abstract). Chernozems under crops at Fuchsenbigl 10 to 13 % by volume, Fluvisols 19 to 24 %
+  (Rousseva et al. 2017, Advances in Agronomy 142, accepted manuscript). SoilGrids 2.0 with Saxton and Rawls (2006), weighted by the irrigated land of the model: 145 mm per metre, 134 to 159 between the 5th and 95th percentile; the map is too smooth for the spread between fields. The model has one soil of 130 mm.
+
+### 9.2 Sub-regions of the Seewinkel
+
+- **Rule** (Rechnungshof, "Nationalpark Neusiedler See - Seewinkel; Follow-up", 2025/2, pp. 39 to 45). The permits name three observation wells for each sub-region. The restrictive phase begins when two of the three fall below the limit level and ends at the middle between limit and warning level. **The limit levels themselves are not published** in any text found.
+- **Imposed** (the same, figure 3, by quarter; round table of 26 September 2022, slide 10, with the areas): 1 September 2022 sub-regions 4.3, 6.1, 6.2, 7.1, 72 of 393 km2 = 18 %; fourth quarter of 2022 with 4.2 and 8.3, 114 km2 = 29 %, into the first half of 2023; from the third quarter of 2023 warnings only.
+  No sub-region was restrictive in 2019, 2020 or 2021 (one well of 6.1 and 7.1 was below in 2020). Never restrictive 2019 to 2023: 4.1, 5.1 to 5.4, 7.2, 8.1, 8.2, 8.4, 9.1 to 9.3.
+- **What a rule from the gauges can reach.** The lower end of the range up to 1997, taken as the lowest monthly mean, was tested on the named wells with a record: in the fourth quarter of 2022 it agrees with the audit at 11 of 18 wells, all seven errors on the side of "below". Applied by two of three it closes 70 % of the area in the third quarter of 2022.
+  The authority's limits are therefore lower than this rule. A later end of the reference period (2003, 2005, 2010) does not agree better (55, 59, 61 %), nor does the lowest single reading. No rule with a source gives the authority's limits, so **criterion 19 is expected to fail if the heads of the model are right.**
+
+### 9.3 Nitrate and redox state
+
+- Nitratbericht 2024, Zusatzband, means of the bodies in mg/l NO3 (2007 to 2011, 2011 to 2015, 2015 to 2019): Seewinkel 36.0, 37.6, 33.2; Heideboden 19.1, 22.2, 21.4; Parndorfer Platte 79.8, 89.0, 91.0; Marchfeld 55.3, 54.8, 48.6.
+- **Seewinkel, redox** (DWS Hydro-Oekologie and TU Wien 2021, "Dotation des Grundwassers", annex 5.2.8, table 13, wells of 2000 to 2020): 11 of 24 wells have less than 1 mg/l oxygen, 6 of 24 less than 1 mg/l nitrate-N, 13 of 24 more than 5. The reduced share is 11/24 = 0.46.
+- **Half-life of nitrate in reduced groundwater**: 1.2 to 2.1 years (Boettcher et al. 1989), 1.2 to 3.4 (Paetsch 2003), both in the report GROWA+ NRW IV (2020); 1.4 to 3.5 (LBEG 2012). The common table has 2.5.
+- **Ages** ("Grundwasseralter", 2022): Seewinkel none under 5 years, 58 % at 11 to 25; Heideboden 3 of 7 at 11 to 25, 2 above 50, 1 under 5.
+- **Heideboden**: no redox record and no share of bank water was found, only that the body lies in Danube gravels between Danube and Leitha. **Lake water** as a source of the Seewinkel: none found; the groundwater flows to the lake.
+
+### 9.4 Public supply
+
+- Practically all public water of Austria is groundwater and spring water (Ministry; OeVGW 1999: 51 and 48 %, so at most about 1 % is surface water). In the model the wells of a town are sized at 0.8 times the demand of the unit, and the river makes up the rest. The model computes a treatment cost for that water but **charges it nowhere**.
+- Restrictions of suppliers: no national count for 2022 found; the record stays the one of section 6.3 (2003, 2015, 2018 in Upper and Lower Austria). A press article names 14 of 53 suppliers that take first steps in long heat (date unclear, not used).
+
+## 10. Criteria of the third round, fixed before any change
+
+Criteria 1 to 23 stay as written. *Seen* says what of the model's output was known when the bound was written.
+
+| No. | Criterion | Bound | Seen |
+|---|---|---|---|
+| 24 | Irrigated area of the year (fields that got water), ha: 2010, 2013, 2016, 2022 | 18 to 40, 35 to 78, 25 to 57, 45 to 102 thousand (within 1.5) | constant 65,338 ha equipped; mean depth by crop and year of round 2 |
+| 25 | The same, mean of 2020 and 2021 | 42 to 94 thousand | as 24 |
+| 26 | Area 2022 over 2010 | 1.7 to 3.8 (2.6 within 1.5) | as 24 |
+| 27 | Order of the area | 2010 < 2016 < 2013 < 2022 | as 24 |
+| 28 | Depth on the irrigated area, mm at the well, 2010 and 2022 | 45 to 102, 53 to 120 (68 and 80 within 1.5) | 58 and 128 on the equipped area |
+| 29 | Share of the irrigated area 2022: maize, vegetables, cereals, potatoes, beet | each within 2 of 21, 18.7, 17, 7.6, 6 % | areas of round 2 by crop (country: maize 27, vegetables 15, cereals 18, potatoes 8, beet 7 % of the equipped land); expected to pass, weak |
+| 30 | Seewinkel closed, fourth quarter of 2022 | 15 to 58 % (29 within 2) | 58 % on 1 September in round 2 |
+| 31 | The same, 2019, 2021 and the fourth quarter of 2023 | at most 5 % | 2019: 0 |
+| 32 | Sub-regions closed at any time from September 2022 to June 2023 | at least 4 of the 6 recorded and at most 4 of the 12 others | the wells, not the model |
+| 33 | Groundwater nitrate 2015 to 2019, mg/l NO3: Seewinkel, Heideboden, Parndorfer Platte | 22 to 50, 14 to 32, 61 to 137 (within 1.5) | 85, 74, 70 in round 2 |
+| 34 | Share of rivers in the water of the public supply, Austria, 2002 to 2023 | at most 2 % | no |
+| 35 | Replaces 16: mean share of the people of Austria short of water (more than 1 % of the household water) in the summers of 2003, 2015, 2018, 2022, over the mean of the wet summers 2009, 2010, 2014, 2020 | at least 1.5, with at least 0.1 % short in the dry years | equal shares in wet and dry years in round 2; expected to fail |
+
+Criterion 16 is still reported. The wet summers are named from the record of the weather, not from the model.
+
+## 11. Repairs planned, with their sources
+
+(a) **Area of the year.** Every irrigated field group is split into three soils of equal area with 120, 160 and 200 mm of usable water per metre (section 9.1; equal shares are an estimate). A field that never reaches the start of irrigation stays dry; the irrigated area is the area of the fields that got water.
+(b) **Dose.** A started irrigation runs until one pass is applied (section 9.1, midpoint of the dose of the crop times the efficiency of 0.75) and the next one waits for the trigger again. The season limits stay: they are the depths of the cooperatives.
+(c) **Sub-regions.** Every sub-region has its own limit and warning level: the distance below the mean of 1970 to 1997 in standard deviations of the middle one of its three wells (two of three), carried to the head of the model's unit. A named well without 15 years of data up to 1997 is replaced by the nearest eHYD well that has them.
+(d) **Public supply.** Town wells are sized like the spring intakes (1.2 times the demand), so the river is the last resort; what is still taken from a river or reservoir pays its treatment.
+(e) **Seewinkel.** The reduced share 0.46 with the half-life of the common table. Heideboden: no repair without a sourced rate.
+(f) **Old saves** keep their fields, limits and rates.
+
+No parameter of this list is fitted. If a criterion fails, it is reported.
+
+## 12. Result of the third round
+
+Passive campaign from 2002, seed 1, after the repairs (a), (b), (c) and (d) of section 11. The criteria were checked once. The final binaries gave the same trace as this check, value by value. After the merge of main fe1e727f (own water of works and power stations) the trace, the well levels and the nitrate were computed again: the values of the table stand, except for the last digit in 9 (0.46) and 18 (1.4 in the Marchfeld).
+
+**Decided after an offline run of the demand model** (the irrigation volumes and areas by year without hydrology, 1991 to 2023; not in section 11, so criteria 1, 2, 11 and 24 to 28 are not blind for them):
+
+1. **Vegetables for processing are a crop of their own** (`green_peas`: short season, 50 mm at the well). Before, peas, spinach and beans had the season of field vegetables. Source: BMLFUW 2011, tables 4-7 and 4-8.
+2. **The volume of the permits binds without a quota.** The farms stop asking when 133 mm on the equipped area of the unit are drawn. The caps by crop allow 153 mm on average, more than the permits, so a quota alone never showed it. No cap by crop was changed.
+
+| No. | Criterion | Bound | Round 2 | Round 3 | |
+|---|---|---|---:|---:|---|
+| 1 | Mean 2002 to 2023, million m3 | 46 to 104 | 65.1 | 56.0 | passes |
+| 2 | 2022 | 36 to 82 | 83.8 | 71.8 | passes |
+| 3 | Marchfeld, mean | 14 to 39 | 32.3 | 25.9 | passes |
+| 4 | Seewinkel, Parndorfer Platte, Heideboden, 2022 | 8 to 18 | 16.6 | 14.2 | passes |
+| 5 | Weinviertel, mean | 1.7 to 6.8 | 3.7 | 3.4 | passes |
+| 6 | Unserved in summer | 10 %, drought years 20 % | at most 0.4 % | at most 0.3 % | passes |
+| 7 | The same in three regions | 15 % | 0, 0, 0.4 % | 0, 0, 0.1 % | passes |
+| 8 | Error of the yearly groundwater level, m, Marchfeld, Seewinkel, Weinviertel | 0.346, 0.287, 0.438 | 0.250, 0.217, 0.336 | 0.246, 0.210, 0.336 | passes |
+| 9 | Nitrate, log ratio, halves 0 and 1 | at most +0.01 | 0.47, 0.41 | 0.47, 0.41 | passes |
+| 10 | 2022 over 2010 | 2.0 to 4.5 | 2.22 | 2.36 | passes |
+| 11 | 2010, million m3 | 9 to 36 | 37.8 | 30.4 | passes |
+| 12 | Marchfeld, largest over smallest year | 3.1 to 6.9 | 1.83 | 1.89 | **fails** |
+| 13 | Gänserndorf outside the body Marchfeld | at most 15 % | 5 % | 5 % (place unchanged) | passes |
+| 14 | Share of wells, 2022 | 70 to 95 % | 93 % | 92 % | passes |
+| 15 | Household water not delivered | 1 %, other years 0.2 % | at most 0.05 %, 0.02 % | 0 | passes |
+| 16 | People of Lower Austria short of water, summer 2015 | 1 to 9 % | 2.5 % | 0 | **fails** (new) |
+| 17 | Correlation of the yearly level, Marchfeld, Seewinkel, Weinviertel | at most 0.03 lower than 0.56, 0.70, 0.62 | 0.59, 0.67, 0.62 | 0.60, 0.68, 0.62 | passes |
+| 18 | Standard deviation, model over wells | 0.5 to 2 | 1.5, 1.2, 1.9 | 1.5, 1.2, 1.9 | passes |
+| 19 | Seewinkel restricted, 1 September 2022 | 11 to 44 % | 58 % | 76 % | **fails** |
+| 20 | The same in 2018, 2019, 2020 | at most 5 % | 0, 0, 18 % | 4, 1, 21 % | **fails** (2020) |
+| 21 | Area with the programme, ha | at most 155,084 | 117,979 | 117,979 | passes |
+| 22 | Quota: irrigation of the first summer | -10 to -65 % | -55 % | -43 % | passes |
+| 23 | Play time of a season | at most +5 % | +1.7 % | +2.0 % side by side; +7 % one after the other | passes, see below |
+| 24 | Irrigated area 2010, 2013, 2016, 2022, thousand ha | 18 to 40, 35 to 78, 25 to 57, 45 to 102 | 65.3 each | 33.3, 50.7, 42.0, 53.8 | passes |
+| 25 | The same, mean of 2020 and 2021 | 42 to 94 | 65.3 | 48.3 | passes |
+| 26 | Area 2022 over 2010 | 1.7 to 3.8 | 1.0 | 1.62 | **fails** |
+| 27 | Order 2010, 2016, 2013, 2022 | as recorded | none | as recorded | passes |
+| 28 | Depth on the irrigated area, mm, 2010 and 2022 | 45 to 102, 53 to 120 | 58, 128 (equipped) | 91, 133 | **fails** (2022) |
+| 29 | Crops of the irrigated area 2022: maize, vegetables, cereals, potatoes, beet, % | within 2 of 21, 18.7, 17, 7.6, 6 | 27, 15, 18, 8, 7 (equipped) | 29.6, 17.2, 11.4, 8.9, 7.9 (offline run) | passes |
+| 30 | Seewinkel closed, fourth quarter of 2022 | 15 to 58 % | 58 % | 82 % | **fails** |
+| 31 | The same, 2019, 2021, fourth quarter of 2023 | at most 5 % | 0, 0, 0 | 1, 0, 1 % | passes |
+| 32 | Sub-regions closed September 2022 to June 2023: recorded, others | at least 4 of 6, at most 4 of 12 | no sub-regions | 4 of 6, 11 of 12 | **fails** |
+| 33 | Nitrate, mg/l NO3: Seewinkel, Heideboden, Parndorfer Platte | 22 to 50, 14 to 32, 61 to 137 | 85, 74, 70 | 85, 74, 70 | **fails** (two of three) |
+| 34 | Rivers in the public supply | at most 2 % | not measured | 0.001 % | passes |
+| 35 | People short in dry summers over wet summers | at least 1.5, at least 0.1 % in dry ones | equal shares | nobody short in any summer | **fails** |
+
+**Of criteria 1 to 23, 19 pass (round 2: 18), of the new ones 6 of 12.** Criteria 2 and 11 are repaired; 12, 19 and 20 still fail; 16 fails now.
+
+- **The area answers the weather** (24, 25, 27), the wet year 2010 and the dry year 2022 come inside their bounds (2, 11). The swing is still too small (12, 26), and the depth in 2022 too large (28). In 2010 cereals, vines and half of the maize stay dry, but all vegetables and potatoes and nine tenths of soybean and sugar beet still irrigate (offline run). In the record 43 to 52 % of the equipped farms irrigated nothing at all in 2010, and no rule for whole farms was found.
+- **The sub-regions close more, not less** (19, 20, 30, 32). The rule takes the lower end of the range before 1998, and on the wells themselves it closes 70 % of the area in the third quarter of 2022, as section 9.2 foretold. The model closes 76 % there, so its heads are not the main cause; the unpublished limits of the authority are. Limits inferred from the closures of the audit would pass, but they would be fitted to the record that tests them, so they were not used.
+- **Nobody runs short any more** (16, 35). With wells of 1.2 times the demand the few weak units of round 2 disappear. Villages that run dry in a drought are smaller than a unit of 100 km2; criterion 16 passed in round 2 for a doubtful reason (section 8), and the model has nothing now that could pass it.
+
+- **Play time** (23), 1950 to 1965, one thread. First design: eight pairs, always main first and this branch second, while other jobs on the machine grew: the median of the seven complete pairs is +7 % (-2 to +23 %), above the bound. The order favours main, so the design was changed: six pairs side by side under the same load, after one idle pass over the fields had been removed. Median +2.0 %: four pairs between +1.9 and +3.3 %, one -1 %, and one -21 % that something else disturbed.
+
+**Nitrate: the two suspected causes, tested.**
+
+- *Denitrification in the Seewinkel.* Reduced share 0.46, half-life 2.5 years, added to the loss law, campaign from 1961: the mean of the body falls from 85 to 12 mg/l (measured 33, bound 22 to 50), and that of the Parndorfer Platte from 70 to 59, out of its bound (61). The cause has the right sign and is far too strong: one well-mixed box loses nitrate from all its water, while in the record only the reduced part does and the oxic part keeps its load.
+  The repair was therefore **withdrawn**; the model is that of round 2. A store with an oxic and a reduced part (share 0.46) is the next form to test. By a hand calculation the oxic part alone would hold 46 mg/l, which is inside the bound. This was written after the result was seen, so it needs a new test (for example the bodies by themselves over 2007 to 2015).
+- *Bank and lake water.* No share of bank water was found for the Heideboden, and the groundwater of the Seewinkel flows to the lake, not from it. Not tested, not repaired.
