@@ -1862,3 +1862,13 @@ Railways and state roads are not tested now. The core data to 2026 are spent for
 Why: the contract that decided section 27 (2,414 MEUR) runs for 28 years, which is 85 MEUR a year. Of 1,230 ÖBB contracts with an end 93 run for more than four years. Power for one year of 160 new contracts, drawn from the 1,277 read: without point 3 a true law passes the limit of a factor of 2 in 79 % only, and one three times too dear in 12 %; with it 100 % and 1.5 %. The spreading in point 2 is not in these numbers.
 
 What the owner would have to obtain stays as in section 27: core data of the state road departments (ogd.ankoe.at, by hand), and speeds or lost time at works from ASFINAG and ÖBB. The records of 2027 of ASFINAG and ÖBB need no action.
+
+### Frozen before the count
+
+Written on 2026-12-28, after the notices were stored and before any call was opened or the families were counted. Terms read first: robots.txt of ted.europa.eu allows the pages of notices, and its legal notice allows procurement notices to be reused, also commercially.
+
+- **Stored unseen:** 930 calls (2016 three, 2017 to 2023 the rest); none missing. Only number, form and procedure number were seen. The search interface holds hardly any call of 2016, so the population begins in practice with 2017.
+- **Read notices for the comparison:** 3,313 award notices of 2016 to 2026 in full text, the tables of 2006 to 2023, the 889 calls of section 27 with a title, and the Commission's table of calls of 2017 to 2023 (CC BY 4.0) with the number of the later award.
+- **The parser** of the notices was developed on the read award notices only. Buyer and vocabulary agree with the Commission's table for all of the 2,555 notices in both, except eight joint procurements where the order of the buyers differs. On these read notices the frozen script finds 226 motorway families, 98.7 % with the right buyer. That is no evidence for the rule, because these notices were read before.
+- **A family of several calls** is judged by its first call.
+- **Checksums (SHA-256, first 12 digits):** parser `f059fd417ce3`, count `3522da5416e2`, test `0eaf446efa01`, judge `a270455aedf0`, list of calls `acb7d111a312`, table of later awards `85de9c3037aa`.
