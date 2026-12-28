@@ -23,7 +23,6 @@ pub mod rules;
 mod tests;
 pub mod view;
 pub mod winter;
-pub mod works;
 
 use std::path::Path;
 

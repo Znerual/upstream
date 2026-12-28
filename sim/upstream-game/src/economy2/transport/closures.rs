@@ -331,7 +331,7 @@ impl SnowSum {
 /// Closed links and what is needed to draw the next ones; part of a save.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ClosureState {
-    pub(super) seed: u64,
+    seed: u64,
     pub closures: Vec<Closure>,
     /// Absent from a save without any, as the condition: older saves read the same.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -339,9 +339,6 @@ pub struct ClosureState {
     /// Condition by link, 1 good to 0 worn out; empty: all good. For the model of the maintenance.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub condition: Vec<f64>,
-    /// Renewal works that run (`works.rs`); absent without their switch.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub works: Option<Vec<super::works::Work>>,
 }
 
 /// A set of closed links and the share of every week that it holds.

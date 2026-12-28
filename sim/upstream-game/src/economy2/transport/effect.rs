@@ -12,8 +12,6 @@
 //! - **Lower capacity.** It costs time only where cars and passenger trains fill the line. The capacity of the lines and the law of the time
 //!   by load belong to the model of the passenger travel; it hands over a [`Crowding`]. Without one a lower capacity costs nothing.
 //!
-//! - **Works.** At a site of renewal works ([`super::works`]) the freight loses time as on a slow line, on top of the weather.
-//!
 //! **Left out.** Freight within a state always arrives (the graph holds the way between its towns, but no local roads). Goods for export wait at
 //! the factory and leave after the closure. Transit pays its detour itself: [`Season::transit_meur`] is only reported. Goods do not change from
 //! the railway or the ship to the lorry, so a stop of these is too large when it lasts long. The trade table does not change.
@@ -25,7 +23,6 @@ use serde::{Deserialize, Serialize};
 use super::Transport;
 use super::closures::{Cause, ClosureState, Restriction, Triggers, WEEKS};
 use super::graph::{LinkSet, Mode};
-use super::works::{WorkSite, WorksRules};
 use crate::economy2::shock::{Baseline, Carriage, Open};
 
 /// Days of a season in the time of the closures: weeks of the loss model, whatever the calendar says.
@@ -38,8 +35,6 @@ const GROUPS: usize = 20;
 #[derive(Debug)]
 pub struct Effect {
     pub transport: Transport,
-    /// Renewal works; `None` without their switch.
-    pub works: Option<WorksRules>,
     products: usize,
     states: usize,
     /// Group of goods of every product; `None`: a service, or electricity and water, which use no road.
@@ -107,11 +102,6 @@ pub struct TransportReport {
     /// Part of `extra_meur` by slow lines.
     #[serde(default)]
     pub delay_meur: f64,
-    /// Renewal works that ran in the season, the largest first, and the part of `extra_meur` by them.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub works: Vec<WorkSite>,
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub works_meur: f64,
     /// Extra cost of the detours and delays, million EUR in the size of the economy of the season: paid at home, and by the transit.
     pub extra_meur: f64,
     pub transit_meur: f64,
@@ -153,25 +143,13 @@ pub type Crowding<'a> = &'a dyn Fn(usize, f64) -> f64;
 /// Least speed that a restriction can leave, share of the usual one.
 const LEAST_SPEED: f64 = 0.05;
 
-fn is_zero(x: &f64) -> bool {
-    *x == 0.0
-}
-
 /// Freight that takes its usual way and needs longer.
 struct Delay {
     link: usize,
     /// Million EUR for every thousand t a year.
     meur_kt: f64,
-    why: Why,
-}
-
-enum Why {
-    /// Cause, days, mean speed and least capacity of a slow link.
-    Slow(Cause, f64, f64, f64),
-    /// Waiting for the end of a closure.
-    Wait,
-    /// A site of works: place in the list of the report.
-    Works(usize),
+    /// Cause, days, mean speed and least capacity of a slow link; `None`: waiting for the end of a closure.
+    slow: Option<(Cause, f64, f64, f64)>,
 }
 
 /// Shares of a list of weights by cell; empty without a sum.
@@ -304,7 +282,6 @@ impl Effect {
             buyers,
             sellers,
             transport,
-            works: None,
         })
     }
 
@@ -351,13 +328,12 @@ impl Effect {
         }
     }
 
-    /// One season: `number` counts the seasons of the campaign, `of_year` is 0 winter to 3 autumn, the days of `triggers` count from its start. `scale` is the economy of the
+    /// One season: `number` counts the seasons of the campaign, the days of `triggers` count from its start. `scale` is the economy of the
     /// year over that of the table, for the report. `crowding`: what a lower capacity does to the time; `None`: nothing.
     pub fn season(
         &self,
         state: &mut ClosureState,
         number: i32,
-        of_year: usize,
         triggers: &Triggers,
         scale: f64,
         crowding: Option<Crowding>,
@@ -369,13 +345,12 @@ impl Effect {
         state.forget(start);
         state.add(&t.graph, &t.exposure, &triggers.after(first), rules);
         let sets = state.sets(start, rules.most_sets.value);
-        let mut delays = self.delays(state, start, crowding);
-        let mut works = self.sites(state, number, of_year, &mut delays);
+        let delays = self.delays(state, start, crowding);
         // The next season needs only what lasts into it.
         let end = start + f64::from(SEASON_DAYS);
         state.restrictions.retain(|r| r.until > end);
         let closed = self.closed(state, start);
-        if closed.is_empty() && delays.is_empty() && works.is_empty() {
+        if closed.is_empty() && delays.is_empty() {
             return Season::default();
         }
         let (n, m) = (self.products, self.states);
@@ -442,8 +417,8 @@ impl Effect {
             report.extra_meur += home;
             report.transit_meur += load[transit] * d.meur_kt;
             let extra_meur = scale * all * d.meur_kt;
-            match d.why {
-                Why::Slow(cause, days, speed, capacity) => {
+            match d.slow {
+                Some((cause, days, speed, capacity)) => {
                     report.delay_meur += home;
                     report.slowed.push(SlowedLink {
                         link: d.link as u16,
@@ -454,11 +429,7 @@ impl Effect {
                         extra_meur,
                     })
                 }
-                Why::Wait => *waits.entry(d.link).or_insert(0.0) += extra_meur,
-                Why::Works(i) => {
-                    report.works_meur += home;
-                    works[i].extra_meur = extra_meur;
-                }
+                None => *waits.entry(d.link).or_insert(0.0) += extra_meur,
             }
         }
         for (pay, who) in pay.iter().zip([&self.buyers, &self.sellers]) {
@@ -497,9 +468,6 @@ impl Effect {
                 .total_cmp(&a.extra_meur)
                 .then((a.link, a.cause).cmp(&(b.link, b.cause)))
         });
-        works.sort_by(|a, b| b.work.meur.total_cmp(&a.work.meur));
-        report.works = works;
-        report.works_meur *= scale;
         report.delay_meur *= scale;
         report.extra_meur *= scale;
         report.transit_meur *= scale;
@@ -559,7 +527,7 @@ impl Effect {
                 out.push(Delay {
                     link: l,
                     meur_kt: more / 365.0 * g.links[l].time_cost / 1e3,
-                    why: Why::Slow(cause, days, days / (days + more), capacity),
+                    slow: Some((cause, days, days / (days + more), capacity)),
                 });
             }
         }
@@ -580,48 +548,10 @@ impl Effect {
             out.push(Delay {
                 link: l,
                 meur_kt: days / 365.0 * (c.until - c.from) * 24.0 / 2.0 * hour / 1e3,
-                why: Why::Wait,
+                slow: None,
             });
         }
         out
-    }
-
-    /// Lets the works of the season and adds the time that their sites cost.
-    fn sites(
-        &self,
-        state: &mut ClosureState,
-        number: i32,
-        of_year: usize,
-        delays: &mut Vec<Delay>,
-    ) -> Vec<WorkSite> {
-        let Some(rules) = &self.works else {
-            state.works = None;
-            return Vec::new();
-        };
-        let (g, main) = (
-            &self.transport.graph,
-            self.transport.rules.protection.main_years.value,
-        );
-        rules.step(g, main, &mut state.works, state.seed, number, of_year);
-        let start = f64::from(number * SEASON_DAYS);
-        let list = state.works.iter().flatten();
-        list.enumerate()
-            .map(|(i, w)| {
-                let l = &g.links[usize::from(w.link)];
-                let (days, km) = rules.slows(g, main, w, start, of_year);
-                delays.push(Delay {
-                    link: usize::from(w.link),
-                    meur_kt: days / 365.0 * l.time_cost * km / l.km.max(1e-9) / 1e3,
-                    why: Why::Works(i),
-                });
-                WorkSite {
-                    work: *w,
-                    new: w.from >= start,
-                    days_left: (w.until - start - f64::from(SEASON_DAYS)).max(0.0),
-                    extra_meur: 0.0,
-                }
-            })
-            .collect()
     }
 
     fn closed(&self, state: &ClosureState, start: f64) -> Vec<ClosedLink> {

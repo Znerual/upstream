@@ -114,7 +114,7 @@ fn closing(links: &[(u16, i32, f64)]) -> Triggers {
 }
 
 fn run(e: &Effect, links: &[(u16, i32, f64)]) -> Season {
-    e.season(&mut ClosureState::new(1), 0, 0, &closing(links), 2.0, None)
+    e.season(&mut ClosureState::new(1), 0, &closing(links), 2.0, None)
 }
 
 fn check_sums(l: &Loss) {
@@ -255,9 +255,9 @@ fn closures_last_into_the_next_season() {
     let m = model(&cfg).unwrap();
     let e = effect(m, &m.baseline);
     let mut state = ClosureState::new(3);
-    let first = e.season(&mut state, 5, 0, &closing(&[(4, 84, 21.0)]), 1.0, None);
-    let again = e.season(&mut state, 6, 0, &Triggers::default(), 1.0, None);
-    let after = e.season(&mut state, 7, 0, &Triggers::default(), 1.0, None);
+    let first = e.season(&mut state, 5, &closing(&[(4, 84, 21.0)]), 1.0, None);
+    let again = e.season(&mut state, 6, &Triggers::default(), 1.0, None);
+    let after = e.season(&mut state, 7, &Triggers::default(), 1.0, None);
     let days = |s: &Season| {
         s.report
             .as_ref()
@@ -430,7 +430,7 @@ fn snow_on_a_line_costs_time_and_stops_nothing() {
         }],
         ..Triggers::default()
     };
-    let season = |t: &Triggers| e.season(&mut ClosureState::new(1), 0, 0, t, 1.0, None);
+    let season = |t: &Triggers| e.season(&mut ClosureState::new(1), 0, t, 1.0, None);
     let s = season(&snow(0.5, 0.0));
     let r = s.report.as_ref().unwrap();
     assert!(s.carriage.is_none() && r.closed.is_empty() && r.detour_kt == 0.0);
@@ -450,7 +450,6 @@ fn snow_on_a_line_costs_time_and_stops_nothing() {
     let s = e.season(
         &mut ClosureState::new(1),
         0,
-        0,
         &snow(0.5, 0.0),
         1.0,
         Some(&full),
@@ -465,35 +464,6 @@ fn snow_on_a_line_costs_time_and_stops_nothing() {
     assert!(r.slowed[0].days < 1.0 && r.closed[0].extra_meur > 0.0);
     // Nothing of a past snowfall stays in the save.
     let mut state = ClosureState::new(1);
-    e.season(&mut state, 0, 0, &snow(0.5, 0.0), 1.0, None);
+    e.season(&mut state, 0, &snow(0.5, 0.0), 1.0, None);
     assert!(state.restrictions.is_empty());
-}
-
-#[test]
-fn works_cost_the_freight_time_and_nothing_without_the_switch() {
-    let cfg = config(|_| ());
-    let m = model(&cfg).unwrap();
-    let mut e = effect(m, &m.baseline);
-    let text = include_str!("../../../../../regions/austria/transport_works.toml");
-    let season = |e: &Effect, state: &mut ClosureState| {
-        e.season(state, 40, 1, &Triggers::default(), 2.0, None)
-    };
-    let mut state = ClosureState::new(5);
-    assert_eq!(season(&e, &mut state), super::effect::Season::default());
-    assert_eq!(state, ClosureState::new(5));
-    let mut rules = super::works::parse(&text.replacen("enabled = false", "enabled = true", 1))
-        .unwrap()
-        .unwrap();
-    for b in [&mut rules.main_road, &mut rules.other_road, &mut rules.rail] {
-        b.per_km.value = 0.2;
-    }
-    e.works = Some(rules);
-    let s = season(&e, &mut state);
-    let r = s.report.unwrap();
-    let sum: f64 = r.works.iter().map(|w| w.extra_meur).sum();
-    assert!(!r.works.is_empty() && r.slowed.is_empty() && r.delay_meur == 0.0);
-    assert!(r.works_meur > 0.0 && (sum - r.extra_meur - r.transit_meur).abs() < 1e-9);
-    // In the size of the table: the payers bear what the report says.
-    assert!((s.extra.iter().sum::<f64>() * 2.0 - r.works_meur).abs() < 1e-9);
-    assert!(r.works.windows(2).all(|w| w[0].work.meur >= w[1].work.meur));
 }
