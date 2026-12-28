@@ -211,8 +211,9 @@ pub struct NodeSupplyDay {
     /// Cholera cases and deaths of the day (included in `cases` and `deaths`).
     pub cholera_cases: f64,
     pub cholera_deaths: f64,
-    /// Treatment cost of the day, USD.
+    /// Treatment cost of the day, USD, and the part for water from rivers and reservoirs.
     pub cost_usd: f64,
+    pub surface_cost_usd: f64,
     /// Public volume of the day, m3.
     pub volume_m3: f64,
 }
@@ -229,6 +230,9 @@ pub struct NodeSeason {
     pub cholera_deaths: f64,
     pub cholera_infected_max: f64,
     pub cost_usd: f64,
+    /// Part of the cost for water from rivers and reservoirs, USD.
+    #[serde(default)]
+    pub surface_cost_usd: f64,
     pub volume_m3: f64,
     /// Mean tap-water nitrate, mg NO3/L, and its season maximum.
     pub nitrate_mean: f64,
@@ -602,7 +606,11 @@ impl SupplySystem {
             raw_inf += w * raw.bacteria * phi;
             mix(&mut day.raw, w, &raw);
             mix(&mut day.treated, w, &treated);
-            day.cost_usd += w * train.cost_per_m3_at(raw.turbidity_ntu) * public_m3;
+            let cost = w * train.cost_per_m3_at(raw.turbidity_ntu) * public_m3;
+            day.cost_usd += cost;
+            if matches!(class, SourceClass::River | SourceClass::Reservoir) {
+                day.surface_cost_usd += cost;
+            }
             day.shares.push((s, w));
         }
         day.tap = tap_water(&day.treated, &day.raw, p.intermittent_share, p.ingress_log);
@@ -733,6 +741,7 @@ impl SupplySystem {
         s.cases += cases;
         s.deaths += deaths;
         s.cost_usd += day.cost_usd;
+        s.surface_cost_usd += day.surface_cost_usd;
         s.volume_m3 += day.volume_m3;
         s.nitrate_mean += day.tap.nitrate_no3;
         s.nitrate_max = s.nitrate_max.max(day.tap.nitrate_no3);

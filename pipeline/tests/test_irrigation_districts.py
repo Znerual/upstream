@@ -34,6 +34,17 @@ class IrrigationDistricts(unittest.TestCase):
         weight = districts.body_weight(np.array([1, 1, 2, 0]), np.ones(4), np.array([0.0, 1000.0, 0.0]), 2.0)
         self.assertEqual(weight.tolist(), [52.0, 52.0, 2.0, 2.0])
 
+    def test_the_land_of_a_unit_is_shared_by_the_sub_regions(self):
+        unit, zone = np.array([4, 4, 4, 5]), np.array([1, 0, -1, -1])
+        rows = districts.zone_shares(unit, zone, np.array([2.0, 1.0, 1.0, 9.0]))
+        self.assertEqual(rows, [(4, -1, 0.25), (4, 0, 0.25), (4, 1, 0.5)])
+
+    def test_a_cell_belongs_to_the_nearest_centre_inside_the_body(self):
+        header = {"transform": [0.0, 1.0, 0.0, 2.0, 0.0, -1.0], "rows": 2, "cols": 3, "crs": "EPSG:4326"}
+        zones = [{"body": "B", "lon": "0.5", "lat": "1.5"}, {"body": "B", "lon": "2.5", "lat": "1.5"}]
+        found = districts.zones_of_cells(zones, header, np.array([0, 2, 5]), np.array([1, 1, 0]), ["", "B"])
+        self.assertEqual(found.tolist(), [0, 1, -1])
+
 
 if __name__ == "__main__":
     unittest.main()

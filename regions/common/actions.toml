@@ -12,11 +12,15 @@
 [water]
 # Capacity of the existing intakes at the start, as a multiple of the unit's demand at the
 # start (all claims of the unit): wells and pumps, the spring catchment and the river intake.
-# Together they allow demand to grow to about 2.5 times the start demand; after that the
+# Together they allow demand to grow to 1.3 times the start demand (2.5 with springs); after that the
 # player has to build wells (wells add to the aquifer source only).
-baseline_well_factor = 0.8
+# Wells carry the whole demand with the headroom of the permits, like springs, and the river is the last resort: public
+# water is groundwater and spring water, in Austria practically all of it (docs/research/irrigation-record.md, section 9.4).
+# With 0.8 for wells the towns without springs took the rest from the river, and river water low in nitrate thinned their
+# wells for nothing. The sum of wells and river is unchanged (1.3).
+baseline_well_factor = 1.2
 baseline_spring_factor = 1.2
-baseline_river_factor = 0.5
+baseline_river_factor = 0.1
 # Smallest baseline capacity of a source, m3/day (a village always has some intake).
 baseline_intake_min_m3d = 50.0
 # Permit volume of each claim as a multiple of its demand before policy (binds only when the law
