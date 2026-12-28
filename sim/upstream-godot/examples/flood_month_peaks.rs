@@ -58,7 +58,7 @@ fn main() -> Result<(), String> {
     let mut n = 0;
     let dates = g.package().dates.clone();
     for (day, date) in dates.iter().enumerate() {
-        let key = (date.year, date.month as u32);
+        let key = (date.year, date.month);
         if key != now {
             if day > 0 {
                 daily.extend(d_max.iter().map(|x| *x as f32));
