@@ -1321,3 +1321,60 @@ By the rule of 18.2 **T4 is taken**: one constant, smallest error. Rises and cut
 
 By the rule **P1 is taken**, but neither law knows much: a guess of the mean share is hardly worse. A spread of 6.4 means that the price hardly matters between places, which contradicts the response of the same places over time (0.6). What differs between Vienna (50 % of the adults), Germany (20 %) and Portugal (0.7 %) is what the pass covers and how good the service is, and neither price, spending nor share of public transport holds that.
 Inputs: single fares by document in `ticket7/dev`; those of Vienna, Vorarlberg, Graz 2015 and Linz 2017 are moved with consumer prices or older, Carinthia has none (mean of the capitals).
+
+### 18.4 Freeze: constants and predictions for the reserved cases (no reserved outcome has been read)
+
+**Constants.** Free card `q` 0.585. Paid pass P1: `k` -8.904, `S` 6.415, start 0.49, `join` 0.151. Price change of a pass: `S` 2.99, `join` 0.427, as frozen. Fares T4: `a` 0.216, half after two years. Railway G0: `E` 0.525, `B` 0.47, with T4 (after 2.5 years on average).
+Model forms tried in this round: twelve, as in the protocol. No amendment.
+
+**R5: 45 events, none read before; at least 36 right signs needed.** Only 28 have a real step of 15 % or more, so by 18.2 all 45 decide.
+
+| Group | Events (real change, prediction) |
+|---|---|
+| United States, 20 | SamTrans 2005 (+15, -0.8 %), 2009 (+30, -3.0), San Antonio 2013 (+11, -0.6), Sacramento 2009 (+19, -1.6), 2016 (+9, -0.5), 2018 (-11, +0.6), Caltrain 2005 (+19, -1.4), Austin 2008 (+59, -3.2), Orange County 2009 (+21, -1.1), 2013 (+25, -1.3), Cleveland 2006 (+20, -1.1), 2008 (+39, -4.8), Buffalo 2009 (+17, -0.9), Dallas 2012 (+31, -1.7), Long Beach 2009 (+21, -1.1), Cincinnati 2009 (+19, -1.0), Santa Clara 2009 (+15, -0.8), Phoenix 2009 (+34, -1.8), PATH 2011 (+13, -0.7), 2012 to 2014 (+31, -4.2) |
+| Areas with an official fares index, 13 | bus: English metropolitan areas 1999-2004 (+18, -3.5), other England 1999-2004 (+20, -3.9) and 2014-2019 (+12, -2.3), Wales 1999-2004 (+20, -3.9), Scotland 2014-2019 (+9, -1.8), Ireland 2008-2011 (+24, -3.2) and 2011-2015 (+27, -4.4), Norway 2009-2014 (+10, -2.0), Switzerland with trams 2009-2014 (+10, -2.0); Swedish counties 2003-2006 (+12, -1.6); railway sectors of Great Britain 2004-2009: London and South East (+15, -2.9), long distance (+23, -4.5), regional (+15, -2.9) |
+| Cities, 10 | Buenos Aires metro 2012 (+86, -4.5), Seoul metro 2012 (+13, -1.3) and 2015 (+17, -1.7), Incheon metro 2012 (+13, -1.3), Tallinn 2013 (free for residents, +5.8), Beijing buses 2007 (-62, +3.5) and 2014 (+93, -8.8), Brisbane 2010 to 2012 (+44, -7.2), Rome 2012 (+28, -2.8), Turin 2012 (+29, -2.9) |
+| Japan, 2 | Tokyu (+10, -0.5) and Kintetsu (+14, -0.7), 2023, against the companies of the region without a step |
+
+Out before the freeze: Delhi 2017 (network +69 %); Beijing metro 2007 and 2014 and Incheon 2015 (new lines in the window, no train-km); windows of the British buses that hold the new count of 2005 and of the railway sectors that hold the new source of 2003; Japanese steps below 8 % over all fares; JR Kyushu 2025 (no comparison). Weak: no service figures for six cities, the British sectors and Ireland to 2011; no population for five cities; no trend before for Seoul 2015, Brisbane, Rome and Turin; strikes were not searched for in the United States; most fares there are the mean of single ticket and pass. The growth of the whole British railway in 2004 to 2009 is spent, so its three sectors are not blind.
+
+**(b): nine cases, five needed; eight right signs needed.** Work passes of Japanese railways, against the median of the companies of the same region without a step (all companies where the region has fewer than three). The ministry computes the trips with passes from the passes sold.
+
+| Case | Real price | Prediction | | Case | Real price | Prediction |
+|---|---|---|---|---|---|---|
+| Tokyu, March 2023 | +10.5 % | -1.5 % | | Meitetsu, March 2024 | +5.2 % | -0.6 % |
+| Kintetsu, April 2023 | +14.9 % | -1.8 % | | Shin-Keisei, October 2023 | +7.0 % | -1.3 % |
+| Nankai, October 2023 | +5.8 % | -1.2 % | | Tokyo Monorail, March 2024 | +9.4 % | -1.8 % |
+| Keikyu, October 2023 | +5.5 % | -1.3 % | | JR Shikoku, May 2023 | +20.7 % | -3.5 % |
+| Keio, October 2023 | +7.5 % | -1.6 % | | | | |
+
+Year before: fiscal 2022; after: 2023 (Tokyu, Kintetsu) or 2024. The share of the pass holders among those reached is taken as the share of the trips with passes. Known before: many companies of the comparison raised fares by about 10 yen for access works in 2023, which pulls the effect to zero; employers pay most work passes; passes may be bought ahead of a step. Out: JR Kyushu and JR Hokkaido 2025 (no comparison).
+
+**(c): three countries, three needed.**
+
+| Window | Prediction, % a year | People alone |
+|---|---|---|
+| Canada (VIA Rail) 1994-1999, 1999-2004, 2004-2009 | +1.44, +2.15, +0.78 | +0.95, +0.99, +1.04 |
+| Hong Kong (MTR) 2009-2014, 2014-2019 | +3.47, +2.27 | +0.73, +0.76 |
+| Japan, JR companies 2004-2009 | -0.01 | +0.04 |
+| Japan, private railways 1999-2004, 2004-2009, 2009-2014, 2014-2019 | +1.00, +0.25, +0.75, +0.52 | +0.18, +0.04, -0.12, -0.10 |
+
+Out: VIA 1989-1994 (trains halved), JR 1999-2004 and 2009-2019 (high-speed lines). Hong Kong counts car-km; the Canadian fare index covers all travel between cities. India, Australia, New Zealand, US commuter railways, Bosnia and Montenegro lack an input or refuse programs.
+
+**(a): seven cases; six needed.** Twelve further cases lacked a count, the people entitled or the holders before.
+
+| Case | People | Before | Prediction after 9, 12, 24 months, thousand |
+|---|---|---|---|
+| Montpellier, free for residents, December 2023 | 506,000 | 290,000 | 296 |
+| Lisbon area, free for students to 23, January 2024 | at most 678,266 | not separable | 397 |
+| London, free from 60, November 2012 | 365,000 (2018/19) | 0 | 214 |
+| Taipei and New Taipei, 1,280 TWD a month, April 2018 | 5.81 million | 0 | 321, 351, 391 |
+| Taipei to Taoyuan, 1,200 TWD, July 2023 | 8.07 million | model of the case above | 471, 488, 511 |
+| Kaohsiung, Tainan, Pingtung, 999 TWD, July 2023 | 4.79 million | 12,000 | 166, 182, 202 |
+| Taichung and three counties, 699 TWD, July 2023 | 4.45 million | 0 | 176, 192, 214 |
+
+Out: Scotland from 60 (free before), Madrid youth (spent), refund and discount cards (K-Pass, Fair Fares, ORCA LIFT), Hesse pupils (people entitled missing), San Francisco youth (count not in a document that opens).
+
+**Chance to pass if the laws are exactly true**, with the scatter of the spent data: R5 3 % for the signs (mean share of right signs 67 %) and 97 % for the slope; (c) 5 %; (a) about 48 % (free cards all, paid ones 12 in 20). So **I expect R5 and (c) to fail before anything is opened**, the first because steps of 10 to 30 % move travel by 1 to 5 % and a year of travel scatters by 5 %. The criteria stay.
+
+SHA-256, first 16, in `data/logs/mobility/ticket7` (not in the repository): `fares7.py` 1c229b8c0531d9b9, `b7.py` 3875f223a86a91fe, `c7.py` f28a9555d85c9aed, `a7.py` aabeef01f8479052, `us/events.csv` b412cadad548df49, `series/inputs_long.csv` 13b249dc5db775ab, `series/windows.csv` 56e87b80ac02beff, `city/events_used.csv` cae7a80a95ea6749, `city/long.csv` 168f8a8a1372efde, `b_japan/events.csv` 95e1cf50e9c3720c, `b_japan/inputs.csv` ded791ea7f458541, `rail/national_inputs.csv` 17bf6957bdc85ed0, `us/known_steps.csv` 5093ddb023775eff.
