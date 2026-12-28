@@ -253,7 +253,7 @@ The quota was changed after its first run failed criterion 22 (a fall of 2 to 3 
 | 6 | Unserved in summer | 10 %, drought years 20 % | 0 | at most 0.4 % | passes |
 | 7 | The same in three regions | 15 % | 0 | 0, 0, 0.4 % | passes |
 | 8 | Error of the yearly groundwater level, m, Marchfeld, Seewinkel, Weinviertel | 0.346, 0.287, 0.438 | 0.246, 0.217, 0.342 | 0.250, 0.217, 0.336 | passes |
-| 9 | Nitrate, log ratio, halves 0 and 1 | at most +0.01 | 0.47, 0.41 | @NIT@ | @NITR@ |
+| 9 | Nitrate, log ratio, halves 0 and 1 | at most +0.01 | 0.47, 0.41 | 0.47, 0.41 | passes |
 | 10 | 2022 over 2010 | 2.0 to 4.5 | 1.5 | 2.22 | passes |
 | 11 | 2010, million m3 | 9 to 36 | 53.1 | 37.8 | **fails** |
 | 12 | Marchfeld, largest over smallest year | 3.1 to 6.9 | 1.21 | 1.83 | **fails** |
