@@ -2108,6 +2108,10 @@ msgid "the load has no campaign"
 msgstr "der Ladevorgang enthält keine Kampagne"
 
 #: sim/upstream-godot/src/actions_api.rs
+msgid "Power stations"
+msgstr "Kraftwerke"
+
+#: sim/upstream-godot/src/actions_api.rs
 msgid "household shortage"
 msgstr "Wassermangel der Haushalte"
 
@@ -4410,6 +4414,46 @@ msgstr "Gespeichertes Wasser"
 #: sim/upstream-godot/src/wetland_views.rs
 msgid "about {:.0} mm (+-{:.0}), {:.3} Mm3; {state} (normal {:.0} mm, full {:.0} mm; model estimate)"
 msgstr "etwa {1} mm (±{2}), {3} Mio. m³; {4} (normal {5} mm, voll {6} mm; Modellschätzung)"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{FILE}: bad number {v}"
+msgstr "{1}: ungültige Zahl {2}"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{FILE}: no rising years"
+msgstr "{1}: keine aufsteigenden Jahre"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{FILE}: bad unit"
+msgstr "{1}: ungültiges Teilgebiet"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{FILE}: unit {unit} does not exist"
+msgstr "{1}: Teilgebiet {2} gibt es nicht"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "Power stations, own water"
+msgstr "Kraftwerke, eigenes Wasser"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "Industry, own water"
+msgstr "Industrie, eigenes Wasser"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{} m3/day; last season {:.0} % from the river, {:.0} % from its own wells"
+msgstr "{1} m³ pro Tag; letzte Jahreszeit {2} % aus dem Fluss, {3} % aus eigenen Brunnen"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{t}; {:.0} % of the demand delivered"
+msgstr "{1}; {2} % des Bedarfs gedeckt"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "{} m3/day"
+msgstr "{1} m³ pro Tag"
+
+#: sim/upstream-godot/src/works_water.rs
+msgid "Not in the colours: industry takes {} m3/day from rivers and its own wells, power stations {} m3/day; nearly all of it returns to the rivers."
+msgstr "Nicht in den Farben: Die Industrie entnimmt {1} m³ pro Tag aus Flüssen und eigenen Brunnen, die Kraftwerke {2} m³ pro Tag; fast alles davon kehrt in die Flüsse zurück."
 
 #: sim/upstream-game/src/diplomacy.rs
 msgid "a treaty of this kind exists"
