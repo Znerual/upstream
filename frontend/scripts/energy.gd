@@ -8,6 +8,7 @@ extends Node3D
 const Language := preload("res://scripts/language.gd")
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
+const Regions := preload("res://scripts/energy_regions.gd")
 const VIEW := "hydropower"
 const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
@@ -20,15 +21,17 @@ const CLASS_COLORS := [Style.INK, Style.INK, Style.CAUTION, Style.CAUTION, Style
 var sim  # UpstreamSim
 var api  # UpstreamActions or null
 var views  # views.gd
+var regions := Regions.new()  # federal states and borders
 var _key := ""
 var _labels: Array[Label3D] = []  # plant names handed to the map label placement (sites.gd)
 
 
-func setup(p_sim, p_api, p_views) -> void:
+func setup(p_sim, p_api, p_views, layout) -> void:
 	sim = p_sim
 	api = p_api
 	views = p_views
 	name = "PlantSymbols"
+	regions.setup(api, views, layout)
 	refresh()
 
 
@@ -42,7 +45,10 @@ func _process(_delta: float) -> void:
 ## Plant symbols in the Hydropower view: an ink disc on a paper ring, its radius growing with the
 ## square root of the capacity; storage plants carry a second ring; the largest plants are named.
 func refresh() -> void:
-	_key = "%s|%s" % [views.current, str(sim.current_date())]
+	var key := "%s|%s" % [views.current, str(sim.current_date())]
+	if key != _key:
+		regions.refresh()
+	_key = key
 	var sites = views.sites
 	for label in _labels:
 		if sites != null and is_instance_valid(label):
@@ -305,5 +311,6 @@ func fill(panels, body: VBoxContainer) -> void:
 		em.add_line(hist["t"], hist["power_mt"], Style.SERIES_PLAYER, "With your policy", 2.0)
 		em.end_labels = true
 		body.add_child(em)
+	regions.fill(panels, body)
 	_label(body, "The energy laws (carbon price, residual flow, peaking limit, wind and solar programme) are in the Law window, section Energy and hydropower; new plants, upgrades and pumped storage are build tools.", 11, DIM_TEXT)
 	_rivers(body)

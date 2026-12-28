@@ -1127,6 +1127,7 @@ class Country:
                "--catchment", self.dir, "--karst-table", settings["karst_table"], "--aquifer-table",
                settings["aquifer_table"], *self.percolation_args(), *self.precipitation_args(), "--units", blocks, "--out", out)
         water_use = ROOT / "regions" / self.config["country"] / "water_use.toml"
+        self.works_water()
         if (self.dir / f"population/{units.name}").is_dir():
             br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
                    "--catchment", self.dir, "--water-use", water_use, "--units", blocks, "--out", out)
@@ -1386,7 +1387,8 @@ class Country:
             # Always written: it takes seconds and follows two tables of the region.
             br.python("irrigation_districts.py", ROOT / s["districts"], ROOT / s["region_table"], out / "crops",
                       self.dir / "population/zones.bin", units / "labels.bin", out / "unit_scale.csv",
-                      *(["--bodies", ROOT / s["bodies"], "--body-map", ROOT / s["body_map"]] if "bodies" in s else []))
+                      *(["--bodies", ROOT / s["bodies"], "--body-map", ROOT / s["body_map"]] if "bodies" in s else []),
+                      *(["--zones", ROOT / s["zones"]] if "zones" in s else []))
             districts = ["--irrigable", out / "unit_scale.csv"]
         if self.missing("irrigation/irrigation-units.csv"):
             self.outlet_discharge()
@@ -1394,6 +1396,16 @@ class Country:
                    "--latitude-raster", self.dir / "grid/dem_lat.bin", "--crops", ROOT / s["crop_table"],
                    "--table", ROOT / s["region_table"], "--crop-raster", out / "crops", "--from", y0, "--to", y1,
                    "--out", out, *districts)
+
+    def works_water(self):
+        """Own water of industry and power stations by unit (`works/works.csv`, from `regions/<country>/works_water.toml`);
+        export_demand puts it into the package (docs/modules/water-use.md, Works)."""
+        region = ROOT / "regions" / self.config["country"]
+        people = self.dir / "population" / self.units().name
+        demand, zones = (sorted(people.glob(f"{k}-*.csv")) for k in ("demand", "unit-zones"))
+        if (region / "works_water.toml").exists() and demand and zones:
+            br.python("works_water.py", region / "works_water.toml", region / "industry_history.csv", self.units(), demand[-1],
+                      zones[-1], self.dir / "works/works.csv")
 
     def supply(self):
         """Existing supply lines of the region (`regions/<country>/supply.toml`, for example the Vienna spring water

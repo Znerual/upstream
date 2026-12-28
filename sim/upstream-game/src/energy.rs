@@ -184,8 +184,44 @@ pub struct WeatherParams {
     /// follows the cooling degree days.
     pub heating_share: f64,
     pub cooling_share: f64,
+    /// Heat pumps after the record (none: the heating share stays).
+    #[serde(default)]
+    pub heat_pumps: Option<HeatPumps>,
     pub status: Status,
     pub source: String,
+}
+
+/// Stock of heating heat pumps after the record (`docs/research/food-spikes-heat-pumps.md`): their electricity joins the
+/// part of the consumption that follows the heating degree days. The growth of the consumption itself holds them already.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeatPumps {
+    /// Year and stock, thousands; linear between the years, constant outside.
+    pub stock_thousands: Vec<(i32, f64)>,
+    /// Electricity for room heating of a heat pump added, MWh a year.
+    pub mwh_each: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+impl HeatPumps {
+    fn stock(&self, year: i32) -> f64 {
+        let t = &self.stock_thousands;
+        let i = t.partition_point(|p| p.0 <= year);
+        match (i.checked_sub(1).map(|i| t[i]), t.get(i)) {
+            (Some(a), Some(b)) => a.1 + (b.1 - a.1) * f64::from(year - a.0) / f64::from(b.0 - a.0),
+            (Some(a), None) => a.1,
+            (None, b) => b.map_or(0.0, |b| b.1),
+        }
+    }
+
+    /// Electricity a year of the heat pumps added since the year `since`, GWh.
+    pub fn added_gwh(&self, since: i32, year: i32) -> f64 {
+        if year <= since {
+            return 0.0;
+        }
+        (self.stock(year) - self.stock(since)) * self.mwh_each
+    }
 }
 
 /// One year of the record.
@@ -289,6 +325,11 @@ impl EnergyConfig {
         })
     }
 
+    /// Thermal generation of the last year of the record by fuel, GWh.
+    pub fn last_record_fuels(&self) -> FuelShares {
+        self.history.last().expect("not empty").fuels_gwh
+    }
+
     /// The record year, or the year carried before or after the record (module documentation).
     pub fn year(&self, year: i32, cfg: &Config) -> HistoryYear {
         let first = &self.history[0];
@@ -369,14 +410,17 @@ pub struct EnergySummary {
     pub hdd_normal_year: f64,
     #[serde(default)]
     pub cdd_normal_year: f64,
+    /// Electricity a year of the heat pumps added since the record, GWh; it follows the heating degree days.
+    #[serde(default)]
+    pub heat_pump_gwh: f64,
     /// Hourly wind and solar and daily hydropower for the hourly balance (only when enabled).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hours: Option<SeasonHours>,
 }
 
 /// Change of the season's consumption by its degree days, GWh: `D (h dHDD / HDD_n + c dCDD /
-/// CDD_n)` with the annual consumption `D` of the record year (module documentation); zero
-/// without `[weather]` or without a normal.
+/// CDD_n)` with the annual consumption `D` of the record year (module documentation), and the electricity of the heat
+/// pumps added after the record times `dHDD / HDD_n`; zero without `[weather]` or without a normal.
 pub fn weather_demand_gwh(p: &EnergyParams, annual_gwh: f64, s: &EnergySummary) -> f64 {
     let Some(w) = &p.weather else {
         return 0.0;
@@ -391,6 +435,7 @@ pub fn weather_demand_gwh(p: &EnergyParams, annual_gwh: f64, s: &EnergySummary) 
     annual_gwh
         * (term(w.heating_share, s.hdd_anomaly, s.hdd_normal_year)
             + term(w.cooling_share, s.cdd_anomaly, s.cdd_normal_year))
+        + term(s.heat_pump_gwh, s.hdd_anomaly, s.hdd_normal_year)
 }
 
 /// The mix of one season.
@@ -439,11 +484,36 @@ pub struct EnergyState {
     pub programme_gwh_year: f64,
     /// The last four seasons (annual emissions for the climate layer).
     pub recent: Vec<SeasonMix>,
+    /// Heat pumps added after the record follow the weather. Campaigns saved before this existed keep `false`.
+    #[serde(default)]
+    pub heat_pumps: bool,
 }
 
 impl EnergyState {
+    /// The state of a new campaign.
+    pub fn new() -> Self {
+        Self {
+            heat_pumps: true,
+            ..Self::default()
+        }
+    }
+
+    /// Electricity a year of the heat pumps added since the record, GWh; 0 in campaigns saved before they were counted.
+    pub fn heat_pump_gwh(&self, energy: &EnergyConfig, year: i32) -> f64 {
+        let pumps = (energy.params.weather.as_ref()).and_then(|w| w.heat_pumps.as_ref());
+        match (pumps, energy.history.last()) {
+            (Some(h), Some(last)) if self.heat_pumps => h.added_gwh(last.year, year),
+            _ => 0.0,
+        }
+    }
+
     pub fn last(&self) -> Option<&SeasonMix> {
         self.recent.last()
+    }
+
+    /// The last `n` seasons, fewer when the campaign is younger.
+    pub fn recent(&self, n: usize) -> &[SeasonMix] {
+        &self.recent[self.recent.len().saturating_sub(n)..]
     }
 }
 
@@ -604,6 +674,13 @@ fn other_gwh(e: &EnergyConfig, h: &HistoryYear) -> f64 {
         - h.thermal_gwh()
         - h.net_imports_gwh)
         .max(0.0)
+}
+
+impl EnergyConfig {
+    /// Generation of a season that the mix does not name (coke-oven and blast-furnace gas), GWh.
+    pub fn unnamed_gwh(&self, cfg: &Config, year: i32) -> f64 {
+        other_gwh(self, &self.year(year, cfg)) / Q
+    }
 }
 
 /// What the seasonal mix `m` hands to the hourly balance.
@@ -918,6 +995,32 @@ mod tests {
         };
         assert_eq!(mix(&st), format!("{plain:?}"));
         assert_eq!(mix(&larger), format!("{plain:?}"));
+    }
+
+    /// Heat pumps count from the end of the record, follow the heating degree days, and stay out of campaigns saved before.
+    #[test]
+    fn heat_pumps_added_after_the_record_follow_the_weather() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().expect("energy tables of Austria");
+        let new = EnergyState::new();
+        assert_eq!(new.heat_pump_gwh(e, 2015), 0.0);
+        let at = |y| new.heat_pump_gwh(e, y);
+        assert!(at(2030) > 1000.0 && at(2050) > at(2030) && at(2100) == at(2060));
+        let old: EnergyState = toml::from_str("programme_gwh_year = 0.0\nrecent = []")
+            .expect("a state saved before the heat pumps");
+        assert_eq!(old.heat_pump_gwh(e, 2050), 0.0);
+        let cold = EnergySummary {
+            hdd_anomaly: 340.0,
+            hdd_normal_year: 3400.0,
+            ..summary(0, 0.0, 0.0)
+        };
+        let warm = EnergySummary {
+            heat_pump_gwh: at(2050),
+            ..cold.clone()
+        };
+        let more =
+            weather_demand_gwh(&e.params, 1e5, &warm) - weather_demand_gwh(&e.params, 1e5, &cold);
+        assert!((more - 0.1 * at(2050)).abs() < 1e-9);
     }
 
     /// A winter colder than the weather of the record raises the consumption by the heating share

@@ -770,7 +770,7 @@ func _fill_window() -> void:
 static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
 	var grants_tip := "The fund pays %.0f %% of what municipalities invest in water mains, sewers and the growth of their waterworks (statutory %.0f %%); the programme runs at %.2f times the historic pace. Commitments still to pay: %.0f million EUR." % [
 		100.0 * t.get("grant_rate", 0.0), 100.0 * t.get("grant_statutory", 0.0), t.get("grant_pace", 1.0), t.get("grants_outstanding_meur", 0.0)]
-	var works_tip := "The municipal waterworks (wells, springs and river intakes of the towns) grow with the demand, and so do their costs. Operation: the fund pays staff and maintenance of the %.1f million m3/day added since the start (%.0f EUR per m3/day and year; the works of 1950 are inside the network line). Investment: the same capacity counts as investment of the municipalities at %.0f EUR per m3/day, of which the fund pays the grant rate (%.0f %% now) over 25 years: that part sits in the line Grants to municipalities." % [
+	var works_tip := "The municipal waterworks (wells, springs and river intakes of the towns) grow with the demand, and so do their costs. Operation: the fund pays staff and maintenance of the %.1f million m3/day added since the start (%.0f EUR per m3/day and year; the works of 1950 are inside the network line). Investment: the same capacity counts as investment of the municipalities at %.0f EUR per m3/day, of which the fund pays the grant rate (%.0f %% now) over 25 years: that part sits in the line Grants to municipalities. Water from rivers and reservoirs also pays its treatment here; groundwater and springs do not." % [
 		t.get("works_added_total_m3d", 0.0) / 1.0e6, t.get("works_opex_eur_per_m3d_year", 0.0),
 		t.get("works_eur_per_m3d", 0.0), 100.0 * t.get("grant_rate", 0.0)]
 	var network_tip := "Grows with the people connected (length of the mains, which stay when people leave) and the water delivered."
@@ -1291,6 +1291,28 @@ static func law_cost(q: Dictionary, controller, level_text: String) -> String:
 	return Style.units(text + " In force %d seasons after the next one, costs %s." % [q["delay_seasons"], controller.meur(q["money_meur"])])
 
 
+## Industry and power stations that take their own water: how much of it came, from where, and what the tested link to output
+## would say (it is a figure to read only, docs/modules/water-use.md, Works).
+func _fill_works(works: Array) -> void:
+	if works.is_empty():
+		return
+	_label(_window_body, "Industry and power stations with their own water", 15)
+	for w in works:
+		var share: float = w["delivered_m3"] / w["requested_m3"]
+		var taken: float = maxf(w["river_m3"] + w["wells_m3"], 1.0)
+		var row := _row(_window_body)
+		_cell(row, w["name"], 170)
+		row.add_child(_meter(share, 1.0, GOOD if share > 0.99 else WARN, 150))
+		_cell(row, "%.1f %%  (%s of %s)" % [100.0 * share, _volume(w["delivered_m3"]), _volume(w["requested_m3"])], 280, GOOD if share > 0.99 else WARN)
+		_label(_window_body, "   %.0f %% from rivers, %.0f %% from their own wells" % [100.0 * w["river_m3"] / taken, 100.0 * w["wells_m3"] / taken], 11, DIM_TEXT, true)
+	_label(_window_body, "They pay no water tariff, and nearly all of the water returns to the river. The volumes follow the national record.", 11, DIM_TEXT, true)
+	if works.any(func(w): return w["link"] > 0.0 and absf(w["link"] - 1.0) >= 0.005):
+		var parts := PackedStringArray()
+		for w in works:
+			parts.append("%s %+.0f %%" % [w["name"], 100.0 * (w["link"] - 1.0)])
+		_label(_window_body, "If this water followed output and power generation, it would differ by: %s. The record does not bear this link out, so the game does not use it." % ", ".join(parts), 11, DIM_TEXT, true)
+
+
 func _fill_supply() -> void:
 	var o: Dictionary = api.outcome()
 	if o.is_empty():
@@ -1328,10 +1350,11 @@ func _fill_supply() -> void:
 			for r in s["reasons"].slice(0, 2):
 				reasons.append("%s (%.0f m3)" % [r["text"], r["m3"]])
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
-	if economy_panel != null:
-		economy_panel.add_supply_line(_window_body, self)
 	if not idle.is_empty():
 		_label(_window_body, "No demand this season: %s." % ", ".join(idle), 11, DIM_TEXT, true)
+	_fill_works(o.get("works", []))
+	if economy_panel != null:
+		economy_panel.add_supply_line(_window_body, self)
 	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "By unit (worst first)", 15)

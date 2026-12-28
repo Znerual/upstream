@@ -66,6 +66,7 @@ mod politics_api;
 pub mod population_path;
 pub mod power;
 pub mod power_parks;
+pub mod power_regions;
 pub mod preview_base;
 pub mod preview_weather;
 pub mod recharge_view;
@@ -96,6 +97,7 @@ pub mod weather_links;
 pub mod weather_map;
 mod wetland_api;
 pub mod wetland_views;
+pub mod works_water;
 
 use std::path::Path;
 

@@ -1,5 +1,7 @@
 # Flood peaks of the country model: evidence, protocol and results
 
+Round 1 (sections 1 to 8) and round 2 (sections 9 to 14) both missed their test, so the game runs without the changes.
+
 Branch `game/flood-peaks-1` from main e4f93f00 (2026-12-28). Sections 1 to 5 are the evidence note and the protocol. They were
 committed before any change to the model and before any peak skill of a gauge was computed in this round.
 
@@ -285,6 +287,262 @@ well, because it sees every gauge. (3) The owner can decide to adopt form 54 in 
 bit) and `country run --unit-days-out`. An adoption would still need the exponent in the game package, the rule for the parameter sets in the
 pipeline, a new fit of the weather generator, the effects on low flows, hydropower, sediment, the water fund and the campaigns, and a rule for old saves. None of
 these was measured, because the test failed before.
+
+# Round 2
+
+Branch `game/flood-peaks-2` from main 41dd2d90 (2026-12-28). Sections 9 to 11 were committed before any fit of this round and before any model
+output at the new gauges was read. The 103 held-out gauges of round 1 are spent: all 180 gauges of round 1 are now development gauges.
+
+## 9. New unseen test set
+
+**Where it comes from.** The country validation places a gauge on the outlet of a unit and drops it when the two areas differ by more than 20 %. 151 gauges of
+eHYD with 100 km2 or more were dropped for that reason, most of them with 40 to 63 years of record, and gauges below 100 km2 were never read. No calibration, choice of
+sets, factor or test has used them. The flow inside a unit follows from the outflows of the units: the units that drain through the gauge, plus the
+gauge's share (by area) of what its own unit adds. At 172 of the 180 development gauges this gives the scores of the unit outlets (hit rate 0.427 against
+0.429, ratio of the maxima 0.91 and 0.91, median KGE 0.785 / 0.763 against 0.767 / 0.758).
+
+**Rules**, set from static data, the record and the rain of main. In the set are gauges with 100 km2 or more and 25 complete years in 1961 to 2023 (as in
+round 1) whose river lies on the grid with their area within 10 %. Out are: gauges that `country.toml` excludes or skips (15), gauges of donor
+catchments (2), gauges that share more than 80 % of their catchment with a spent gauge (2) or with a longer record of the set, headwater gauges with less than a quarter
+of their unit, and gauges whose recorded runoff differs by more than a factor of 1.6 from a regression on rain and height fitted to the spent gauges
+(water passes beside them or is led in; 9 with 100 km2 or more).
+
+| Set | Gauges | River systems | Floods above HQ10 | Used for |
+|---|---|---|---|---|
+| **Test set**, 100 km2 or more | 93 (4,951 gauge-years) | 51, of which 21 have no spent gauge | 591 in 180 storms; 159 above HQ30, 38 above HQ100 | criteria 1 to 4, 5b, 5c, 6 |
+| **Small gauges**, 50 to 100 km2, same rules | 87 | 48 (73 with the test set) | not counted in | criterion 5a only, with the test set |
+
+Test set by size: 40 gauges below 150 km2, 50 to 1,000 km2, 3 above; by mean height 31 below 600 m, 29 to 1,200 m, 33 above. 41 share less than a tenth of their catchment
+with a spent gauge, 34 up to half, 18 up to 80 %. Recorded floods 1999 15, 2002 51, 2005 21, 2013 31, 2021 8.
+
+- **What is not independent.** The storms are those of round 1, seen at other gauges, and part of the gauges lie on rivers with a spent gauge. The test asks
+  whether the model finds floods at unmeasured places, not in unseen years.
+- **It is harder than the test of round 1.** Half of its gauges are smaller than 200 km2, where the hit rate of main was 0.31 on the development gauges of round
+  1 (0.43 over all). Criteria 1 and 2 keep their limits all the same.
+- **Not used.** Bavarian gauges (GKD): the licence is CC BY 4.0, but `https://www.gkd.bayern.de/robots.txt` (April 2026) disallows `/de/downloadcenter/enqueue_download` and
+  `/de/downloadcenter/download`, the only way to the full records (read 2026-12-28). The Bavarian records already on disk came through that path, so they stay out of the test as
+  well. Years after 2023: the forcing ends in 2023, and the gain would be one great storm (September 2024). They are left for a later round, with the gauges below 50 km2.
+- Source of all records: eHYD, bundle `owf` (`https://ehyd.gv.at/services/AreaSelection/download?cat=owf&reg=10`), CC BY 4.0, as in round 1; no `robots.txt` (404). Nothing of it is committed.
+
+Test set (HZB): 200048 200212 200261 201251 201335 201558 201566 201574 201624 201848 201921 201939 202036 203224 203265 203364 203455 203463 203554 203711 203760 203828 204057 204610 204719 204875 204925 205013 205054 205179 205393 205419 205518 205658 205740 205799 205823 205898 206169 206326 206383 206573 206581 207613 207696 207738 207795 207803 207811 208017 208579 208702 209338 209551 209734 209759 210039 210062 210237 210252 210328 210815 210856 211193 211268 211276 211441 211458 211474 211508 211649 211698 211706 211730 211797 211854 212027 212043 212183 212431 212522 212613 212928 213025 213116 213124 213181 213199 213256 213405 213454 213538 215640.
+
+Small gauges (HZB): 200105 200204 200311 200378 200451 200501 200592 201053 201152 201582 201640 201657 201665 201897 202101 202218 202226 203034 203083 203133 203315 203547 203810 203851 203919 204008 204545 204586 204701 204735 204784 204834 204974 205377 205401 205534 205732 205815 205856 205948 205997 206656 206763 206805 206813 206854 207746 207860 207951 207977 208108 208272 208694 208736 208819 209197 209247 209445 209478 209486 209510 209536 209569 210203 210245 210484 210625 210880 210955 210963 211383 211391 211631 211664 211813 211862 211888 211896 211953 212076 212217 212381 212704 213207 213314 213330 230300.
+
+## 10. Criteria of round 2
+
+Criteria 1 to 4, 5b, 5c and 6 are those of section 4, word for word, on the test set. "Main" is the model of main 41dd2d90.
+
+**5a, new margin.** In both periods the median KGE of the test set and the small gauges together (147 gauges in 1963 to 1992, 180 in 1993 to 2023, each with 3,650 days or more) must be
+at least that of main **- 0.019**.
+
+The margin comes from a dry run on the development gauges below 2,000 km2 (141 gauges, 55 systems): 6,000 sets of the planned size, drawn by river system, for forms of
+round 1 against main. "Equal" shifts the changes so that their mean is zero, "worse" lowers one of the two periods by 0.03.
+
+| Form of round 1 | Resampling error, 1963-92 / 1993-2023 | Equal form passes both periods | Form worse by 0.03 fails, first / second period |
+|---|---|---|---|
+| 54 (`b7_a`) | 0.009 / 0.013 | 0.91 | 0.91 / 0.83 |
+| 47 (`b5_e`) | 0.008 / 0.011 | 0.96 | 0.92 / 0.87 |
+| 50 (`b6_b`) | 0.008 / 0.012 | 0.94 | 0.92 / 0.84 |
+| 40 (`b4_c`) | 0.012 / 0.013 | 0.89 | 0.82 / 0.83 |
+| 7 (`oi_nl`) | 0.008 / 0.014 | 0.93 | 0.93 / 0.72 |
+| 27 (`b3_b`) | 0.015 / 0.020 | 0.74 | 0.81 / 0.73 |
+
+- With the test set alone (93 gauges) no margin reaches both 90 % and 80 % (form 54: a margin of 0.0265 for the first, which leaves 0.54 for the second). This is why the small gauges
+  join for this criterion. With them the aim is met for forms near number 54, not for every form: a form that changes single gauges as much as number 27 has less power.
+- The dry run has no gauges below 100 km2. If the small gauges scatter more, the power is lower than stated.
+- A paired statistic (median of the changes per gauge) would have more power, but it asks something else than criterion 5a, so it is reported and does not
+  decide. The limit of round 1 (main - 0.01, on the 93 gauges) is reported too and does not decide.
+
+## 11. Rules of round 2
+
+- Choices use the 180 development gauges. A form with sets or factors fitted again is compared by its scores at gauges left out of the fit (five folds by
+  river system), because a fit sees its own gauges.
+- The rule is countrywide. The step `sets` gives each unit a set and a factor from the gauges around it in 1963 to 1992, as in main; nothing else
+  is set per gauge, and nothing per event. It sees none of the gauges of section 9.
+- One form is frozen by a commit. The test runs once after it: one call prints main and the frozen form at the new gauges. **The protocol does not change after the
+  freeze**, and no second form is scored on these gauges.
+- All criteria must hold. If one fails, the game stays as it is.
+
+## 12. Diagnosis of round 2 (all 180 gauges of round 1)
+
+Of 1,123 recorded floods above HQ10 form 54 finds 52 %. The misses by their largest cause:
+
+| Cause | Misses | Meaning |
+|---|---|---|
+| Rain and melt of the units | 250 | the input of the days before the flood has a return period far below that of the flow |
+| Generation of runoff | 168 | the input is as rare as the flood, the runoff is not |
+| Near the limit | 114 | the simulated peak lies just below the model's HQ10 |
+| Routing | 8 | the runoff is rare enough, the flow is not |
+
+- **2005.** August 2005 is found (hit rate 0.83, 29 floods). The low rate of the year comes from July 2005 (18 floods, hit rate 0.06): showers on wet ground. The flood took 32 % of the water in
+  the record and 19 % in the model.
+- **2021** (20 floods, hit rate 0.15 to 0.35): most lie in the Hohe Tauern, Zillertal, Salzach and Isel catchments above 1,500 m. The volume is right (ratio 1.02), the peak is not (0.70). The
+  rain has a median return period of 9 years, the recorded flow of 32 years, so rain and generation both fall short.
+- **Short storms** (121 floods, hit rate 0.29): of 86 misses 42 come from generation, 26 from the input, 15 lie near the limit and 3 come from routing. The day has only 70 % of the rain of the storm on its
+  wettest date, and the peak is 59 % of the record. **Hours inside the day are not the limit**: other draws of the hourly pattern (three seeds) move the hit rate by 0.007 at most. What
+  is missing is the areal rain of a shower between the stations, and quick runoff from a part of the unit.
+- **High catchments.** One mean temperature per unit makes a unit of 10 km all rain or all snow within a narrow range, although its relief spans 1,000 m and more. A wider change from snow to
+  rain (section 13) raises the hit rate at the high gauges.
+- **Room that is left.** A regression (gradient boosting, river systems left out) on the rain, melt, runoff and flow of the model reaches a hit rate of 0.56 and a false alarm ratio of 0.40, on rain and
+  melt alone 0.53 and 0.43. With this rain no form can be expected far above 0.56 over all gauges.
+
+## 13. Forms of round 2 and the frozen form
+
+**Refit.** For each rule the 53 parameter sets ran over the country with the corrected rain; the step `sets` then chose a set per unit and the step for the precipitation factors fitted a
+factor per unit, both as in main, on 1963 to 1992. Column "left out" scores every gauge by a fit that did not see its river system (five folds); column "fit" by the fit on all gauges.
+KGE is the median in 1963-1992 / 1993-2023.
+
+| No. | Rule for all sets | Hit / false, left out | KGE, left out | Hit / false, fit | KGE, fit |
+|---|---|---|---|---|---|
+| 0 | main (old rain) | 0.406 / 0.577 | 0.719 / 0.684 | 0.424 / 0.557 | 0.768 / 0.755 |
+| 54 | round 1, sets and factors of main's rain | 0.515 / 0.460 | 0.726 / 0.716 | 0.519 / 0.448 | 0.775 / 0.765 |
+| 57 | A: number 54, fitted again | 0.517 / 0.457 | 0.747 / 0.731 | 0.520 / 0.455 | 0.783 / 0.781 |
+| 58 | A, floods in the choice (weight 1.5) | 0.524 / 0.462 | 0.740 / 0.722 | - | - |
+| 59 | B: perc x 1.6, conduit <= 1 | 0.492 / 0.479 | 0.735 / 0.734 | 0.474 / 0.500 | 0.790 / 0.770 |
+| 60 | A and B, both offered to every unit | 0.503 / 0.470 | 0.739 / 0.732 | - | - |
+| 61 | C: A, t_snow - 2.5, t_rain + 2.5 | 0.539 / 0.438 | 0.741 / 0.719 | 0.536 / 0.443 | 0.787 / 0.785 |
+| 62 | D: C, UZL <= 10, ddf x 0.75 | 0.544 / 0.453 | 0.757 / 0.737 | 0.545 / 0.441 | 0.793 / 0.776 |
+| **63** | **E: D, k0 x 2.6, t_snow - 3, t_rain + 3, satshare 0.25** | **0.551 / 0.443** | **0.757 / 0.729** | **0.551 / 0.426** | **0.795 / 0.776** |
+| 64 | E, floods in the choice (weight 1.5) | 0.549 / 0.443 | 0.762 / 0.745 | 0.573 / 0.417 | 0.794 / 0.773 |
+| 65 | C's rule on A's fit, rain interpolated with 15 km and 0.05 | - | - | 0.535 / 0.454 | - |
+
+(Factors in ddf refer to the calibrated sets.) The refit brings the KGE back that round 1 lost, also at gauges it did not see. Rule E was put together from the single changes below; number 64 gains only
+at the gauges of its fit, so it was not taken.
+
+Single changes without a new choice of sets, on the fit of number 57 (hit 0.520, false 0.455, below 250 km2 0.458 / 0.504):
+
+| No. | Change | Hit | False | Below 250 km2, hit / false | Maxima median (quartiles) | 2002 / 2005 / 2013 | KGE | KGE log | Q95 |
+|---|---|---|---|---|---|---|---|---|---|
+| 66 | t_snow -1.5 t_rain +1.5 | 0.528 | 0.455 | 0.481 / 0.502 | 1.00 (0.87, 1.13) | 1.5 / 1.9 / 1.7 | 0.788 / 0.791 | 0.823 / 0.816 | 0.14 / 0.17 |
+| 67 | infcap x 0.6 | 0.513 | 0.473 | 0.462 / 0.526 | 1.04 (0.91, 1.20) | 1.5 / 1.5 / 1.7 | 0.781 / 0.766 | 0.818 / 0.818 | 0.15 / 0.16 |
+| 68 | beta x 0.7 | 0.518 | 0.466 | 0.462 / 0.516 | 1.00 (0.86, 1.13) | 1.6 / 3.0 / 1.8 | 0.786 / 0.777 | 0.827 / 0.822 | 0.14 / 0.16 |
+| 69 | beta x 1.4 | 0.519 | 0.457 | 0.458 / 0.510 | 1.03 (0.90, 1.16) | 1.5 / 2.2 / 1.7 | 0.788 / 0.768 | 0.811 / 0.804 | 0.18 / 0.17 |
+| 70 | fc x 0.8 | 0.526 | 0.454 | 0.481 / 0.504 | 1.05 (0.92, 1.20) | 1.4 / 3.1 / 1.7 | 0.785 / 0.762 | 0.818 / 0.819 | 0.14 / 0.14 |
+| 71 | fc x 1.25 | 0.516 | 0.461 | 0.447 / 0.527 | 0.96 (0.84, 1.09) | 1.6 / 2.0 / 1.7 | 0.784 / 0.782 | 0.823 / 0.819 | 0.15 / 0.18 |
+| 72 | k0 x 0.75 | 0.519 | 0.458 | 0.455 / 0.504 | 1.05 (0.92, 1.21) | 1.4 / 1.8 / 1.7 | 0.776 / 0.773 | 0.819 / 0.818 | 0.15 / 0.16 |
+| 73 | k0 x 1.5 | 0.516 | 0.458 | 0.458 / 0.510 | 0.96 (0.83, 1.06) | 1.6 / 2.2 / 1.7 | 0.791 / 0.787 | 0.821 / 0.817 | 0.14 / 0.16 |
+| 74 | UZL <= 10 | 0.517 | 0.455 | 0.477 / 0.485 | 1.05 (0.92, 1.19) | 1.5 / 1.9 / 1.7 | 0.783 / 0.753 | 0.817 / 0.813 | 0.14 / 0.16 |
+| 75 | k1 x 0.7 | 0.516 | 0.459 | 0.462 / 0.508 | 1.03 (0.90, 1.17) | 1.5 / 1.9 / 1.7 | 0.783 / 0.772 | 0.821 / 0.819 | 0.14 / 0.16 |
+| 76 | k1 x 1.4 | 0.519 | 0.455 | 0.455 / 0.510 | 0.99 (0.86, 1.13) | 1.5 / 2.1 / 1.7 | 0.786 / 0.785 | 0.818 / 0.817 | 0.14 / 0.17 |
+| 77 | perc x 0.8 | 0.516 | 0.461 | 0.451 / 0.508 | 1.04 (0.90, 1.18) | 1.5 / 2.0 / 1.7 | 0.785 / 0.763 | 0.814 / 0.805 | 0.15 / 0.16 |
+| 78 | perc x 1.3 | 0.518 | 0.461 | 0.458 / 0.514 | 0.98 (0.86, 1.10) | 1.5 / 2.0 / 1.7 | 0.789 / 0.786 | 0.806 / 0.812 | 0.14 / 0.18 |
+| 79 | exponent 0.5 | 0.521 | 0.456 | 0.455 / 0.504 | 1.02 (0.90, 1.17) | 1.5 / 2.0 / 1.6 | 0.787 / 0.778 | 0.819 / 0.819 | 0.14 / 0.16 |
+| 80 | conduit share x 0.7 | 0.521 | 0.456 | 0.462 / 0.506 | 0.98 (0.82, 1.12) | 1.5 / 2.1 / 1.7 | 0.770 / 0.777 | 0.803 / 0.789 | 0.15 / 0.19 |
+| 81 | conduit share x 1.3 | 0.518 | 0.454 | 0.462 / 0.502 | 1.06 (0.92, 1.17) | 1.5 / 1.9 / 1.7 | 0.759 / 0.754 | 0.788 / 0.772 | 0.19 / 0.20 |
+| 82 | ddf x 0.85 | 0.523 | 0.458 | 0.470 / 0.500 | 1.00 (0.88, 1.14) | 1.5 / 1.9 / 1.7 | 0.785 / 0.783 | 0.820 / 0.824 | 0.14 / 0.16 |
+| 83 | t_melt +0.7 | 0.515 | 0.462 | 0.458 / 0.508 | 1.01 (0.89, 1.16) | 1.5 / 2.0 / 1.7 | 0.782 / 0.775 | 0.812 / 0.820 | 0.15 / 0.15 |
+| 84 | t_snow -2.5 t_rain +2.5 | 0.532 | 0.455 | 0.485 / 0.504 | 0.99 (0.85, 1.11) | 1.5 / 1.9 / 1.6 | 0.794 / 0.792 | 0.818 / 0.813 | 0.14 / 0.17 |
+| 85 | t_snow -3.5 t_rain +3.5 | 0.537 | 0.449 | 0.473 / 0.504 | 0.98 (0.85, 1.10) | 1.6 / 1.9 / 1.6 | 0.793 / 0.790 | 0.817 / 0.811 | 0.14 / 0.18 |
+| 86 | t_snow -3.0 t_rain +2.0 | 0.536 | 0.450 | 0.489 / 0.490 | 0.98 (0.85, 1.11) | 1.5 / 1.9 / 1.7 | 0.789 / 0.785 | 0.818 / 0.803 | 0.14 / 0.19 |
+| 87 | t_snow -2.0 t_rain +3.0 | 0.534 | 0.456 | 0.466 / 0.525 | 0.99 (0.86, 1.11) | 1.6 / 1.9 / 1.6 | 0.788 / 0.790 | 0.824 / 0.821 | 0.14 / 0.16 |
+| 88 | t_snow -2.5 t_rain +2.5 fc x 0.8 k0 x 1.5 | 0.532 | 0.463 | 0.477 / 0.516 | 0.98 (0.83, 1.08) | 1.5 / 3.3 / 1.7 | 0.791 / 0.781 | 0.820 / 0.810 | 0.13 / 0.15 |
+| 89 | t_snow -2.5 t_rain +2.5 UZL <= 12 k0 x 1.5 | 0.531 | 0.450 | 0.481 / 0.498 | 0.96 (0.83, 1.07) | 1.5 / 2.0 / 1.7 | 0.790 / 0.787 | 0.822 / 0.815 | 0.14 / 0.16 |
+| 90 | t_snow -2.5 t_rain +2.5 k0 x 1.5 | 0.525 | 0.462 | 0.462 / 0.518 | 0.94 (0.80, 1.03) | 1.6 / 2.1 / 1.7 | 0.794 / 0.793 | 0.819 / 0.812 | 0.14 / 0.17 |
+| 91 | t_snow -2.5 t_rain +2.5 topsoil x 0.7 | 0.533 | 0.455 | 0.481 / 0.508 | 0.99 (0.85, 1.11) | 1.5 / 2.1 / 1.7 | 0.794 / 0.789 | 0.820 / 0.812 | 0.15 / 0.17 |
+| 92 | t_snow -2.5 t_rain +2.5 topsoil x 1.4 | 0.535 | 0.454 | 0.489 / 0.504 | 0.98 (0.86, 1.11) | 1.5 / 2.8 / 1.8 | 0.793 / 0.788 | 0.819 / 0.815 | 0.14 / 0.17 |
+| 93 | t_snow -2.5 t_rain +2.5 UZL <= 10 ddf x 0.9 | 0.534 | 0.445 | 0.500 / 0.463 | 1.02 (0.90, 1.16) | 1.4 / 1.8 / 1.7 | 0.793 / 0.774 | 0.824 / 0.819 | 0.14 / 0.16 |
+| 94 | t_snow -2.5 t_rain +2.5 infcap x 1.5 | 0.535 | 0.456 | 0.477 / 0.514 | 0.97 (0.85, 1.10) | 1.6 / 2.5 / 1.7 | 0.793 / 0.790 | 0.818 / 0.813 | 0.14 / 0.17 |
+| 95 | t_snow -2.5 t_rain +2.5 velocity x 1.6 | 0.534 | 0.453 | 0.473 / 0.510 | 0.99 (0.87, 1.13) | 1.5 / 1.9 / 1.7 | 0.792 / 0.791 | 0.819 / 0.813 | 0.14 / 0.17 |
+| 96 | t_snow -2.5 t_rain +2.5 UZL <= 5 k0 x 1.3 | 0.533 | 0.453 | 0.496 / 0.488 | 1.01 (0.87, 1.15) | 1.5 / 1.9 / 1.6 | 0.791 / 0.767 | 0.818 / 0.810 | 0.15 / 0.16 |
+| 97 | t_snow -2.5 t_rain +2.5 ddf x 0.8 | 0.538 | 0.450 | 0.496 / 0.482 | 0.97 (0.85, 1.10) | 1.5 / 1.8 / 1.7 | 0.791 / 0.795 | 0.820 / 0.821 | 0.14 / 0.16 |
+| 98 | t_snow -2.5 t_rain +2.5 uptake x 0.8 | 0.533 | 0.451 | 0.489 / 0.508 | 0.97 (0.84, 1.08) | 1.6 / 1.9 / 1.7 | 0.792 / 0.789 | 0.815 / 0.790 | 0.19 / 0.20 |
+| 99 | t_snow -2.5 t_rain +2.5 | --hourly-seed 2 exponent 0.34 | 0.536 | 0.451 | 0.473 / 0.527 | 0.99 (0.86, 1.12) | 1.5 / 2.7 / 1.8 | 0.794 / 0.785 | 0.819 / 0.812 | 0.14 / 0.17 |
+| 100 | t_snow -2.5 t_rain +2.5 | --hourly-seed 3 exponent 0.34 | 0.539 | 0.447 | 0.496 / 0.502 | 0.99 (0.86, 1.11) | 1.5 / 2.4 / 1.7 | 0.794 / 0.788 | 0.819 / 0.813 | 0.14 / 0.17 |
+| 101 | t_snow -2.5 t_rain +2.5 | --hourly-seed 4 exponent 0.34 | 0.532 | 0.459 | 0.473 / 0.514 | 0.98 (0.85, 1.12) | 1.5 / 2.5 / 1.8 | 0.792 / 0.790 | 0.819 / 0.813 | 0.14 / 0.17 |
+| 102 | t_snow -2.5 t_rain +2.5 UZL <= 10 ddf x 0.83 | 0.540 | 0.445 | 0.508 / 0.476 | 1.02 (0.90, 1.16) | 1.4 / 1.8 / 1.7 | 0.792 / 0.777 | 0.821 / 0.820 | 0.14 / 0.16 |
+| 103 | t_snow -3.5 t_rain +3.5 UZL <= 10 ddf x 0.83 | 0.544 | 0.442 | 0.492 / 0.478 | 1.01 (0.89, 1.15) | 1.4 / 1.7 / 1.7 | 0.792 / 0.782 | 0.822 / 0.820 | 0.14 / 0.17 |
+| 104 | t_snow -2.5 t_rain +2.5 UZL <= 10 ddf x 0.83 k0 x 1.3 perc x 1.2 | 0.539 | 0.452 | 0.500 / 0.484 | 0.96 (0.84, 1.08) | 1.5 / 1.8 / 1.7 | 0.792 / 0.789 | 0.813 / 0.808 | 0.14 / 0.18 |
+
+On the fit of number 62 (0.545, 0.441, 0.492 / 0.467):
+
+| No. | Change | Hit | False | Below 250 km2, hit / false | Maxima median (quartiles) | 2002 / 2005 / 2013 | KGE | KGE log | Q95 |
+|---|---|---|---|---|---|---|---|---|---|
+| 105 | satshare 0.25 | 0.555 | 0.437 | 0.500 / 0.486 | 1.07 (0.93, 1.23) | 1.4 / 2.2 / 1.7 | 0.787 / 0.759 | 0.816 / 0.819 | 0.16 / 0.15 |
+| 106 | satshare 0.35 | 0.556 | 0.435 | 0.504 / 0.491 | 1.10 (0.96, 1.31) | 1.4 / 2.2 / 1.6 | 0.780 / 0.744 | 0.802 / 0.800 | 0.19 / 0.16 |
+| 107 | satshare 0.25 k0 x 1.5 | 0.551 | 0.434 | 0.504 / 0.479 | 1.01 (0.87, 1.15) | 1.5 / 2.6 / 1.8 | 0.796 / 0.780 | 0.818 / 0.818 | 0.17 / 0.15 |
+| 108 | satshare 0.3 k0 x 2 | 0.547 | 0.435 | 0.489 / 0.488 | 1.01 (0.86, 1.15) | 1.5 / 2.5 / 1.7 | 0.794 / 0.785 | 0.817 / 0.813 | 0.17 / 0.16 |
+| 109 | UZL = 0 k0 x 1.6 | 0.536 | 0.440 | 0.481 / 0.484 | 0.99 (0.86, 1.10) | 1.4 / 2.6 / 1.7 | 0.794 / 0.767 | 0.805 / 0.811 | 0.15 / 0.13 |
+| 110 | k1 x 0.6 | 0.542 | 0.443 | 0.504 / 0.470 | 1.05 (0.92, 1.20) | 1.4 / 2.2 / 1.6 | 0.786 / 0.767 | 0.820 / 0.816 | 0.15 / 0.14 |
+
+On the fit of number 63 (0.551, 0.426, 0.515 / 0.451):
+
+| No. | Change | Hit | False | Below 250 km2, hit / false | Maxima median (quartiles) | 2002 / 2005 / 2013 | KGE | KGE log | Q95 |
+|---|---|---|---|---|---|---|---|---|---|
+| 111 | UZL <= 6 | 0.552 | 0.425 | 0.515 / 0.447 | 1.03 (0.90, 1.17) | 1.4 / 2.2 / 1.6 | 0.792 / 0.767 | 0.816 / 0.804 | 0.16 / 0.15 |
+| 112 | satshare 0.35 | 0.548 | 0.430 | 0.511 / 0.460 | 1.07 (0.93, 1.24) | 1.4 / 2.0 / 1.6 | 0.786 / 0.760 | 0.815 / 0.801 | 0.17 / 0.16 |
+| 113 | t_snow -1 t_rain +1 | 0.555 | 0.425 | 0.500 / 0.463 | 1.01 (0.87, 1.13) | 1.5 / 2.1 / 1.8 | 0.794 / 0.778 | 0.823 / 0.801 | 0.16 / 0.16 |
+| 114 | fc x 0.85 | 0.553 | 0.432 | 0.519 / 0.471 | 1.04 (0.93, 1.19) | 1.4 / 2.1 / 1.6 | 0.787 / 0.765 | 0.818 / 0.818 | 0.15 / 0.14 |
+| 115 | k0 x 0.8 | 0.552 | 0.431 | 0.511 / 0.460 | 1.05 (0.92, 1.19) | 1.4 / 2.0 / 1.7 | 0.790 / 0.772 | 0.823 / 0.816 | 0.16 / 0.15 |
+| 116 | velocity x 1.6 | 0.552 | 0.425 | 0.515 / 0.458 | 1.03 (0.90, 1.17) | 1.5 / 2.3 / 1.6 | 0.790 / 0.774 | 0.823 / 0.811 | 0.17 / 0.15 |
+
+These are 60 forms in this round. Around number 63 every change stays within 0.005 of its hit rate: the parameters are on a plateau.
+
+**Frozen for the test: number 63.** Corrected rain `oi25` and velocity exponent 0.34 as in round 1. For every parameter set of the country: upper threshold at most 10 mm, k0 x 2.6,
+percolation x 1.6, conduits at most 1 day, degree-day factor x 0.75, `t_snow` 3 degrees lower, `t_rain` 3 degrees higher, share of saturation runoff 0.25. The set of the glacier layer (`oetztaler-ache-tumpen`) stays as
+it is. Sets and precipitation factors are fitted again by the steps of main on 1963 to 1992. SHA-256 of the frozen files: choice of sets `c9abaf9a14a9ab61`, factors `aa98ed34b50b961b`,
+parameter files in order of name `c430de75bf42392d`, forcing `b47148406b3d6611`, daily outflow of the units `723c022ea221ce74`; of the test script `582cc6af62bd4da7`, the test set `eb914857d27bbc06`, the
+small gauges `3b7a376db7a80b18`.
+
+On the development gauges number 63 meets every limit. **Expected at the test set:** weighted to the sizes and heights of the test gauges (known from the static table), its development hit rate is
+0.49 to 0.50 and its false alarm ratio 0.46 to 0.48. The chance to pass criterion 1 is about 40 %, that of criterion 2 about 90 %.
+
+## 14. Test on the unseen gauges (once, 93 gauges, 591 floods)
+
+Freeze 937db859, then one call of the test script (2026-12-28). **Seven of nine criteria hold; the hit rate (1) and the low flow of 1993 to 2023 (5c) fail. The round fails, and the game stays as it is.**
+
+| No. | Criterion | Limit | Main | Number 63 | Result |
+|---|---|---|---|---|---|
+| 1 | hit rate | >= 0.50 | 0.379 | 0.475 | **fails** (-0.025) |
+| 2 | false alarm ratio | <= 0.50 | 0.611 | 0.483 | holds |
+| 3a | ratio of the mean annual maximum, median | 0.90 to 1.10 | 0.897 | 0.944 | holds |
+| 3b | the same, quartiles | 0.75 to 1.25 | 0.715, 1.037 | 0.780, 1.152 | holds |
+| 4 | factor of the return period, 2002 / 2005 / 2013 | <= 3 each | 1.86 / 7.05 / 2.16 | 1.70 / 2.87 / 1.73 | holds |
+| 5a | median KGE, 1963-1992 (147 gauges) | >= main - 0.019 | 0.6016 | 0.6323 | holds (+0.031) |
+| 5a | median KGE, 1993-2023 (180 gauges) | >= main - 0.019 | 0.6084 | 0.6467 | holds (+0.038) |
+| 5b | median KGE of the logarithms, 1963-1992 | >= main - 0.02 | 0.624 | 0.685 | holds |
+| 5b | the same, 1993-2023 | >= main - 0.02 | 0.628 | 0.651 | holds |
+| 5c | median error of Q95, 1963-1992 | <= main + 0.02 | 0.301 | 0.298 | holds |
+| 5c | the same, 1993-2023 | <= main + 0.02 | 0.270 | 0.360 | **fails** (+0.090) |
+| 6 | 1 and 2 not worse than main, one better | | | both better | holds |
+
+Reported, decides nothing: the limit of round 1 on the KGE (main - 0.01) would hold too, on the 93 gauges (0.663 to 0.684, 0.644 to 0.681) and on all 180. The median of the paired changes is
++0.023 and +0.020. Resampling error by river system: hit rate 0.026, false alarm ratio 0.025, gain in the hit rate 0.024 (the gain of 0.096 is four times that).
+
+| Group | Gauges | Floods | Hit rate, main to 63 | False alarms, main to 63 |
+|---|---|---|---|---|
+| below 200 km2 | 59 | 377 | 0.36 to 0.46 | 0.62 to 0.50 |
+| 200 km2 and more | 34 | 214 | 0.41 to 0.51 | 0.60 to 0.45 |
+| mean height below 600 m | 31 | 184 | 0.46 to 0.52 | 0.54 to 0.48 |
+| 600 to 1,200 m | 29 | 182 | 0.42 to 0.54 | 0.55 to 0.42 |
+| above 1,200 m | 33 | 225 | 0.28 to 0.39 | 0.72 to 0.54 |
+
+By year: 1999 0.47 to 0.33 (15 floods), 2002 0.73 to 0.84 (51), 2005 0.24 to 0.38 (21), 2013 0.74 to 0.84 (31), 2021 0.00 to 0.38 (8).
+
+**After the test** (the gauges are spent now; none of this changes the result):
+
+- **The rain probably sets the ceiling of the hit rate here.** A regression trained on the 180 development gauges and applied to the test gauges reaches 0.479 / 0.499 (hit / false) from rain and melt alone and
+  0.496 / 0.459 with the flows of the model added. At these gauges a limit of 0.50 is about what this method can draw from the corrected rain; another method might find a little more.
+- 11 % of the floods have a simulated peak between 0.9 and 1.0 times the model's HQ10, a tenth one below half of it.
+- **Criterion 5c had no power on this set.** The resampling error of the difference is 0.059 against a margin of 0.02. The bias of the low flow fell (median ratio 0.90 to 1.00 in 1993 to 2023, 0.87 to
+  0.95 before), the scatter grew: the median of the paired changes of the error is +0.021 (+0.014 before). The growth sits below 600 m (0.56 to 0.63) and below 200 km2 (0.35 to 0.42);
+  at 200 km2 and more the error stays (0.18 to 0.19). So a small loss at small lowland gauges is likely, one of 0.09 is not shown. The protocol took this limit over from round 1 without a dry run; the dry
+  run covered 5a only. That was a gap of the protocol.
+- The median KGE at these gauges is 0.60 to 0.65 against 0.76 to 0.80 at the development gauges, for main as well: main's scores at its own gauges do not carry over to small unmeasured catchments.
+
+**What a third round needs.**
+
+1. **Better rain between the stations**, first of all. Candidates: hourly radar and station analyses of GeoSphere Austria for the recent years (licence, start year and `robots.txt` to be checked), and
+   the hourly station rain of eHYD. They must cover storms of the test years. Without them more fitting of the model gains little: the regression says so.
+2. **Snow and rain by height inside a unit** (bands of the snow store) instead of the widened ramp, for the high catchments; and quick runoff of a wet part of a unit for showers. Both are changes of structure.
+3. **Low flow of small lowland catchments**: percolation x 1.6 acts everywhere; its effect below 600 m needs its own look.
+4. **A new test set.** Left are gauges below 50 km2, years after 2023 (the forcing ends in 2023), and records of neighbours whose terms and `robots.txt` allow the fetch. All 273 gauges of
+   100 km2 or more used so far, and the 87 small ones, are development data now. Every criterion needs its power computed beforehand, 5c as well as 5a.
+5. Or a decision of the owner: number 63 beats main at gauges neither has seen (hits 0.38 to 0.48, false alarms 0.61 to 0.48, KGE +0.03), and misses the absolute limit of 0.50. To adopt it all the same is a
+   decision, not a passed test.
+
+**What is in the repository.** Nothing new runs: no step, switch or table was added, and the default results are those of main. The rule, its parameter values and the checksums stand in section 13. Not measured,
+because the test failed before: effects on low-flow rules, hydropower, sediment, the water fund, irrigation, campaigns, references, scenario targets, play time, saves and the weather
+generator.
 
 ## Sources
 

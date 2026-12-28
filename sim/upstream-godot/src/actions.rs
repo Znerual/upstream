@@ -650,6 +650,9 @@ pub struct SeasonOutcome {
     pub safe_share: f64,
     /// What the season handed to the society model (supply, health, ecology, energy).
     pub summary: upstream_game::summary::SeasonSummary,
+    /// Own water of industry and power stations by unit, foreign units included.
+    #[serde(default)]
+    pub works: Vec<upstream_sim::water_use::works::WorksUse>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -738,6 +741,8 @@ pub struct Campaign {
     /// Saved economic migration factors of the dynamic population path.
     population: crate::population_path::PopulationState,
     model: WaterModel,
+    /// Own water of industry and power stations (`demand/works.csv` of the package); `None` without the table.
+    works: Option<crate::works_water::WorksTable>,
     state: CountryState,
     inputs: SimInputs,
     jobs: Vec<ResearchJob>,
@@ -829,6 +834,8 @@ pub struct Campaign {
     economy_missing: Option<economy2::Missing>,
     /// The recorded tickets of public transport as history (`ticket_history_api.rs`): read from the package, never saved.
     ticket_record: Option<Arc<TicketRecord>>,
+    /// Electricity of the states and over the borders, and the next unit downstream of every unit.
+    region_power: Option<Arc<(crate::power_regions::RegionPower, Vec<Option<usize>>)>>,
 }
 
 impl Campaign {
@@ -1000,6 +1007,7 @@ impl Campaign {
             demand,
             population: crate::population_path::PopulationState::default(),
             model,
+            works: None,
             state,
             inputs,
             jobs: Vec::new(),
@@ -1050,6 +1058,7 @@ impl Campaign {
             trial: false,
             economy_missing: None,
             ticket_record: None,
+            region_power: None,
         };
         let mut campaign = campaign;
         campaign.run.state.setup.economy = campaign.economy_model();
@@ -1213,12 +1222,38 @@ impl Campaign {
                 None
             })
             .map(Arc::new);
+        // Figures to look at as well: electricity by federal state and border, for a package of the whole country.
+        if campaign.owners.has_foreign() {
+            let down: Vec<Option<usize>> = game
+                .package()
+                .reaches
+                .iter()
+                .map(|r| r.downstream)
+                .collect();
+            campaign.region_power =
+                crate::power_regions::RegionPower::load(package_dir, regions_dir, region, &down)
+                    .unwrap_or_else(|e| {
+                        eprintln!("upstream: {e}; the game shows no electricity by state");
+                        None
+                    })
+                    .map(|r| Arc::new((r, down)));
+        }
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
         if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
             let transfers = crate::water::Transfer::parse_table(&text, units)?;
             if let Some(water) = game.basin().water.as_ref() {
                 campaign.model.add_transfers(water, transfers);
             }
+        }
+        // Works with their own water. A save from before them brings back a water system without them (`restore`).
+        campaign.works = crate::works_water::WorksTable::load(package_dir, &water_use)?;
+        if let (Some(t), Some(water)) = (&campaign.works, game.basin_mut().water.as_mut()) {
+            if t.places.iter().any(|p| p.unit >= units) {
+                return Err("demand/works.csv names a unit the package has not".into());
+            }
+            water.works = Some(upstream_sim::water_use::works::WorksSystem::new(
+                t.max_river_share,
+            ));
         }
         let own: Vec<bool> = (0..campaign.units)
             .map(|u| campaign.owners.is_own(u))
@@ -1329,6 +1364,14 @@ impl Campaign {
     }
     pub fn params(&self) -> &ActionParams {
         &self.params
+    }
+    /// Electricity by federal state and border (`power_regions.rs`); `None` when switched off or in a catchment.
+    pub fn region_power(&self) -> Option<&crate::power_regions::RegionPower> {
+        self.region_power.as_deref().map(|r| &r.0)
+    }
+    /// Next unit downstream of every unit; empty without the electricity by state.
+    pub(crate) fn downstream(&self) -> &[Option<usize>] {
+        self.region_power.as_deref().map_or(&[], |r| &r.1)
     }
     /// The recorded tickets of public transport, if the package has them.
     pub fn ticket_record(&self) -> Option<&TicketRecord> {
@@ -2770,6 +2813,16 @@ impl Campaign {
         for (u, node) in water.nodes.iter_mut().enumerate() {
             node.governed = self.owners.is_own(u);
         }
+        if let (Some(t), Some(works)) = (&self.works, water.works.as_mut()) {
+            t.open_season(
+                works,
+                f64::from(model.year),
+                (inputs.works_multiplier, inputs.permit_scale),
+                &self.params,
+                &self.mean_outflow_m3s,
+                |u| self.owners.is_own(u),
+            );
+        }
         if !self.owners.has_foreign() {
             model.set_season(water, &setup, &self.params);
             return;
@@ -3054,6 +3107,11 @@ impl Campaign {
         let treatment = self.treatment_levels(&rows);
         let (mut summary, safe_share) =
             self.summary(game, &rows, &report, &capital, &treatment, k, &nodes);
+        let works = (game.basin().water.as_ref())
+            .and_then(|w| w.works.as_ref())
+            .map(|w| w.season().to_vec())
+            .unwrap_or_default();
+        summary.works = crate::works_water::by_unit(&works, |u| self.owners.is_own(u));
         // Ecological status of the reaches: replaces the flow-based ecology index.
         if let Some(index) = self.score_ecology(game, &report, hydro_season.as_ref(), date) {
             summary.ecology_index = index;
@@ -3215,6 +3273,7 @@ impl Campaign {
             self.publish_facts(game);
         }
         self.last = Some(SeasonOutcome {
+            works,
             year: date.season_year(),
             season: date.season(),
             report,
@@ -4682,5 +4741,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record }
+    runtime { works, history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record, region_power }
 } }

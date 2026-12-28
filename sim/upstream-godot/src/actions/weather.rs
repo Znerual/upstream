@@ -68,6 +68,9 @@ impl Campaign {
         energy.cdd_anomaly = a.cdd;
         energy.hdd_normal_year = normals.hdd_year;
         energy.cdd_normal_year = normals.cdd_year;
+        if let Some(tables) = &self.cfg.energy {
+            energy.heat_pump_gwh = self.state.energy.heat_pump_gwh(tables, report.year);
+        }
     }
 
     /// Writes the hourly wind and solar generation and the daily hydropower of the season into the

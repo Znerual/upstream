@@ -35,7 +35,7 @@ crops = ["potato"]
 [[group]]
 id = "vegetables"
 name = "Vegetables"
-crops = ["field_vegetables"]
+crops = ["field_vegetables", "green_peas"]
 
 [[group]]
 id = "fruit"

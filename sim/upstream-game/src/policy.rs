@@ -425,6 +425,9 @@ pub struct SimInputs {
     /// country (`upstream_sim::water_use::level_rule`).
     #[serde(default)]
     pub well_level_rule_level: f64,
+    /// Factors on the own water of industry and of power stations (`economy2::works_factors`); no tariff acts on it.
+    #[serde(default = "no_change")]
+    pub works_multiplier: [f64; 2],
     /// Real price relative to the reference tariff.
     pub tariff_ratio: f64,
     /// Infrastructure capacities after condition (build, decay).
@@ -448,6 +451,10 @@ pub struct SimInputs {
     /// (`zoning.rs`); neutral without them.
     #[serde(default)]
     pub zoning: crate::zoning::ZoningInputs,
+}
+
+fn no_change() -> [f64; 2] {
+    [1.0; 2]
 }
 
 fn strict_mult(cfg: &Config, st: &CountryState, kind: PolicyKind) -> f64 {
@@ -480,6 +487,7 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
             .clamp(0.0, 1.0),
         well_level_rule_level: effective_by_kind(cfg, st, PolicyKind::WellLevelRule)
             .clamp(0.0, 1.0),
+        works_multiplier: crate::economy2::works_factors(cfg, st),
         tariff_ratio: tariff_ratio(cfg, st),
         capacity: crate::projects::capacity_totals(cfg, st),
         border_flow_factor: crate::diplomacy::border_flow_factors(cfg, st),
