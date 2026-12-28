@@ -263,7 +263,8 @@ What would decide:
    its robots.txt, so they were not fetched; the owner can download them by hand.
 2. Recognised damage of the Katastrophenfonds by municipality or district and event, not payments by Land and year.
 3. Simulated peaks that hold the rank of the floods: the check at the gauges above is the measure. As long as 2005 and 2021
-   are missing in Tyrol, no event test on simulated peaks can pass.
+   are missing in Tyrol, no event test on simulated peaks can pass. Tried on 2026-12-28 (`docs/research/flood-peaks.md`): better on
+   held-out gauges, not adopted, 2005 and 2021 still mostly missed.
 
 ## Sources
 

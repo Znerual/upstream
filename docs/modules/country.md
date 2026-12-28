@@ -231,6 +231,11 @@ too high before on the small catchments (2.11 against 1.71, now 1.77). On the 5 
 median KGE of the same gauges rose from 0.765 / 0.737 to 0.796 / 0.760. Validation entry of 2026-12-19, "Flood peaks:
 channel routing with local stores, 07:00 rain day and the peak objective".
 
+**Local stores whose velocity follows the flow (2026-12-28, off).** `country run --local-store-exponent 0.34` lets the
+velocity of the local stores grow with their flow (`river::local_store_day`, Leopold and Maddock 1953); the default 0 keeps the
+linear stores. Together with rain corrected by gauges (`pipeline/rain_from_gauges.py`) it missed one criterion of its test
+(`docs/research/flood-peaks.md`, section 8); neither the pipeline nor the game uses it.
+
 **Bounded aquifer storage and the choice of sets (2026-12-20).** The flood-peak sets above left the aquifer storage
 free; with it the groundwater nitrate of the foreland and the safe water of the passive campaign moved off. Two
 recalibrations with the specific yield held within each unit's lithology range (thickness 5 to 40 m and 5 to 200 m) and
