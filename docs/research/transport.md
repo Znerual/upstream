@@ -1742,3 +1742,31 @@ All powers from read records. With all rules of a part together a true law passe
 - On the read award notices, which shaped the rule: motorway 77 of 77 families, railway 89 of 91.
 
 **Freeze.** Laws, numbers and checksums go into a commit before an unseen record is opened. One test. The unseen records are downloaded into a sealed folder; until the freeze only their number is looked at.
+
+### Freeze, before any unseen record
+
+Frozen on 2026-12-28. The rest of the records of 2019 to 2021 was loaded after the protocol (3,071 of ASFINAG, 8,266 of ÖBB) and belongs to the development set.
+
+**Railway law**, fitted on 545 development contracts with a place, 2019 to 2026:
+
+| Law | free numbers | deviance, each year left out in turn | all years | overlap |
+|---|---|---|---|---|
+| km | | 134.6 | 45.0 | 0.881 |
+| R1 class of the line | low rank and sidings weigh 0.02 (at the bound) | 112.4 | 22.9 | 0.930 |
+| R2 trains a year | power 1.08 | 109.3 | 18.5 | 0.939 |
+| **R3 trains, lines without a figure apart** | power 0.94, weight 0.02 of a line with 50,000 trains (at the bound) | **105.7** | 14.8 | 0.947 |
+
+R3 is taken by the rule. In words: contracts from 0.75 MEUR come nearly in proportion to the train kilometres, and hardly any on branch lines without published traffic. Shares by state: Burgenland 2.4, Carinthia 7.1, Lower Austria 28.6, Upper Austria 14.4, Salzburg 7.6, Styria 16.2, Tyrol 12.1, Vorarlberg 3.2, Vienna 8.4 %. Traffic: 97 segments of 2020 with both directions, laid on the railway of the GIP by the shortest way between the stations.
+
+**Numbers**, contracts concluded 2019 to 2021:
+
+| Body | contracts | a year | mean and spread of the logarithm (EUR), least 0.75 MEUR | median of the law | days, median |
+|---|---|---|---|---|---|
+| ASFINAG | 354 | 122.5 | 12.435, 2.119 | 2.23 MEUR | 276 |
+| ÖBB-Infrastruktur | 438 | 159.0 | 9.192, 2.513 | 1.62 MEUR | 231 |
+
+Contracts of 2021 whose record was last changed in 2022 or later lie in the half or quarter that was read and count twice or four times. State roads for S2: median 0.161 MEUR. The large contracts of the read part of 2022 to 2026 are underestimated (90 % point 0.61 and 0.68 of the record), as in section 26; this is known and stays, because the numbers are fitted on 2019 to 2021 only.
+
+The test script was tried on the parts read in section 26, whose results are known; it runs once on the unseen ones.
+
+Checksums (SHA-256, first 12 digits; scripts in the working copy, `data/logs/transport-works-6/frozen6/`): `fit6.py` 32aaf5aa46f6, `test6.py` 439fcebbbec2, `payer6.py` a270455aedf0, `kd.py` 696dfdb2de49, `place.py` 3ac269670e00, `records5.py` 11182fa6ac14, `net.py` daba6e8d2b8d, `law5.py` 22488d49996c, `seg.py` 550bfff3fbff, `seg0.py` c634b518345c, `calls.py` 9c48f9d5befd, `families_lib.py` db29bb40fe56, `segments.csv` cf55fb9a908d, `awards_dev.jsonl` 7ced2372cce2, `frozen6.json` 568f8f468f9c.
