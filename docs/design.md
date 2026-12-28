@@ -415,7 +415,10 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     damage-equivalent area by land use from the JRC river flood hazard maps, with a protection standard per unit
     (FLOPROS, dated places); they give the flood-zone people of the levee quote and the analysis measure. The damage
     stays with the power law: the maps missed the 2013 loss by a factor of twelve under the decision rule
-    (`docs/modules/flood-maps.md`). Open: dated protection along the Danube and the unmapped small streams.
+    (`docs/modules/flood-maps.md`). A second round (2026-12-28) split that factor (37 % protection on the Danube, 23 %
+    infrastructure outside the damage classes, 40 % smaller rivers) and tested a model with dated protection, small rivers and
+    torrents on ten held-out floods: 1 of 10 within a factor of 2, so the power law stays, although it fails the same test (2 of 10).
+    Open: the official flood zones (CC BY 4.0, download by hand), damage records by municipality, better event peaks.
 
 Added 2026-11-24 (user decision; not yet ordered among each other, suggested order for Austria: 15, 16, 17, 18,
 then 19-22):
