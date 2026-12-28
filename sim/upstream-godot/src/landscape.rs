@@ -1234,7 +1234,8 @@ impl Landscape {
             }
             // Without a quota the farms keep to the volume of their permits on their own.
             irr.asked_share = match (irr.permit_mm, irr.permit_binds) {
-                (Some(mm), true) => {
+                // Nothing to share out on a day without demand (most of the year).
+                (Some(mm), true) if irr.demand.iter().any(|d| *d > 0.0) => {
                     let ha = irr.system.irrigated_area_ha();
                     (0..irr.demand.len())
                         .map(|u| {
