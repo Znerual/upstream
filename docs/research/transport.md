@@ -7,7 +7,7 @@ scripts in the working copy (`data/logs/transport/`, not versioned); this page h
 ## Summary
 
 Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core,
-section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 and 23, both tests failed.
+section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 to 25, four tests failed, nothing is built.
 
 - Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
   (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
@@ -1476,3 +1476,51 @@ No rule, limit or form of the model was changed after the protocol.
 
 Checksums (`data/logs/transport-works-4/`, first 16 digits): `model.py` 823adaacc051691f, `austria.py` 289e8e67c73125ec, `dev3.py` e16d3d81f4b1aece, `dev5.py` da2b9243c7ddb474, `austria5.py` 77a2b7cd4ac18ca8, `norway4.py` 84086a011fb78606, `norway4chain.py` 88060ffe3961ea17, `norway5.py` 895257e05cd259db, `southtyrol4.py` 3d8645354aa3dbae,
 `southtyrol5.py` 7e17f8bc1cb7f6f3, `bc5.py` de6705d09936e505, `houses.py` 5afc27ebed540287, `pay5.py` 6ca3d301bc03e156, `frozen_f.txt` a6b657a8a7cb4003, `frozen_projects.csv` 396ec980222a1235, `frozen.txt` 835b1c3b5ab9df3f.
+
+### Result: failed, nothing is built in the game
+
+Each test was run once on 2026-12-28 after the freeze (commit 6e0d2a0a); validation 2026-12-28-03.
+
+| Rule | Limit | Outcome seen before? | Result | |
+|---|---|---|---|---|
+| B2 avalanches, Austria 2005 to 2026, 140 stretches and 3 places outside | at least 0.5 | unseen | 0.30 (0.42 without the places outside) | **failed** |
+| B3 the same | at most 0.33 | unseen | 0.48 | **failed** |
+| B4 the same | at least 5 | unseen | 24 places, 44 events | passed |
+| B2 avalanches, Norway 2014 to 2026, 2,705 sections and 1,717 places outside | at least 0.5 | unseen | -0.34 (0.40 without the places outside) | **failed** |
+| B3 the same | at most 0.33 | unseen | 0.39 | **failed** |
+| B4 the same | at least 5 | unseen | 2,487 places | passed |
+| B2 torrents, Austria 2005 to 2026, 693 stretches | at least 0.5 | unseen | 0.22 (0.37 without the places outside) | **failed** |
+| B3 the same | at most 0.33 | unseen | 0.34 | **failed** |
+| B4 the same | at least 5 | unseen | 179 places, 555 events | passed |
+| B2 torrents, South Tyrol 2013 to 2025, 997 stretches | at least 0.5 | unseen | 0.12 (0.26) | **failed** |
+| B3 the same | at most 0.33 | unseen | 0.59 | **failed** |
+| B4 the same | at least 5 | unseen | 229 places | passed |
+| A4 nothing built, British Columbia, messages 2006 to 2018; 2019 to 2025 | 0.8 to 1.25 | **seen** | 1.24; 0.89 | passed |
+| A5 worst tenth, the same | 0.67 to 1.5 | **seen** | 1.49 (347 closures, model 233); 1.10 (167, 152) | passed |
+| C1 a real work pays, 11 projects | 64 to 94 % | ratios unseen | 9 % (one of 11), median ratio of gain to cost 0.30 | **failed** |
+| C2 more often with works than without | more | unseen | 81 % of 21 paths against 63 % of 30 | passed, but see below |
+| B5 no work | as on main | | no code of the game is changed | passed |
+
+South Tyrol had been run with two priors, an equal one and one by length; the table shows the equal one, and the other (0.18 and 0.57) fails too. In Norway the table shows the prior by the expert value, as fixed; the equal one gives -0.35 and 0.42.
+
+**Verdicts: avalanches failed, torrents failed, value failed. A4 and A5 hold on the cleaned record**, both near their limit in the older messages, and on outcomes that were seen, so they are no new evidence. The fault of section 24 did come, at least in part, from mixing two message forms.
+
+After the test, to understand it (nothing here is evidence for a rule):
+
+- **The Austrian cadastre is not an even record of avalanches at a place.** 31 of the 44 later avalanche events fell on the 48 stretches with an earlier one, but on only 15 of these. The worst tenth held 82 % of the events before and 49 % after; the stretch with the most events (84) had none. Who reports changes: avalanche events in Vorarlberg fell from 830 (1980 to 2004) to 216
+  (2005 to 2026), in Upper Austria they rose from 22 to 206, and single years hold 1 event or 410. The exposure from this register is partly the zeal of its reporters.
+- **Little can be asked of 44 events.** Perfect knowledge of the rates would give a rank correlation of about 0.56 for avalanches, near the limit of 0.5; for torrents about 0.70, so there the failure is not for lack of events. Longer stretches (gaps to 1,000 m) give 0.31 and 0.27 and meet B3 (0.28 and 0.25), an event only within 100 m gives 0.01 and -0.03. The development figure of 0.57 did not carry over to the next
+  period.
+- **In Norway almost half of the later slides (2,375 of 5,158) fell outside every known section.** Where people list sections, small slides come elsewhere as well. Inside the known sections the correlation is 0.40, as in the development.
+- **What the place needs is a log of closures kept by one office.** In British Columbia, where the road service writes down each closure, the same model reaches 0.71 (2006 to 2018) and 0.46 (2019 to 2025) in the test half, with false places of 0.28 and 0.32. The second is still below 0.5, and all these years were seen, so this is a hint and no proof that the method works on such a log. On event registers it does not.
+- **C2 says nothing.** The paths pay only through the relative exposure of a few stretches with dozens of old events. With the same exposure everywhere no path pays in either group (0 of 21, 0 of 30).
+- **C1 is not saved by the houses.** Only the Kaltenbachgraben avalanche pays (28 houses, 2.1 million EUR; ratio 1.46). The others protect 0 to 22 houses for 2.3 to 8.0 million EUR at prices of 2012. With the highest factors of the guideline (2.0 and 1.3) it is still one of 11. Three parts of the gap can be named and were not separated: the assessments behind the 83 % are from 1989 to 2003 and counted building land; hotels
+  and lost overnight stays are a quarter of the benefit there and are only in the mean value of a building here; and the projects of the fact sheets may be larger than the average. No fact sheet publishes its ratio.
+
+### What would decide it
+
+1. **The closure log of a state road department** (Vorarlberg since 2005, Tyrol), with road, km, date and cause. Only the owner can ask. The test on it is ready: exposure from the first half of the years, B2, B3, A4 and A5 on the second.
+2. **The benefit-cost sheets of about 20 projects of the control service**, with houses, hotels, cost and ratio, to see which entry carries the gain. Only the owner can ask.
+3. **Unseen evidence left:** Norwegian closures by rock and ice; protection works in South Tyrol; British Columbia from the yearly file of 2026, once the ministry publishes it; Swiss cantonal registers. Now spent: the Austrian cadastre to 2026 near the lines, Norwegian slides of snow and debris without a closure, the hydraulic register of South Tyrol on roads.
+
+**Decision.** No switch, no building action, no text, no table in the package. The closures of the game are those of main.
