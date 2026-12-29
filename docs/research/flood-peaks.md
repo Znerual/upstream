@@ -625,6 +625,104 @@ rate and false alarm ratio of the unseen set, the KGE of the logarithms, and the
 - The rule is countrywide; nothing is set per gauge or event. Sets and factors come from 1963 to 1992.
 - One form is frozen by a commit with its checksums. Then one call prints parts A, B and G. The protocol is not amended after its commit: if it cannot be carried out as written, the round stops and says so.
 
+## 18. Diagnosis of round 3 (360 known gauges)
+
+**Why number 63 lost low flow in the lowland.** The change of the Q95 error (part B of section 16) was taken apart step by step, each run with everything before it:
+
+| Step | Hit rate / false alarm ratio, 100 km2 or more | Q95 error, all, 1963-92 / 1993-2023 | Q95 error below 600 m | Summer error, all |
+|---|---|---|---|---|
+| corrected rain | 0.461 / 0.521 | +0.001 / +0.002 | -0.006 / -0.010 | +0.002 / +0.003 |
+| and the exponent of the local store | 0.461 / 0.511 | +0.002 / +0.005 | -0.003 / -0.002 | +0.005 / +0.010 |
+| and rule E on main's own choice of sets | 0.507 / 0.465 | -0.002 / +0.008 | +0.005 / +0.023 | +0.048 / +0.042 |
+| rule E, sets chosen again, main's factors | 0.525 / 0.451 | -0.003 / +0.003 | **+0.083 / +0.058** | +0.015 / +0.004 |
+
+Main has 0.411 / 0.577. The rain, its dry days, the percolation and the cap of the fast karst path are not the cause. **The loss came with the new choice of sets**: the score of the choice has no
+term for low flow, and at 49 of 91 lowland gauges it took another set than main. Floods gained little from it (0.507 to 0.525). So a threshold of wetness for the fast flow would have repaired
+nothing, and the repair is in the choice: a term for the Q95 of the year and of the summer, and the votes of all 360 known gauges instead of the 180 of the model's list.
+
+**Rain between stations** (rain gauges left out in ten folds, relative daily rain):
+
+| Interpolation | Period | Error (rmse) | The largest days found |
+|---|---|---|---|
+| SPARTACUS alone | 2012-2023 | 1.061 | 0.609 |
+| eHYD residuals on SPARTACUS, with GeoSphere stations | 2012-2023 | 0.796 | 0.714 |
+| INCA alone (hourly analysis, 1 km, with radar) | 2012-2023 | 0.796 | 0.710 |
+| residuals on the mean of SPARTACUS and INCA | 2012-2023 | 0.692 | 0.742 |
+
+On all years 780 stations of GeoSphere Austria raise the explained variance of the residual from 0.352 to 0.372; other lengths (20 to 50 km), error shares (0.08, 0.15) and a root of the rain change it by less
+than 0.01. **None of it finds more floods**: with the sets of number 63 the rain with the added stations gives 0.520 / 0.459 and the one with INCA from 2012 on 0.519 / 0.461, against 0.525 / 0.447. The rain of round 1 stays.
+
+**July showers and wet ground.** At 2,421 summer floods the ratio of modelled to recorded peak (each over its own mean flood) was explained by rain, area, height and season (0.11 of its variance, river systems left
+out), with the wetness of the 30 days before 0.19, with the largest hour at the nearest 5-minute gauges 0.15, with both 0.21. The sign is the reverse of the assumption: the model answers too much to wet
+ground (correlation +0.33) and too little to short rain on dry ground (-0.30 with the share of the largest hour). A flatter runoff curve (beta x 0.7) does not find more floods (section 19).
+
+**Height bands.** Five bands of equal area per unit, 6 K/km (median spread between the lowest and the highest band 280 m, 1,110 m in a tenth of the units), rain and snow, melt and pack in each band. They
+replace the wide range of the snow line of rule E, which stood for them: without both 0.506 / 0.472, with the bands 0.532 / 0.450, with the bands and half the range 0.534 / 0.443, with a KGE higher by 0.02.
+
+## 19. Forms of round 3 and the frozen form
+
+Numbers 66 to 80 use the sets and factors of number 63 (they saw their own gauges), to compare rules cheaply. All 360 gauges, hit rate / false alarm ratio at 100 km2 or more and at 50 to 100 km2, change of the KGE and of
+the Q95 error against main (1963-92 / 1993-2023).
+
+| No. | Form | 100 km2 or more | 50-100 km2 | KGE | Q95 error |
+|---|---|---|---|---|---|
+| 63 | as frozen in round 2 | 0.525 / 0.447 | 0.448 / 0.560 | +0.031 / +0.033 | -0.009 / +0.003 |
+| 66 | rain with GeoSphere stations | 0.520 / 0.459 | 0.439 / 0.560 | +0.030 / +0.033 | -0.010 / +0.002 |
+| 67 | and INCA from 2012 on | 0.519 / 0.461 | 0.446 / 0.551 | +0.030 / +0.036 | -0.011 / +0.003 |
+| 68 | 63 without the range of the snow line | 0.506 / 0.472 | 0.429 / 0.579 | +0.018 / +0.019 | -0.002 / 0.000 |
+| 69 | 68 with five bands, 6 K/km | 0.532 / 0.450 | 0.468 / 0.550 | +0.037 / +0.041 | +0.001 / +0.011 |
+| 70 | 69, rain + 40 % per km | 0.527 / 0.443 | 0.459 / 0.540 | +0.030 / +0.037 | -0.004 / +0.006 |
+| 71 | 69 with half the range | 0.534 / 0.443 | 0.476 / 0.545 | +0.038 / +0.043 | +0.006 / +0.015 |
+| 72 | 71, rain + 20 % per km | 0.535 / 0.443 | 0.478 / 0.542 | +0.035 / +0.042 | +0.003 / +0.012 |
+| 73, 74 | 71 with 5 and with 7 K/km | 0.532 / 0.449, 0.536 / 0.443 | 0.476 / 0.545, 0.476 / 0.535 | +0.043 / +0.045, +0.031 / +0.040 | 0.000 / +0.011, +0.011 / +0.018 |
+| 75, 76 | 71, melt x 1.2 and x 0.87 | 0.537 / 0.443, 0.529 / 0.449 | 0.476 / 0.544, 0.472 / 0.541 | +0.045 / +0.046, +0.030 / +0.039 | +0.009 / +0.016, +0.003 / +0.012 |
+| 77 | 71, beta x 0.7, satshare 0.35 | 0.528 / 0.460 | 0.465 / 0.545 | +0.027 / +0.026 | -0.006 / +0.004 |
+| 78 | 71, satshare 0.35 | 0.535 / 0.450 | 0.472 / 0.545 | +0.028 / +0.024 | +0.011 / +0.020 |
+| 79 | 71, k0 x 0.6 | 0.537 / 0.445 | 0.478 / 0.539 | +0.029 / +0.022 | +0.004 / +0.014 |
+| 80 | 71, UZL <= 5; and exponent 0.42 | 0.532 / 0.445; 0.536 / 0.445 | 0.478 / 0.541; 0.485 / 0.540 | +0.032 / +0.031; +0.038 / +0.042 | +0.001 / +0.010; +0.006 / +0.016 |
+
+Numbers 81 to 93 are fitted again (sets and factors from 1963 to 1992) and scored at gauges left out by river system. The pools: E as number 63; P = E without percolation x 1.6 and without the cap of the fast karst path;
+BE and BP the same two with bands and half the range; BK faster and with more melt; BM main's response with bands. Weights of the choice: KGE, KGE of the logarithms, annual maximum, floods, low flow
+(year and summer). G1 to G4 as in section 16.
+
+| No. | Pools | Weights | Hit / false (A1 >= 0.530, A2 <= 0.475) | Quartiles of the maximum | G1, G2, G3, G4 (<= 0.023, 0.024, 0.030, 0.035) |
+|---|---|---|---|---|---|
+| 81 | E | 2,1,1,1,0, votes of 180 gauges | 0.508 / 0.466 | 0.79, 1.21 | +0.037, +0.046, +0.024, **+0.134** |
+| 82 | E | 1,1,1,1,2 | 0.509 / 0.471 | 0.75, 1.20 | +0.001, +0.005, +0.003, +0.027 |
+| 83 | P | 1,1,1,1,2 | 0.507 / 0.478 | 0.74, 1.18 | +0.011, +0.023, -0.009, +0.047 |
+| 84 | E, P | 1,1,1,1,2 | 0.518 / 0.474 | 0.75, 1.16 | -0.005, +0.003, -0.019, +0.027 |
+| 85 | BE, BP | 1,1,1,1,2 | 0.525 / 0.458 | 0.77, 1.18 | -0.002, +0.011, -0.006, +0.048 |
+| 86 | BE, BP, factors from all gauges | 1,1,1,1,2 | 0.526 / 0.458 | 0.74, 1.17 | +0.011, +0.021, -0.001, +0.070 |
+| 87 | BE, BP | 2,0,1,3,2 | 0.536 / 0.454 | 0.77, 1.22 | +0.006, +0.012, -0.002, +0.055 |
+| 88 | BE, BP | 1,0,0,1,2 | 0.535 / 0.453 | 0.70, 1.18 | +0.007, +0.016, +0.017, +0.063 |
+| 89 | BE, BP | 1,1,1,3,4 | 0.5298 / 0.456 | 0.77, 1.20 | -0.010, -0.004, -0.010, +0.028 |
+| 90 | BE, BP | 1,0,1,3,4 | 0.5292 / 0.448 | 0.76, 1.24 | -0.004, -0.002, -0.007, +0.025 |
+| 91, 92 | BE, BP, BK, BM | 1,1,1,3,4 and 1,0,1,3,4 | 0.514 / 0.456, 0.506 / 0.459 | 0.76, 1.18; 0.79, 1.22 | all hold |
+| 93 | 89, then melt x 1.2, rain + 20 % per km | 1,1,1,3,4 | 0.5298 / 0.453 | 0.77, 1.19 | -0.010, -0.004, -0.009, +0.027 |
+| **94** | **BE, BP, then melt x 1.2, rain + 20 % per km** | **2,0,1,3,4** | **0.532 / 0.450** | **0.752, 1.193** | **-0.010, -0.007, -0.012, +0.033** |
+
+- The term for low flow and the votes of all gauges take the loss below 600 m from +0.134 to +0.027 without costing floods (81 to 82).
+- Bands bring about 0.01 to 0.02 in the hit rate; they are the only change of structure that helped. More pools do not help.
+- **Number 94 is the only one of fourteen fits that holds all of parts A and G, and it does so by three floods in 1,714 and by 0.002 at the lower quartile and at G4.** Fits 85 to 90, 93 and 94 differ by less than the resampling error (0.023).
+  The best of many near a limit looks better than it is, so part A must not be read as proof of 0.53; the unseen set decides.
+
+**Frozen form: number 94.** Rain `oi25` of round 1 (`rain_from_gauges.py`, 25 km, 0.15, eHYD only); exponent of the local store 0.34; `--height-bands` from `height_bands.py --gradient 0.2`; rule for all sets: UZL <= 10, k0 x 2.6,
+ddf x 0.9 (0.75 x 1.2), t_snow - 1.5, t_rain + 1.5, satshare 0.25, and as a second version of every set also perc x 1.6 and conduit <= 1; choice by unit and factors on all known gauges in 1963 to 1992. The glacier donor stays.
+
+Fit on all known gauges: 0.543 / 0.454, KGE +0.052 / +0.037, Q95 error -0.084 / -0.059 (these gauges were in the fit). Checksums (sha256, first 16 digits):
+
+| File | Checksum |
+|---|---|
+| sets per unit (`unit_donors.csv`) | `3add6cf852a9ff5a` |
+| factors | `15c3f491ef6e90d0` |
+| parameter files of the sets, in the order of their names | `4ff855e113fe9069` |
+| height bands | `5a0cf01453090ce8` |
+| corrected forcing | `b47148406b3d6611` |
+| flow of all units, frozen form | `7b40685ef62c848a` |
+| flow of all units, main | `8129048e8308e09f` |
+| flows at the known gauges, left out | `70640a3490e16f17` |
+| test script (`final.py`) | `be58e4355176ebb0` |
+
 ## Sources
 
 Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional
