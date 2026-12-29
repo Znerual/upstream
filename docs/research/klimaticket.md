@@ -1943,4 +1943,8 @@ By payer, in 60 Japanese steps: school passes -0.47 [-0.64, -0.32], work passes 
 
 **Known tests with the new spread for cuts.** R1 to R3 pass as before. **R4 fails:** the ticket at its price of 2024 brings +9.4 % of the railway, at most +8.0 are allowed (+7.5 with the old spread). The test keeps 885 EUR until 2030 while the record rises to 1,061, which the model now takes for a cut by 17 %. T2c in R6 fails as since round 5; S3 to S9 were not run again. By 20.2 these tests are conditions of the travel alone, so the holders stay on and the travel has one more reason to stay off.
 
+**Campaigns.** With the tickets on and off, three scenarios and six campaigns to 2100 (passive and steady) give the same output: the tickets move no score, approval, debt or damage (validation 2026-12-28-18).
+
+**Steps for main:** merge; the switch is on with the merge. The package needs `tickets.csv`, `state_passes.csv` and `holders.csv` in `transport/passengers/`, which the package of main has. No export, no new table.
+
 **Can open data still decide the travel?** Not with the properties tried here. A law with the fare paid before needs about 56 towns with that fare, and the open tables have it for the United States only. The 23 sealed towns stay unseen for it. What would decide it is in the owner's list (19.10): travel diaries of holders before and after, and counts of riders by kind of ticket.

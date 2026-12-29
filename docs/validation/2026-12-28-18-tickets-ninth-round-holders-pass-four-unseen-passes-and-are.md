@@ -31,6 +31,8 @@ R4 fails because the test keeps the price of 2024 (885 EUR) until 2030 while the
 | Runs | Result |
 |---|---|
 | Scenarios floods, dry-years and drought-2003, passive and steady, seed 1 (six pairs) | the same output: points, approval, debt, damage, targets met |
-CAMPAIGNS
+| Campaigns to 2100, passive and steady, seeds 1 to 3 (six pairs) | the same output |
+
+Play time in the campaigns: 3.02 s a season with the tickets and 3.07 s without, on a busy machine and without its NVIDIA driver, so not comparable with other entries. The campaigns ran on the program of `96f7164e`. The machine crashed during the first attempt; all twelve were played again from the start, after a scenario of before the crash had given the same bytes.
 
 Two side effects were found by such pairs and removed before. The tickets raised the approval by up to 1.8 points (dry-years) for free, and the water fund paid staff for every ticket in force. A first batch showed a difference in flood damage (6,118 against 5,625 million EUR in floods, passive); the package was rewritten while it ran, and on the frozen copy the difference is gone. References and scenario targets were not changed. Old saves get the ten laws at the recorded price with their next season (test `the_tickets_join_an_older_save_and_wait_for_their_record`).
