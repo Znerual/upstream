@@ -244,6 +244,43 @@ fn the_frozen_second_model_is_read() {
     assert_eq!(q[4], [0.0, 0.0]);
 }
 
+/// Without the pull to the level the fifth form is that of the second round; with it a camp moves towards its level.
+#[test]
+fn the_fifth_form_pulls_a_camp_to_the_level_of_its_family() {
+    let m: panel::Frozen =
+        toml::from_str(include_str!("../../../../regions/common/voters_panel.toml")).unwrap();
+    let last = [0.40, 0.30, 0.10, 0.02, 0.10, 0.06, 0.02];
+    let c = panel::Case {
+        group: String::new(),
+        country: "X".into(),
+        year: 2020.0,
+        last,
+        result: last,
+        head: [0.0; N],
+        partner: [0.0; N],
+        economy: [0.0; 3],
+        issues: [0.0; 3],
+        tide: [last; 2],
+        mean: [last; 4],
+        term: 1.0,
+        past: (0.0, 0.0),
+        stood: [5; N],
+        since: 1950.0,
+    };
+    let mut fifth = fifth::Fifth {
+        volatility: m.volatility,
+        effects: m.effects,
+        back: 0.0,
+        level: [0.30, 0.37, 0.11, 0.06, 0.17, 0.09],
+    };
+    let without = fifth.predict(&m.form, &c);
+    let second = panel::predict(&m.form, &m.effects, m.volatility, &c);
+    (0..N).for_each(|i| assert!((without[i] - second[i]).abs() < 1e-12));
+    fifth.back = 0.1;
+    let with = fifth.predict(&m.form, &c);
+    assert!(with[0] < without[0] && with[1] > without[1] && with[3] > without[3]);
+}
+
 #[test]
 fn the_fourth_model_is_read_and_its_additions_act_where_they_should() {
     let m: fourth::Fourth = toml::from_str(include_str!(

@@ -13,6 +13,10 @@ const T := {
 	"small": "Small lists",
 	"water": "Your water policy moved {party} by {n} points. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance.",
 	"campaign": "Your election campaign moved {party} by {n} points. The water policy counted for the party that ran the water administration. Most of a result has other causes: the economy, the wear of office, the trend abroad and chance.",
+	"why": "Why the votes moved",
+	"why_note": "In points of all votes. Office: who governs loses votes. Abroad: how the same party family does in other countries. Usual level: the way back to the long mean of the party. Chance: all that the model does not know, such as candidates, campaigns and the news of the day.",
+	"model": "Elections follow a voter model. On 25 elections it had never seen, its ranges held, and so did the number of parties that came and went. Its forecast was not better than a simple rule by the margin asked for. So it failed its test and is off by default. Over many decades it lets small parties grow too large.",
+	"family": "A party stands for its whole family with all offshoots. Except for a party of your own, no new party can overtake one of the same family.",
 	"outlook": "The next election",
 	"lead": "{party} leads the next government in {p} of 100 cases. The bars show where 80 of 100 results of the model lie. This is a spread and no poll.",
 	"range": "{a} to {b} %",
@@ -22,10 +26,13 @@ const T := {
 	"first": "{party} {n} %",
 	"president": "Federal President",
 	"next_president": "The next election is in {year}.",
+	"limits": "How far to trust the elections",
 	"judged": "This part of the model could not be judged: the record has only four second rounds.",
 }
 ## State shown with its parties; "none" when the player closed it.
 static var open_state := ""
+## Columns of the causes, in the order of `coupling::CAUSES`.
+const CAUSES := ["In office", "Economy", "Abroad", "Usual level", "Water policy", "Chance"]
 const NAME_WIDTH := 190.0
 const CELL := 80.0
 const BAR := Vector2(330.0, 14.0)
@@ -44,11 +51,15 @@ static func fill(panels, body: VBoxContainer, api) -> void:
 		panels._label(body, e["party"]["founded"], 13, Style.INK, true)
 	if not e["last"].is_empty():
 		_result(panels, body, e["last"], party)
+		_why(panels, body, e["last"])
 	var o: Dictionary = api.election_outlook()
 	if not o.is_empty():
 		_outlook(panels, body, o, party)
 	_states(panels, body, api.state_elections())
 	_president(panels, body, e["president"])
+	_head(body, T["limits"])
+	panels._label(body, T["model"], 12, Style.INK_2, true)
+	panels._label(body, T["family"], 12, Style.INK_2, true)
 
 
 static func _head(body: Control, text: String) -> void:
@@ -86,6 +97,26 @@ static func _result(panels, body: VBoxContainer, h: Dictionary, party: String) -
 	if h.get("out_of_office", false):
 		cause = "campaign"
 	panels._label(body, say(cause, {"party": party, "n": _signed(h["water"])}), 12, Style.INK_2, true)
+
+
+## The parts of the change of every party with seats or votes to speak of; nothing for an election from a save of before.
+static func _why(panels, body: VBoxContainer, h: Dictionary) -> void:
+	var lists: Array = h["lists"].filter(func(x): return x["causes"].size() == CAUSES.size() and (x["share"] >= 1.0 or x["before"] >= 1.0))
+	if lists.is_empty():
+		return
+	_head(body, T["why"])
+	var top: HBoxContainer = panels._row(body)
+	panels._cell(top, T["party"], NAME_WIDTH, Style.INK_2)
+	for k in CAUSES:
+		_number(panels, top, k, Style.INK_2)
+	for x in lists:
+		var row: HBoxContainer = panels._row(body)
+		var name: Label = panels._cell(row, x["name"] if x["name"] != "" else T["small"], NAME_WIDTH)
+		if x["own"]:
+			name.add_theme_font_override("font", Style.font("sans_bold"))
+		for v in x["causes"]:
+			_number(panels, row, _signed(v))
+	panels._label(body, T["why_note"], 12, Style.INK_2, true)
 
 
 static func _outlook(panels, body: VBoxContainer, o: Dictionary, party: String) -> void:

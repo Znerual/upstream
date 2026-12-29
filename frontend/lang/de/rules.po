@@ -1700,10 +1700,6 @@ msgid "Snowfall from which avalanche danger closes a line"
 msgstr "Schneefall, ab dem Lawinengefahr eine Strecke sperrt"
 
 #: regions/common/explain.toml
-msgid "Days closed for avalanche danger"
-msgstr "Dauer der Sperren wegen Lawinengefahr"
-
-#: regions/common/explain.toml
 msgid "How often snow blocks a line for hours"
 msgstr "Wie oft Schnee eine Strecke für Stunden blockiert"
 
@@ -1872,6 +1868,14 @@ msgid "Up to the last count the number of holders is the counted one. If you cha
 msgstr "Bis zur letzten Zählung ist die Zahl der Karten die gezählte. Wenn du den Preis oder den Zeitpunkt änderst, verschiebt die Simulation diese Zahl. Dieser Schritt hat einen Test bestanden: Nach den Preiserhöhungen von 2025 und 2026 sank die Zahl der Karten zum vollen Preis um 9,0 %, vorhergesagt waren 10,4 %. Für eine Karte, die früher kommt als in Wirklichkeit, gibt es keine Zählung; dann nennt die Simulation eine Spanne von der Hälfte bis zum Doppelten ihres Werts, und der Zufall entscheidet, wo darin die Zahl liegt. Wer die Karte hat, zahlt für die einzelne Fahrt nichts und fährt mehr, zum Teil statt mit dem Auto. Wie viel mehr, ist nicht belegt: Verglichen mit zehn anderen Ländern war der Bahnverkehr 2023 um 4,1 % höher als ohne die Karten, doch zu den Messwerten passt alles von 8,9 % weniger bis 18,2 % mehr. Die Simulation gibt deshalb eine Spanne von null bis zum oberen Ende an. Ein Test an Fahrpreisen im Ausland ist nicht bestanden: Die Richtung stimmte bei 10 von 14 Änderungen, 11 waren nötig. Das Klimaticket ist deshalb ein wählbarer Teil der Simulation."
 
 #: regions/common/explain.toml
+msgid "How many people hold the national ticket"
+msgstr "Wie viele Menschen das Klimaticket haben"
+
+#: regions/common/explain.toml
+msgid "Up to the last count the number of holders is the counted one. If you change the price, the simulation moves this number. That passed two tests: after the price rises of 2025 and 2026 the number of tickets at full price fell by 9.0 %, and the prediction was 10.4 %; and for four passes in Lisbon, Porto, Reutlingen and Budapest, whose prices were cut, the prediction was right in the middle. For one of them, Reutlingen, it was a fifth too low. No national ticket was among them. The game does not say how much more the holders travel. When buses became free, towns in the United States gained about a third more passengers and some French towns twice as many, and nothing in the open data explains the difference well enough. So no train gets fuller here, and the fares that the railways lose are missing."
+msgstr "Bis zur letzten Zählung ist die Zahl der Karten die gezählte. Wenn du den Preis änderst, verschiebt die Simulation diese Zahl. Dieser Schritt hat zwei Tests bestanden: Nach den Preiserhöhungen von 2025 und 2026 sank die Zahl der Karten zum vollen Preis um 9,0 %, vorhergesagt waren 10,4 %; und bei vier Zeitkarten in Lissabon, Porto, Reutlingen und Budapest, deren Preis gesenkt wurde, stimmte die Vorhersage im Mittel. Bei einer davon, in Reutlingen, war sie um ein Fünftel zu niedrig. Eine Karte für ein ganzes Land war nicht darunter. Wie viel mehr die Besitzer fahren, sagt das Spiel nicht. Als Busse kostenlos wurden, gewannen Städte in den USA etwa ein Drittel mehr Fahrgäste und manche französischen Städte doppelt so viele, und nichts in den offenen Daten erklärt den Unterschied gut genug. Deshalb wird hier kein Zug voller, und die Einnahmen, die den Bahnen entgehen, fehlen."
+
+#: regions/common/explain.toml
 msgid "The ticket now costs less than {limit} EUR a year, in prices of 2020. The national ticket was never that cheap, so these figures lie outside all evidence from Austria."
 msgstr "Die Karte kostet jetzt weniger als {1} EUR im Jahr, in Preisen von 2020. So billig war die Karte für ganz Österreich nie, also liegen diese Zahlen außerhalb aller Belege aus Österreich."
 
@@ -1980,6 +1984,14 @@ msgid "Up to the last count the number of holders is the counted one. If you cha
 msgstr "Bis zur letzten Zählung ist die Zahl der Karten die gezählte. Wenn du einen Preis oder Zeitpunkt änderst, verschiebt die Simulation diese Zahl: Wie stark, folgt acht Städten und Ländern, in denen ein Preis gesenkt wurde. Für eine Karte, die früher kommt als in Wirklichkeit, gibt es keine Zählung; dann nennt die Simulation eine Spanne von der Hälfte bis zum Doppelten ihres Werts, und der Zufall entscheidet, wo darin die Zahl liegt. Für die Spanne gab es einen Test an neuen Zahlen, die kostenlose Schülerkarte in Berlin von 2019: Gezählt wurden doppelt so viele wie vorhergesagt, knapp außerhalb der Spanne. Ein Fall ist zu wenig für ein Urteil. Die Karte gilt nur in ihrem Bundesland, und wer die Karte für ganz Österreich hat, braucht keine andere. Dass die Menschen mehr fahren, ist nicht belegt: Nach 2012 hatten die Öffis in Wien 1,4 % mehr Fahrgäste, als andere Ursachen erklären, doch zu den Messwerten passt alles von 2,4 % weniger bis 5,6 % mehr. Die Simulation gibt eine Spanne von null bis zum oberen Ende an. Die Karten sind deshalb ein wählbarer Teil der Simulation."
 
 #: regions/common/explain.toml
+msgid "How many people hold the tickets of the states"
+msgstr "Wie viele Menschen die Klimatickets der Bundesländer haben"
+
+#: regions/common/explain.toml
+msgid "Up to the last count the number of holders is the counted one. If you change a price, the simulation moves this number. How strongly follows eight cities and states where a price was cut, and the rule passed a test with four other passes, in Lisbon, Porto, Reutlingen and Budapest. The ticket is valid only inside the state, and who has the national ticket needs no other. The game does not say how much more the holders travel: when buses became free, some towns gained twice as many passengers and others hardly any, and nothing in the open data explains the difference well enough."
+msgstr "Bis zur letzten Zählung ist die Zahl der Karten die gezählte. Wenn du einen Preis änderst, verschiebt die Simulation diese Zahl. Wie stark, folgt acht Städten und Ländern, in denen ein Preis gesenkt wurde, und die Regel hat einen Test an vier anderen Zeitkarten bestanden, in Lissabon, Porto, Reutlingen und Budapest. Die Karte gilt nur in ihrem Bundesland, und wer die Karte für ganz Österreich hat, braucht keine andere. Wie viel mehr die Besitzer fahren, sagt das Spiel nicht: Als Busse kostenlos wurden, gewannen manche Städte doppelt so viele Fahrgäste und andere kaum welche, und nichts in den offenen Daten erklärt den Unterschied gut genug."
+
+#: regions/common/explain.toml
 msgid "The price of at least one ticket is below {limit} EUR a year, in prices of 2020. No ticket of a state was ever that cheap, so these figures lie outside all evidence from Austria."
 msgstr "Der Preis mindestens einer Karte liegt unter {1} EUR im Jahr, in Preisen von 2020. So billig war noch keine Karte eines Bundeslandes, also liegen diese Zahlen außerhalb aller Belege aus Österreich."
 
@@ -2004,8 +2016,8 @@ msgid "Why the game does not simulate what the tickets change"
 msgstr "Warum das Spiel nicht simuliert, was die Klimatickets verändern"
 
 #: regions/common/explain.toml
-msgid "Start, price and holders of these tickets are recorded. How much they change travel is not known well enough. A model for it was built and tested in seven rounds. In the last one it met cases that it had never seen, and it failed all four tests. After 45 changes of fares abroad, travel moved in the predicted direction in 30 cases, and 36 were needed. The number of holders was between half and twice the prediction for 5 of 7 tickets, and 6 were needed. After price changes of passes on nine railways in Japan the direction was right in 4 cases, and 8 were needed. Railway travel in three other countries was missed by 1.4 points a year, and 0.7 were allowed. This does not show that the tickets have no effect. It shows that the open data cannot tell how large the effect is, so the game claims none."
-msgstr "Beginn, Preis und Zahl dieser Karten sind aufgezeichnet. Wie stark sie den Verkehr verändern, ist nicht gut genug bekannt. Ein Modell dafür wurde in sieben Runden gebaut und geprüft. In der letzten traf es auf Fälle, die es nie gesehen hatte, und bestand keine der vier Prüfungen. Nach 45 Änderungen von Fahrpreisen im Ausland bewegte sich der Verkehr in 30 Fällen in die vorhergesagte Richtung, nötig waren 36. Die Zahl der Karten lag bei 5 von 7 Angeboten zwischen der Hälfte und dem Doppelten der Vorhersage, nötig waren 6. Nach Preisänderungen von Zeitkarten bei neun Bahnen in Japan stimmte die Richtung in 4 Fällen, nötig waren 8. Der Bahnverkehr in drei anderen Ländern wurde um 1,4 Punkte im Jahr verfehlt, erlaubt waren 0,7. Das zeigt nicht, dass die Karten nichts bewirken. Es zeigt, dass die offenen Daten nicht verraten, wie groß die Wirkung ist, also behauptet das Spiel keine."
+msgid "Start, price and holders of these tickets are recorded. How much they change travel is not known well enough. A model for it was built and tested in seven rounds. In the last one it met cases that it had never seen, and it failed all four tests. After 45 changes of fares abroad, travel moved in the predicted direction in 30 cases, and 36 were needed. The number of holders was between half and twice the prediction for 5 of 7 tickets, and 6 were needed. After price changes of passes on nine railways in Japan the direction was right in 4 cases, and 8 were needed. Railway travel in three other countries was missed by 1.4 points a year, and 0.7 were allowed. In two more rounds new rules were tried. The one for the number of holders passed its test, so you can change the price of a ticket and see who buys it. For travel no rule was found that explains why some towns gain far more passengers than others. This does not show that the tickets have no effect. It shows that the open data cannot tell how large the effect is, so the game claims none."
+msgstr "Beginn, Preis und Zahl dieser Karten sind aufgezeichnet. Wie stark sie den Verkehr verändern, ist nicht gut genug bekannt. Ein Modell dafür wurde in sieben Runden gebaut und geprüft. In der letzten traf es auf Fälle, die es nie gesehen hatte, und bestand keine der vier Prüfungen. Nach 45 Änderungen von Fahrpreisen im Ausland bewegte sich der Verkehr in 30 Fällen in die vorhergesagte Richtung, nötig waren 36. Die Zahl der Karten lag bei 5 von 7 Angeboten zwischen der Hälfte und dem Doppelten der Vorhersage, nötig waren 6. Nach Preisänderungen von Zeitkarten bei neun Bahnen in Japan stimmte die Richtung in 4 Fällen, nötig waren 8. Der Bahnverkehr in drei anderen Ländern wurde um 1,4 Punkte im Jahr verfehlt, erlaubt waren 0,7. In zwei weiteren Runden wurden neue Regeln versucht. Die für die Zahl der Karten hat ihren Test bestanden, deshalb kannst du den Preis einer Karte ändern und siehst, wie viele sie kaufen. Für die Fahrten fand sich keine Regel, die erklärt, warum manche Städte viel mehr Fahrgäste gewinnen als andere. Das zeigt nicht, dass die Karten nichts bewirken. Es zeigt, dass die offenen Daten nicht verraten, wie groß die Wirkung ist, also behauptet das Spiel keine."
 
 #: regions/common/explain.toml
 msgid "Danger level 4 in the simulation"
@@ -2016,20 +2028,20 @@ msgid "On {date} the simulated danger was at level 4 in {n} of {all} warning reg
 msgstr "Am {1} lag die simulierte Gefahr in {2} von {3} Warnregionen auf Stufe 4, so vielen wie an keinem anderen Tag dieser Jahreszeit. Dahinter stehen Neuschnee, Wind, Wärme und schwache Schichten im Schnee. Neben einer Region steht ihr Neuschnee von drei Tagen, als Wasser."
 
 #: regions/common/explain.toml
-msgid "The level matches the official bulletins of past winters on about 56 % of days. It closes no road or railway and causes no damage; closures and avalanche damage in the game follow rules of their own."
-msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden; Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
+msgid "The level matches the official bulletins of past winters on about 62 % of days. It closes no road or railway and causes no damage; closures and avalanche damage in the game follow rules of their own."
+msgstr "Die Stufe stimmt an etwa 62 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke und verursacht keinen Schaden; Sperren und Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: regions/common/explain.toml
-msgid "The level matches the official bulletins of past winters on about 56 % of days. The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
-msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
+msgid "The level matches the official bulletins of past winters on about 62 % of days. The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
+msgstr "Die Stufe stimmt an etwa 62 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: regions/common/explain.toml
-msgid "The level matches the official bulletins of past winters on about 56 % of days. It closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
-msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Sie sperrt keine Straße und keine Bahnstrecke; Sperren folgen im Spiel einer eigenen Regel. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+msgid "The level matches the official bulletins of past winters on about 62 % of days. The level itself closes and damages nothing, but avalanches of the same snow model can damage works. Closures in the game follow a rule of their own."
+msgstr "Die Stufe stimmt an etwa 62 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt und beschädigt nichts, aber Lawinen desselben Schneemodells können Anlagen beschädigen. Sperren folgen im Spiel einer eigenen Regel."
 
 #: regions/common/explain.toml
-msgid "The level matches the official bulletins of past winters on about 56 % of days. Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
-msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+msgid "The level matches the official bulletins of past winters on about 62 % of days. The level itself closes and damages nothing, but avalanches of the same snow model can close roads and railways below avalanche paths and damage works."
+msgstr "Die Stufe stimmt an etwa 62 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Die Stufe selbst sperrt und beschädigt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren und Anlagen beschädigen."
 
 #: regions/common/explain.toml
 msgid "Days of the season with level 4 in a region"
@@ -2290,6 +2302,106 @@ msgstr "Reparatur von Gebrauchsgütern"
 #: regions/common/explain.toml
 msgid "Other personal services"
 msgstr "Sonstige persönliche Dienste"
+
+#: regions/common/feature_classes.toml
+msgid "Electricity of the federal states"
+msgstr "Strom der Bundesländer"
+
+#: regions/common/feature_classes.toml
+msgid "The shares of the federal states in consumption and generation are those of the energy balance of the year. They divide the figures of the country and change nothing in the game. After the last year of the record no figure is shown, because two tests of a forecast failed."
+msgstr "Die Anteile der Bundesländer an Verbrauch und Erzeugung stammen aus der Energiebilanz des Jahres. Sie teilen die Werte des Landes auf und ändern nichts im Spiel. Nach dem letzten Jahr der Aufzeichnung wird nichts gezeigt, weil eine Prognose zwei Prüfungen nicht bestanden hat."
+
+#: regions/common/feature_classes.toml
+msgid "Statistik Austria, energy balances of the federal states"
+msgstr "Statistik Austria, Energiebilanzen der Bundesländer"
+
+#: regions/common/feature_classes.toml
+msgid "2005 to 2025"
+msgstr "2005 bis 2025"
+
+#: regions/common/feature_classes.toml
+msgid "Lines and congestion inside the country"
+msgstr "Leitungen und Engpässe im Inland"
+
+#: regions/common/feature_classes.toml
+msgid "Published figures, quoted one by one. The game has no lines between the federal states and simulates no congestion, so nothing follows from them."
+msgstr "Veröffentlichte Einzelwerte. Das Spiel kennt keine Leitungen zwischen den Bundesländern und simuliert keine Engpässe, daher folgt aus diesen Werten nichts."
+
+#: regions/common/feature_classes.toml
+msgid "Austrian Power Grid (APG), annual balances and report on the grid reserve of August 2026; Federal Ministry of Economy, Energy and Tourism (BMWET)"
+msgstr "Austrian Power Grid (APG), Jahresbilanzen und Bericht zur Netzreserve vom August 2026; Bundesministerium für Wirtschaft, Energie und Tourismus (BMWET)"
+
+#: regions/common/feature_classes.toml
+msgid "2022 to 2025"
+msgstr "2022 bis 2025"
+
+#: regions/common/feature_classes.toml
+msgid "Prices, holders and cost of the tickets as they were recorded. No travel, no approval and no budget follows from them. If you change a price, the simulation moves the last count: that rule passed its test and is no part of this record."
+msgstr "Preise, Zahl der Karten und Kosten der Tickets, wie sie aufgezeichnet wurden. Weder das Reisen noch die Zustimmung noch das Budget hängen davon ab. Wenn du einen Preis änderst, verschiebt die Simulation die letzte Zählung: Diese Regel hat ihre Prüfung bestanden und gehört nicht zu dieser Aufzeichnung."
+
+#: regions/common/feature_classes.toml
+msgid "Named with every price and every count"
+msgstr "Bei jedem Preis und jeder Zählung angegeben"
+
+#: regions/common/feature_classes.toml
+msgid "2012 to 2026"
+msgstr "2012 bis 2026"
+
+#: regions/common/feature_classes.toml
+msgid "Own water of industry and power stations"
+msgstr "Eigenes Wasser von Industrie und Kraftwerken"
+
+#: regions/common/feature_classes.toml
+msgid "The volumes are those of the national statistics, and the game takes this water from rivers and wells. After the record the last year stays. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
+msgstr "Die Mengen stammen aus der österreichischen Statistik, und das Spiel entnimmt dieses Wasser aus Flüssen und Brunnen. Nach der Aufzeichnung gilt das letzte Jahr weiter. Vor 1980 und von 2003 bis 2017 sind die meisten Jahre geschätzt, und das Kühlwasser nach 2019 ist eine Untergrenze."
+
+#: regions/common/feature_classes.toml
+msgid "Statistik Austria, water use in industry; Eurostat, water abstraction; environmental statements of single works"
+msgstr "Statistik Austria, Wasserverbrauch in der Industrie; Eurostat, Wasserentnahme; Umwelterklärungen einzelner Werke"
+
+#: regions/common/feature_classes.toml
+msgid "1951 to 2024"
+msgstr "1951 bis 2024"
+
+#: regions/common/feature_classes.toml
+msgid "Avalanche danger closes a road or railway below avalanche paths when 95 mm of snow, as water, fall in three days. The limit is fitted to one railway line. In two winters it had not seen, it found the closures of one and missed those of the other. How often other lines close is therefore not known."
+msgstr "Lawinengefahr sperrt eine Straße oder Bahnstrecke unter Lawinenbahnen, wenn in drei Tagen 95 mm Schnee fallen, als Wasser gemessen. Die Grenze ist an eine einzige Bahnstrecke angepasst. Von zwei Wintern, die dafür nicht verwendet wurden, fand sie die Sperren des einen und verfehlte die des anderen. Wie oft andere Strecken gesperrt werden, ist daher nicht bekannt."
+
+#: regions/common/feature_classes.toml
+msgid "Press reports on the Arlberg railway"
+msgstr "Presseberichte über die Arlbergbahn"
+
+#: regions/common/feature_classes.toml
+msgid "closures of the Arlberg railway between 1999 and 2021"
+msgstr "Sperren der Arlbergbahn zwischen 1999 und 2021"
+
+#: regions/common/feature_classes.toml
+msgid "Each closure lasts as long as one of the recorded ones, drawn by chance."
+msgstr "Jede Sperre dauert so lange wie eine der aufgezeichneten, zufällig gezogen."
+
+#: regions/common/feature_classes.toml
+msgid "World food price spikes"
+msgstr "Preissprünge bei Lebensmitteln am Weltmarkt"
+
+#: regions/common/feature_classes.toml
+msgid "After the record a spike of the import prices comes with the frequency of the record. Nothing in the game causes it."
+msgstr "Nach der Aufzeichnung kommt ein Sprung der Importpreise so häufig wie in der Aufzeichnung. Nichts im Spiel verursacht ihn."
+
+#: regions/common/feature_classes.toml
+msgid "FAOSTAT, import values of Austria"
+msgstr "FAOSTAT, Importwerte Österreichs"
+
+#: regions/common/feature_classes.toml
+msgid "episodes of high import prices between 1961 and 2024"
+msgstr "Phasen hoher Importpreise zwischen 1961 und 2024"
+
+#: regions/common/feature_classes.toml
+msgid "% a year"
+msgstr "% pro Jahr"
+
+#: regions/common/feature_classes.toml
+msgid "The chance is drawn once for a campaign, the year and the size of a spike for each spike."
+msgstr "Die Wahrscheinlichkeit wird einmal je Kampagne gezogen, Jahr und Größe für jeden Sprung einzeln."
 
 #: regions/common/food.toml
 msgid "Cereals"
@@ -3408,8 +3520,8 @@ msgid "Federal target"
 msgstr "Bundesziel"
 
 #: regions/common/policies.toml
-msgid "One ticket for every train, bus and tram in the country, at a fixed price a year. The cheaper it is, the more people hold it. They travel more by train and less by car, and the state pays the railways for the fares they lose. The record does not prove an effect on travel: at the price of 2024 the gain may be anything from zero to 18 % of the railway travel. A cheap ticket without more trains fills the trains. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket."
-msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen des Landes zu einem festen Preis im Jahr. Je billiger sie ist, desto mehr Menschen haben sie. Sie fahren öfter mit der Bahn und seltener mit dem Auto, und der Staat ersetzt den Bahnen die entgangenen Fahrpreise. Die Messwerte belegen keine Wirkung auf den Verkehr: Zum Preis von 2024 kann der Gewinn zwischen null und 18 % des Bahnverkehrs liegen. Eine billige Karte ohne mehr Züge füllt die Züge. Unter etwa 365 EUR zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: kein Klimaticket."
+msgid "One ticket for every train, bus and tram in the country, at a fixed price a year. The cheaper it is, the more people hold it. How much more they travel by train, and what the railways lose in fares, is not known well enough: the standard game counts only the holders and what they pay. The money is reported, and no purse of the game pays it. A ticket can only be passed once its holders have been counted. Below about 365 EUR no Austrian ticket shows what happens. The right end of the scale means no ticket."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen des Landes zu einem festen Preis im Jahr. Je billiger sie ist, desto mehr Menschen haben sie. Wie viel öfter sie mit der Bahn fahren und wie viele Einnahmen den Bahnen entgehen, ist nicht gut genug bekannt: Das Spiel zählt im Normalfall nur die Karten und was ihre Besitzer zahlen. Das Geld wird nur gemeldet, keine Kasse des Spiels zahlt es. Eine Karte lässt sich erst beschließen, wenn ihre Besitzer gezählt sind. Unter etwa 365 EUR zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: kein Klimaticket."
 
 #: regions/common/policies.toml
 msgid "National ticket for {value}, in prices of 2020"
@@ -3424,8 +3536,8 @@ msgid "State ticket: Vienna"
 msgstr "Klimaticket Wien"
 
 #: regions/austria/state_tickets.toml
-msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
-msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz wird wieder die frühere Jahreskarte verkauft. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. The standard game counts only the holders and what they pay, not their travel. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz wird wieder die frühere Jahreskarte verkauft. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Das Spiel zählt im Normalfall nur die Karten und was ihre Besitzer zahlen, nicht ihre Fahrten. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
 
 #: regions/austria/state_tickets.toml
 msgid "State ticket for {value}, in prices of 2020"
@@ -3440,8 +3552,8 @@ msgid "State ticket: Lower Austria"
 msgstr "Klimaticket Niederösterreich"
 
 #: regions/austria/state_tickets.toml
-msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. Journeys to Burgenland and Vienna are not in it. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Outside Vienna the numbers of holders failed a test: the model reacts too strongly to the price. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
-msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. Fahrten ins Burgenland und nach Wien sind nicht enthalten. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Außerhalb Wiens hat die Zahl der Karten einen Test nicht bestanden: Das Modell reagiert zu stark auf den Preis. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. Journeys to Burgenland and Vienna are not in it. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. The standard game counts only the holders and what they pay, not their travel. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. Fahrten ins Burgenland und nach Wien sind nicht enthalten. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Das Spiel zählt im Normalfall nur die Karten und was ihre Besitzer zahlen, nicht ihre Fahrten. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
 
 #: regions/austria/state_tickets.toml
 msgid "No state ticket"
@@ -3452,16 +3564,12 @@ msgid "State ticket: Burgenland"
 msgstr "Klimaticket Burgenland"
 
 #: regions/austria/state_tickets.toml
-msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. Journeys to Lower Austria and Vienna are not in it. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Outside Vienna the numbers of holders failed a test: the model reacts too strongly to the price. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
-msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. Fahrten nach Niederösterreich und Wien sind nicht enthalten. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Außerhalb Wiens hat die Zahl der Karten einen Test nicht bestanden: Das Modell reagiert zu stark auf den Preis. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. Journeys to Lower Austria and Vienna are not in it. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. The standard game counts only the holders and what they pay, not their travel. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. Fahrten nach Niederösterreich und Wien sind nicht enthalten. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Das Spiel zählt im Normalfall nur die Karten und was ihre Besitzer zahlen, nicht ihre Fahrten. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
 
 #: regions/austria/state_tickets.toml
 msgid "State ticket: Upper Austria"
 msgstr "Klimaticket Oberösterreich"
-
-#: regions/austria/state_tickets.toml
-msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law the yearly pass that was sold before comes back. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Outside Vienna the numbers of holders failed a test: the model reacts too strongly to the price. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
-msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz wird wieder die frühere Jahreskarte verkauft. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Außerhalb Wiens hat die Zahl der Karten einen Test nicht bestanden: Das Modell reagiert zu stark auf den Preis. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
 
 #: regions/austria/state_tickets.toml
 msgid "State ticket: Styria"
@@ -3472,8 +3580,8 @@ msgid "State ticket: Carinthia"
 msgstr "Klimaticket Kärnten"
 
 #: regions/austria/state_tickets.toml
-msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. Outside Vienna the numbers of holders failed a test: the model reacts too strongly to the price. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
-msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Außerhalb Wiens hat die Zahl der Karten einen Test nicht bestanden: Das Modell reagiert zu stark auf den Preis. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
+msgid "One ticket for every train, bus and tram inside the state, at a fixed price a year. It counts only on journeys that begin and end there. The cheaper it is, the more people hold it: at first those who bought monthly passes before. Who has the national ticket needs no other. Without the law there is no yearly pass for the whole state. In Vienna the cut of 2012 nearly doubled the yearly passes, but the record does not prove that people travelled more: the gain may be anything from zero to 6 %. The standard game counts only the holders and what they pay, not their travel. Below the lowest price at which a ticket of a state was ever sold, in prices of 2020, no Austrian ticket shows what happens. The right end of the scale means no ticket of the state."
+msgstr "Eine Karte für alle Züge, Busse und Straßenbahnen im Bundesland zu einem festen Preis im Jahr. Sie zählt nur auf Wegen, die dort beginnen und enden. Je billiger sie ist, desto mehr Menschen haben sie: zuerst jene, die bisher Monatskarten kauften. Wer das Klimaticket für das ganze Land hat, braucht keine zweite Karte. Ohne das Gesetz gibt es keine Jahreskarte für das ganze Bundesland. In Wien hat die Senkung von 2012 die Zahl der Jahreskarten fast verdoppelt, aber die Messwerte belegen nicht, dass die Menschen öfter gefahren sind: Der Gewinn kann zwischen null und 6 % liegen. Das Spiel zählt im Normalfall nur die Karten und was ihre Besitzer zahlen, nicht ihre Fahrten. Unter dem niedrigsten Preis, zu dem je eine Karte eines Bundeslandes verkauft wurde, in Preisen von 2020, zeigt keine österreichische Karte, was geschieht. Das rechte Ende der Skala bedeutet: keine Karte des Bundeslandes."
 
 #: regions/austria/state_tickets.toml
 msgid "State ticket: Salzburg"
@@ -4606,6 +4714,30 @@ msgstr "Wähler wollen den Wechsel"
 #: regions/common/news.toml
 msgid "The government loses the election. Others now decide on laws and money."
 msgstr "Die Regierung verliert die Wahl. Über Gesetze und Geld entscheiden nun andere."
+
+#: regions/common/news.toml
+msgid "Election: {name} is to form the government"
+msgstr "Wahl: {1} soll die Regierung bilden"
+
+#: regions/common/news.toml
+msgid "The party has {size} % of the votes"
+msgstr "Die Partei hat {1} % der Stimmen"
+
+#: regions/common/news.toml
+msgid "The economy, the wear of office and much that nobody can name decided the vote. Water policy counted for little."
+msgstr "Die Wirtschaft, die Abnützung im Amt und vieles, was niemand benennen kann, haben die Wahl entschieden. Die Wasserpolitik zählte wenig."
+
+#: regions/common/news.toml
+msgid "The country has voted: {name} leads the next government"
+msgstr "Das Land hat gewählt: {1} führt die nächste Regierung"
+
+#: regions/common/news.toml
+msgid "{size} % of the votes went to the party"
+msgstr "{1} % der Stimmen gingen an die Partei"
+
+#: regions/common/news.toml
+msgid "Talks on partners and offices begin. Who runs the water administration depends on them."
+msgstr "Gespräche über Partner und Ämter beginnen. Davon hängt ab, wer die Wasserverwaltung führt."
 
 #: regions/common/news.toml
 msgid "In force: {name}"

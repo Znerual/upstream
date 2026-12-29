@@ -41,8 +41,23 @@ pub struct Rule {
     /// Whether the chance keeps the mean of a share and not its median (section 15.9).
     #[serde(default)]
     pub centred: bool,
+    /// Whether the chance is drawn on the scale of shares ([`on_shares`]); then `centred` says nothing (section 24.1).
+    #[serde(default)]
+    pub on_shares: bool,
+    /// Constants of the families beside the common ones (section 24.1).
+    #[serde(default)]
+    pub families: Families,
     /// `deviation` is that of 1990.
     pub spread: Spread,
+}
+
+/// Additions to the constants of [`Rule`] for each family; zero in the rounds before the sixth.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Families {
+    pub enter: [f64; SIX],
+    pub size: [f64; SIX],
+    pub exit: [f64; SIX],
 }
 
 /// What decides on one camp.
@@ -79,6 +94,17 @@ pub fn volatility(past: (f64, f64), usual: f64) -> f64 {
 }
 
 impl Rule {
+    /// The rule for the camp `i`.
+    fn of(&self, i: usize) -> Rule {
+        let mut r = *self;
+        if i < SIX {
+            r.enter[0] += self.families.enter[i];
+            r.size[0] += self.families.size[i];
+            r.exit[0] += self.families.exit[i];
+        }
+        r
+    }
+
     pub fn enters(&self, c: &Camp, volatility: f64) -> f64 {
         let [a, b, d, e] = self.enter;
         logistic(a + b * family(c.family) + d * f64::from(u8::from(c.returning)) + e * volatility)
@@ -100,16 +126,16 @@ impl Rule {
     pub fn chances(&self, camps: &[Camp], volatility: f64) -> Chances {
         let mut out = Chances::default();
         for (i, c) in camps.iter().enumerate() {
-            let real = i != N - 1;
+            let (real, own) = (i != N - 1, self.of(i));
             let stands = c.last > 0.0;
             out.enter.push(if real && !stands {
-                self.enters(c, volatility)
+                own.enters(c, volatility)
             } else {
                 0.0
             });
-            out.size.push(self.size(c));
+            out.size.push(own.size(c));
             out.exit.push(if real && stands {
-                self.exits(c, volatility)
+                own.exits(c, volatility)
             } else {
                 0.0
             });
@@ -162,6 +188,9 @@ fn together(p: &mut [f64], new: &[f64]) {
 /// One election: exits, entries and the chance of the camps that stand. `p` is the forecast in which nobody enters or vanishes.
 pub fn draw(p: &[f64], c: &Chances, r: &Rule, deviation: f64, rng: &mut u64) -> Vec<f64> {
     let w = super::panel::scale(r.spread.freedom, rng);
+    if r.on_shares {
+        return on_shares(p, c, r, w * deviation, rng);
+    }
     let mut out = Vec::with_capacity(p.len());
     let mut new = Vec::with_capacity(p.len());
     // Every camp takes the same numbers whatever happens to it.
@@ -185,6 +214,69 @@ pub fn draw(p: &[f64], c: &Chances, r: &Rule, deviation: f64, rng: &mut u64) -> 
     }
     together(&mut out, &new);
     out
+}
+
+/// The chance on the scale of shares: a Dirichlet draw with the forecast as mean and `deviation x sqrt(p (1 - p))` as deviation. A camp that
+/// survives counts by its forecast over the chance to survive, so exits leave the expected shares as they are.
+fn on_shares(p: &[f64], c: &Chances, r: &Rule, deviation: f64, rng: &mut u64) -> Vec<f64> {
+    let mut mean = Vec::with_capacity(p.len());
+    let mut new = Vec::with_capacity(p.len());
+    for (i, p) in p.iter().enumerate() {
+        let (u, z) = (rng::next_f64(rng), normal(rng));
+        mean.push(if u < c.exit[i] {
+            0.0
+        } else {
+            p / (1.0 - c.exit[i]).max(0.05)
+        });
+        new.push(if u < c.enter[i] {
+            (c.size[i] + r.size_deviation * z).exp().min(LARGEST)
+        } else {
+            0.0
+        });
+    }
+    if mean.iter().sum::<f64>() <= 0.0 {
+        mean.copy_from_slice(p);
+    }
+    let all: f64 = mean.iter().sum();
+    let weight = (1.0 / (deviation * deviation).max(1e-9) - 1.0).max(0.5);
+    let mut out: Vec<f64> = mean
+        .iter()
+        .map(|m| {
+            if *m > 0.0 {
+                gamma(weight * m / all, rng)
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    if out.iter().sum::<f64>() <= 0.0 {
+        out.copy_from_slice(&mean);
+    }
+    together(&mut out, &new);
+    out
+}
+
+/// A number of the gamma distribution with the scale one (Marsaglia and Tsang 2000).
+fn gamma(shape: f64, rng: &mut u64) -> f64 {
+    let small = shape < 1.0;
+    let d = if small { shape + 1.0 } else { shape } - 1.0 / 3.0;
+    let k = 1.0 / (9.0 * d).sqrt();
+    loop {
+        let z = normal(rng);
+        let v = (1.0 + k * z).powi(3);
+        if v <= 0.0 {
+            continue;
+        }
+        let u = 1.0 - rng::next_f64(rng);
+        if u.ln() < 0.5 * z * z + d * (1.0 - v + v.ln()) {
+            // A camp that stands keeps some votes.
+            return if small {
+                (d * v * (1.0 - rng::next_f64(rng)).powf(1.0 / shape)).max(1e-12)
+            } else {
+                d * v
+            };
+        }
+    }
 }
 
 /// The camps of a case of the table of countries.
@@ -213,7 +305,7 @@ pub struct Free {
 }
 
 /// Signed root of the deviance of an event with the chance `p`; its square is minus twice the logarithm of the likelihood.
-fn root(p: f64, happened: bool) -> f64 {
+pub(super) fn root(p: f64, happened: bool) -> f64 {
     let p = p.clamp(1e-9, 1.0 - 1e-9);
     let q = if happened { p } else { 1.0 - p };
     let d = (-2.0 * q.ln()).sqrt();

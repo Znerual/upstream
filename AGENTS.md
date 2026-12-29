@@ -26,7 +26,7 @@ taken so far.
 - Checks come in two tiers (`docs/testing.md`): run `scripts/gate.sh fast` while working on a change and before a commit;
   merge main, then run `scripts/gate.sh merge` before a merge into main (format, clippy, all Rust tests with the slow tier,
   pipeline checks, every step of `frontend/check.sh`, save identity against main; `--changed-results` when results change
-  on purpose). Do not build main yourself for the save comparison: the script caches it per commit for all worktrees.
+  on purpose). Do not build main yourself for the save comparison: the script keeps campaigns by content for all worktrees; measure with `scripts/campaign_cache.sh`.
   Mark long tests `#[ignore = "slow tier"]`. When `target/` grows, delete `target/debug/incremental` instead of running
   `cargo clean`.
 - Builds: incremental compilation stays on (do not set `CARGO_INCREMENTAL=0` outside `scripts/release.sh`). The build folders

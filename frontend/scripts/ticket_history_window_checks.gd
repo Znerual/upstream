@@ -1,12 +1,16 @@
 extends "res://scripts/economy_window_checks.gd"
-## The cases of the recorded tickets (ticket_history.gd; docs/modules/economy.md, section 5e) in a game with every switch of the tickets off, as
-## it is shipped (economy_fixture.py and ticket_fixture.py, scenario `ticket-history`), run by ticket_history_checks.gd (design rules, English)
+## The cases of the recorded tickets (ticket_history.gd; docs/modules/economy.md, section 5e) and of the tickets without the travel of persons
+## (tickets.gd), the game as it is shipped (economy_fixture.py and ticket_fixture.py, scenario `ticket-history`), run by ticket_history_checks.gd (design rules, English)
 ## and ticket_history_language_checks.gd (German). It plays from 2021, before the national ticket, to 2027, after the last count: in every season
 ## no date lies after the date of the game and every figure has its source; the tab shows the last price and count, their marks, the
-## details behind a click and the sentence that the game simulates no effect; no law; and looking changes nothing.
+## details behind a click and the sentence that the game simulates no effect on travel; a ticket cannot be passed before its record; the holders
+## and what they pay, a price of the player and its preview, without any figure about travel; and looking changes nothing.
 
 const History := preload("res://scripts/ticket_history.gd")
 const Language := preload("res://scripts/language.gd")
+const Tickets := preload("res://scripts/tickets.gd")
+const LAW := "national_ticket"
+const CHEAP := 600.0
 const START := 2021
 ## Date on which the player looks, with the tickets on sale and the least number of counted ones by then.
 const LOOKS := {
@@ -21,7 +25,8 @@ const LONGEST := 40
 func _with_model() -> void:
 	var api = main.actions.api
 	_check(int(main.sim.current_year()) == START, "history: the campaign starts in %s" % main.sim.current_year())
-	_check(not api.economy_tickets_on() and api.policies().all(func(p): return not p["kind"] in ["NationalTicket", "StateTicket"]), "history: a law on a ticket")
+	_check(api.economy_tickets_on() and not api.economy_travel_on() and api.policies().any(func(p): return p["kind"] == "NationalTicket"), "history: no law on the national ticket")
+	_check(api.plan_policy(LAW, CHEAP, "").contains("nobody has counted"), "holders: a ticket before its record")
 	if not tree.failures.is_empty():
 		return
 	for look in LOOKS:
@@ -33,6 +38,40 @@ func _with_model() -> void:
 			_clipped(api.economy_ticket_history())
 		_check(main.sim.current_date() == LOOKS[look][0], "history: %s begins on %s" % [look, main.sim.current_date()])
 		await _look(look, LOOKS[look])
+	await _own_price(api)
+
+
+## A price of the player: the preview, the table and the page Why hold holders and money, and nothing about travel.
+func _own_price(api) -> void:
+	var before := _campaign()
+	var data: Dictionary = api.economy_ticket_preview(LAW, CHEAP)
+	_check(data["then"]["holders_k"] > 1.2 * data["now"]["holders_k"] and data["now"]["revenue_meur"] > 0.0 and not data["then"].has("rail_gained"), "holders: the preview %s" % [data])
+	await main.action_panels.show_law_transport()
+	var box := VBoxContainer.new()
+	main.action_panels._window_body.add_child(box)
+	Tickets.preview(box, api, LAW, CHEAP, api.policy_level_text(LAW, CHEAP))
+	await _walk(main, "holders, preview")
+	var rows := Tickets.rows(data["now"], data["then"])
+	var grid := box.find_child("TicketPreview", true, false)
+	_check(grid != null and grid.get_child_count() == 4 * (rows.size() + 1) and rows.all(func(r): return not "" in r and not r[0].contains("travel")), "holders: the rows %s" % [rows])
+	_check(_says(box, Tickets.HOLDERS_ONLY) and _says(box, Tickets.HOLDERS_TESTED), "holders, preview: what is not simulated")
+	main.action_panels._close_window()
+	_check(_campaign() == before, "holders: a view changed the campaign")
+	_check(api.plan_policy(LAW, CHEAP, "") == "", "holders: the law is refused")
+	for i in LONGEST:
+		if not api.economy_ticket_list().is_empty() and api.economy_ticket_list()[0]["price"] == CHEAP:
+			break
+		main._advance()
+		main.hud.hide_summary()
+	var t: Dictionary = api.economy_ticket_list()[0]
+	_check(t["price"] == CHEAP and t["own"] and t["basis"] == "response" and t["holders_k"] > t["recorded_k"] * 0.5, "holders: a price of the player %s" % [t])
+	var body := await _open("a price of the player")
+	_check(_rows(body, "ticket_travel").size() == api.economy_ticket_list().size() and _says(body, Tickets.HOLDERS_ONLY) and _says(body, Tickets.MONEY), "holders: the table")
+	main.action_panels._close_window()
+	main.explain.open("ticket")
+	await _walk(main, "holders, page Why")
+	_check(main.explain._page.find_children("*", "Label", true, false).all(func(l): return not l.text.contains("million km")), "holders: travel on the page Why")
+	main.explain.close()
 
 
 ## Nothing from after the date of the game, and a source for every figure.
@@ -54,7 +93,10 @@ func _look(look: String, wanted: Array) -> void:
 	var data: Dictionary = economy._read("ticket_history")
 	_check("travel" in economy.tabs(), look + ": no tab")
 	var body := await _open(look)
-	_check(_says(body, History.NO_EFFECT) and body.find_child("TicketPart", true, false) == null, look + ": what the game does not simulate")
+	_check(_says(body, History.NO_EFFECT) and body.find_child("TicketPart", true, false) != null, look + ": what the game does not simulate")
+	for quote in [History.TRAVEL_RANGE, History.PAYMENTS, History.TWO_SOURCES]:
+		_check(_says(body, quote) == (wanted[0] > "2026"), "%s: the quoted figures: %s" % [look, quote])
+	_check(body.find_child("ClassMark", true, false) != null, look + ": no mark of the record")
 	_check(_says(body, "There is no national ticket up to now.") == (wanted[0] < "2021-10-26"), look + ": the national ticket")
 	var rows := _rows(body, "ticket_history")
 	_check(rows.size() == wanted[1] and data["tickets"].filter(func(t): return not t["counts"].is_empty()).size() >= wanted[2], "%s: %d tickets" % [look, rows.size()])
@@ -84,7 +126,7 @@ func _look(look: String, wanted: Array) -> void:
 		await _walk(main, "history, " + look)
 		_check(_rows(main.action_panels._window_body, "ticket_price").is_empty(), look + ": the details do not close")
 	main.action_panels._close_window()
-	_check(main.explain.has_cause("ticket_history") and not main.explain.has_cause("ticket"), look + ": the page Why")
+	_check(main.explain.has_cause("ticket_history") and main.explain.has_cause("ticket") == (wanted[0] > "2021-12-01"), look + ": the page Why")
 	main.explain.open("ticket_history")
 	await _walk(main, "history, page Why")
 	main.explain.close()

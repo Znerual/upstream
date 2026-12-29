@@ -70,8 +70,12 @@ pub struct RegionIrrigation {
     pub method_names: Vec<String>,
     pub methods: Vec<Method>,
     pub soil: Soil,
+    /// Soils of the irrigated fields and their shares of the area (`[[soil_class]]`; without them [`Self::soil`]).
+    pub soil_classes: Vec<(Soil, f64)>,
     pub coefficient: Coefficient,
     pub rule: Rule,
+    /// Depth of one pass at the well, mm, of the rule and of the crops that have their own (`pass_mm`; 0: no passes).
+    pub pass_mm: (f64, Vec<Option<f64>>),
     /// `[crop_rule.<crop>]`: trigger (fraction of RAW) and season limit (mm) of a crop that replace those of [`Self::rule`].
     pub crop_rules: Vec<(Option<f64>, Option<f64>)>,
     /// Limits by the groundwater level (`[restriction]`).
@@ -193,6 +197,29 @@ impl RegionIrrigation {
             evaporation_depth_m: need(soil_t, "evaporation_depth_m")?,
             rew_mm: need(soil_t, "rew_mm")?,
         };
+        let mut soil_classes = Vec::new();
+        for c in region_doc
+            .get("soil_class")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice)
+        {
+            let f = |k: &str| need(c, k).map_err(|e| format!("soil_class: {e}"));
+            let own = Soil {
+                theta_fc: f("theta_fc")?,
+                theta_wp: f("theta_wp")?,
+                ..soil
+            };
+            let share = f("share")?;
+            if own.theta_fc <= own.theta_wp || share <= 0.0 {
+                return Err("soil_class: needs theta_fc above theta_wp and a share above 0".into());
+            }
+            soil_classes.push((own, share));
+        }
+        let total: f64 = soil_classes.iter().map(|c| c.1).sum();
+        if !soil_classes.is_empty() && (total - 1.0).abs() > 1e-3 {
+            return Err(format!("soil_class: the shares add up to {total}, not 1"));
+        }
+        soil_classes.iter_mut().for_each(|c| c.1 /= total);
         let method_table = region_doc
             .get("method")
             .and_then(Value::as_table)
@@ -232,6 +259,8 @@ impl RegionIrrigation {
             }
         }
         let mut crop_rules = vec![(None, None); crops.len()];
+        let rule_pass = region_doc.get("rule").and_then(|r| get_num(r, "pass_mm"));
+        let mut pass_mm = (rule_pass.unwrap_or(0.0).max(0.0), vec![None; crops.len()]);
         for (name, r) in region_doc
             .get("crop_rule")
             .and_then(Value::as_table)
@@ -250,6 +279,7 @@ impl RegionIrrigation {
                 crop_rules[c].0 = Some((1.0 - v) / crops[c].depletion_fraction);
             }
             crop_rules[c].1 = get_num(r, "season_limit_mm");
+            pass_mm.1[c] = get_num(r, "pass_mm");
         }
         let restriction = RestrictionTable::parse(&region_doc)?;
         if let Some(r) = &restriction {
@@ -314,8 +344,10 @@ impl RegionIrrigation {
             method_names,
             methods,
             soil,
+            soil_classes,
             coefficient,
             rule,
+            pass_mm,
             crop_rules,
             restriction,
             irrigable_ha: region_doc
@@ -455,13 +487,25 @@ impl IrrigationSystem {
                 }
             }
         }
+        // The irrigated land is split by soil; the rainfed fields keep the mean soil of the region.
+        let one = [(table.soil, 1.0)];
+        let soils: &[(Soil, f64)] = match table.soil_classes.as_slice() {
+            [] => &one,
+            s => s,
+        };
         let groups = sum
             .into_iter()
-            .map(|((unit, crop, method, irrigated), area_ha)| {
+            .flat_map(|(key, area)| {
+                let split = if key.3 { soils } else { &one[..] };
+                (split.iter()).map(move |(soil, share)| (key, *soil, area * share))
+            })
+            .map(|((unit, crop, method, irrigated), soil, area_ha)| {
                 let mut rule = table.rule;
                 let (trigger, limit) = table.crop_rules[crop];
                 rule.trigger_fraction_of_raw = trigger.unwrap_or(rule.trigger_fraction_of_raw);
                 rule.season_limit_mm = limit.unwrap_or(rule.season_limit_mm);
+                rule.pass_mm = table.pass_mm.1[crop].unwrap_or(table.pass_mm.0)
+                    * table.methods[method].efficiency;
                 let standing = match &table.restriction {
                     Some(r) if r.exempt_methods.contains(&table.method_names[method]) => {
                         Standing::Exempt
@@ -484,7 +528,7 @@ impl IrrigationSystem {
                     base_area_ha: area_ha,
                     field: Field::new(
                         table.crops[crop].clone(),
-                        table.soil,
+                        soil,
                         table.methods[method],
                         table.coefficient,
                         rule,
@@ -609,6 +653,18 @@ impl IrrigationSystem {
         let mut a = vec![0.0; self.units];
         for g in self.groups.iter().filter(|g| g.irrigated) {
             a[g.unit] += g.area_ha;
+        }
+        a
+    }
+
+    /// Area of each unit that got water in the season now running or last finished (at least 1 mm), ha: the
+    /// irrigated area of the calendar year when read in autumn or winter.
+    pub fn watered_area_ha(&self) -> Vec<f64> {
+        let mut a = vec![0.0; self.units];
+        for g in self.groups.iter().filter(|g| g.irrigated) {
+            if g.field.season_irrigation_mm() >= 1.0 {
+                a[g.unit] += g.area_ha;
+            }
         }
         a
     }

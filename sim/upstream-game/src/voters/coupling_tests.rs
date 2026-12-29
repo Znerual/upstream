@@ -76,8 +76,11 @@ fn choice(k: usize) -> Choice {
 
 /// Off by default, and a campaign without the state keeps the draw whatever the switch says.
 #[test]
-fn the_switch_is_off_and_a_state_without_the_field_keeps_the_draw() {
-    let (off, on) = (test_config(), config());
+fn a_state_without_the_field_keeps_the_draw_whatever_the_switch_says() {
+    // Off in the tables of Austria by decision of the owner (section 21).
+    assert!(!coupling::offered(&test_config()));
+    let (mut off, on) = (test_config(), config());
+    off.voters.as_mut().unwrap().country.coupling.elections = false;
     assert!(!coupling::offered(&off) && coupling::offered(&on));
     let mut st = CountryState::new(&off, 5);
     politics::start(&off, &mut st, 5);
@@ -401,6 +404,59 @@ fn the_president_is_elected_in_two_rounds() {
 }
 
 /// A person is named for the years of the record and up to the next regular election after it.
+/// Section 14: no term that the game invents, and none after the end of the record, carries the name of a real person.
+#[test]
+fn a_president_has_a_name_only_for_a_term_of_the_record() {
+    let cfg = config();
+    let v = cfg.voters.as_ref().unwrap();
+    let (mut named, mut nameless) = (0, 0);
+    for seed in 0..40 {
+        let mut st = campaign(&cfg, 1950, 50.0, seed, &Choice::Government);
+        elections(&cfg, &mut st, 24, 50.0);
+        for h in &st.elections.as_ref().unwrap().presidents {
+            let year = h.at.div_euclid(4);
+            let Some(name) = &h.name else {
+                nameless += 1;
+                continue;
+            };
+            named += 1;
+            assert!(year <= 2022);
+            let mut of = v
+                .candidates
+                .iter()
+                .filter(|c| c.year == year)
+                .collect::<Vec<_>>();
+            of.sort_by(|a, b| {
+                (b.second, b.first)
+                    .partial_cmp(&(a.second, a.first))
+                    .unwrap()
+            });
+            assert_eq!(&of[0].name, name, "{year}");
+        }
+    }
+    assert!(named > 0 && nameless > 0);
+}
+
+/// The causes of a result add up to the change of every list, also with a new party and with a campaign out of office.
+#[test]
+fn the_causes_add_up_to_the_result() {
+    let cfg = config();
+    for k in 0..4 {
+        let mut st = campaign(&cfg, 1995, 70.0, k, &choice(k as usize));
+        elections(&cfg, &mut st, 4, 70.0);
+        let s = st.elections.as_ref().unwrap();
+        for h in s.held.iter().filter(|h| h.area == 0) {
+            assert_eq!(h.causes.len(), coupling::CAUSES);
+            for i in 0..coupling::LISTS {
+                let sum: f64 = h.causes.iter().map(|c| c[i]).sum();
+                assert!((sum - (h.result[i] - h.before[i])).abs() < 1e-12);
+            }
+            assert!((100.0 * h.causes[4][s.party] - h.water).abs() < 1e-9);
+        }
+        assert!(s.held.iter().any(|h| h.area > 0 && h.causes.is_empty()));
+    }
+}
+
 #[test]
 fn persons_are_those_of_the_record() {
     let cfg = config();
@@ -569,6 +625,191 @@ fn report_long_runs() {
             }
             println!();
         }
+    }
+}
+
+/// Every national election of long runs as a table in the folder UPSTREAM_LONG_RUNS, for `data/logs` and section 22: the frozen model of
+/// the game (`third.csv`) and, for this report only, the untested one of the fourth round (`fourth.csv`). The game reads the latter nowhere.
+#[test]
+#[ignore = "report"]
+fn report_every_election_of_long_runs() {
+    use std::fmt::Write;
+    let folder = std::env::var("UPSTREAM_LONG_RUNS").expect("a folder");
+    let third = config();
+    let mut fourth = config();
+    let m: fourth::Fourth = toml::from_str(include_str!(
+        "../../../../regions/common/voters_fourth.toml"
+    ))
+    .expect("the table");
+    // Without additions the form of the fourth round is that of the third with other values.
+    assert_eq!(m.extra, fourth::Extra::default());
+    let t = fourth.voters.as_mut().unwrap().coupling.as_mut().unwrap();
+    (t.model.form, t.model.volatility) = (m.form, m.volatility);
+    t.model.effects = std::array::from_fn(|k| m.effects[k]);
+    t.rule = m.rule;
+    // The causes of the drift, taken out one by one.
+    type Change = fn(&mut Config);
+    fn tables(c: &mut Config) -> &mut coupling::Tables {
+        c.voters.as_mut().unwrap().coupling.as_mut().unwrap()
+    }
+    let changes: [(&str, Change); 7] = [
+        ("", |_| {}),
+        ("-still-abroad", |c| {
+            let w = c.voters.as_mut().unwrap().country.world.as_mut();
+            w.expect("the walk").value.tide_deviation = [0.0; panel::SIX];
+        }),
+        ("-centred", |c| tables(c).rule.centred = true),
+        ("-no-entry", |c| {
+            tables(c).rule.enter = [-99.0, 0.0, 0.0, 0.0]
+        }),
+        ("-no-exit", |c| tables(c).rule.exit = [-99.0, 0.0, 0.0, 0.0]),
+        ("-no-wear", |c| {
+            let e = &mut tables(c).model.effects;
+            (e[1], e[2]) = (0.0, 0.0);
+        }),
+        ("-no-pull", |c| tables(c).model.effects[0] = 0.0),
+    ];
+    let mut runs = Vec::new();
+    for (name, cfg) in [("third", &third), ("fourth", &fourth)] {
+        // The player leads a new party from outside, so all large camps form governments by the rules of the game. In the other runs
+        // the player holds the camp chr and answers no offer, so that camp never joins a government.
+        let outside = Choice::Outside {
+            name: "Klares Wasser".into(),
+        };
+        runs.push((format!("{name}-outside"), cfg.clone(), outside));
+        for (what, change) in &changes {
+            let mut cfg = cfg.clone();
+            change(&mut cfg);
+            runs.push((format!("{name}{what}"), cfg, Choice::Government));
+        }
+    }
+    for (name, cfg, party) in &runs {
+        let mut out =
+            String::from("seed,quarter,soc,chr,nat,eco,lib,com,other,own,role,head,partners\n");
+        for seed in 0..300 {
+            let mut st = campaign(cfg, 1950, 50.0, seed, party);
+            loop {
+                let (x, h) = elections(cfg, &mut st, 1, 50.0).remove(0);
+                let year = h.at.div_euclid(PER);
+                if year >= 2101 {
+                    break;
+                }
+                st.next_election_season =
+                    st.season + cfg.election_interval(year) as u32 * SEASONS_PER_YEAR;
+                write!(out, "{seed},{}", h.at).unwrap();
+                h.result
+                    .iter()
+                    .for_each(|v| write!(out, ",{:.3}", 100.0 * v).unwrap());
+                let p = &st.politics;
+                writeln!(out, ",{:?},{},{}", p.role, x.head, p.camps.join("+")).unwrap();
+            }
+        }
+        std::fs::write(format!("{folder}/{name}.csv"), out).expect("the file");
+    }
+}
+
+/// Governments that break up between two elections, rule R1 of section 24.3 with the values of `pipeline/politics_governments.py`. It failed
+/// K9 in the runs below, so the game does not have it.
+fn break_up(cfg: &Config, st: &mut CountryState, stream: &mut u64) {
+    const NOTICE: u32 = 2;
+    let last = st.elections.as_ref().expect("the coupling").tracks[0].last;
+    let quarter = |season: u32| coupling::at(st, season) - 1 - last;
+    let (vote, term) = (
+        quarter(st.season + NOTICE),
+        quarter(st.next_election_season),
+    );
+    if quarter(st.season) <= 0 || vote > term - 3 {
+        return;
+    }
+    let (_, majority) = chamber(cfg.politics.as_ref().expect("politics"), st);
+    let mine = st.politics.role != Role::Opposition;
+    let own = mine.then(|| PLAYER.to_string());
+    let members: Vec<String> = st.politics.camps.iter().cloned().chain(own).collect();
+    let seats: u32 = members.iter().map(|c| st.politics.seats_of(c)).sum();
+    if mine && members.len() == 1 && seats >= majority {
+        return;
+    }
+    let x = -5.0967 + 0.3624 * f64::from(u8::from(seats < majority))
+        - 0.2037 * (members.len().max(1) - 1) as f64
+        + 3.4884 * f64::from(vote) / f64::from(term);
+    if rng::next_f64(stream) < 1.0 / (1.0 + (-x).exp()) {
+        st.next_election_season = st.season + NOTICE;
+    }
+}
+
+/// Long runs of the sixth round (docs/modules/politics-voters.md, section 24.7): the candidate that the CRPS chose, fitted on
+/// `UPSTREAM_PANEL/test.csv`, and the frozen model of the game, each with and without governments that break up. Columns as above.
+#[test]
+#[ignore = "report"]
+fn report_long_runs_of_the_sixth_round() {
+    use crate::voters::sixth::{self, Candidate};
+    use std::fmt::Write;
+    let folder = std::env::var("UPSTREAM_LONG_RUNS").expect("a folder");
+    let table = std::env::var("UPSTREAM_PANEL").expect("the folder of test.csv");
+    let text = std::fs::read_to_string(format!("{table}/test.csv")).expect("test.csv");
+    let cases = panel::read(&text).expect("the table");
+    let fourth: fourth::Fourth = toml::from_str(include_str!(
+        "../../../../regions/common/voters_fourth.toml"
+    ))
+    .expect("the table");
+    let chosen = Candidate {
+        on_shares: false,
+        by_family: true,
+        back: 0.10,
+    };
+    let third = config();
+    let mut new = config();
+    let t = new.voters.as_mut().unwrap().coupling.as_mut().unwrap();
+    let (m, ..) = sixth::fit(chosen, &t.model.form, fourth.rule.spread, &cases);
+    (t.model.volatility, t.model.effects) = (m.causes.volatility, m.causes.effects);
+    // The states keep the deviation of the frozen rule.
+    t.rule = entry::Rule {
+        states_deviation: t.rule.states_deviation,
+        ..m.rule
+    };
+    t.candidate = Some(m.causes);
+    let outside = Choice::Outside {
+        name: "Klares Wasser".into(),
+    };
+    for (name, cfg, party, falls) in [
+        ("third-outside", &third, &outside, false),
+        ("third-outside-falls", &third, &outside, true),
+        ("sixth", &new, &Choice::Government, false),
+        ("sixth-outside", &new, &outside, false),
+        ("sixth-outside-falls", &new, &outside, true),
+    ] {
+        let mut out =
+            String::from("seed,quarter,soc,chr,nat,eco,lib,com,other,own,role,head,partners\n");
+        for seed in 0..300 {
+            let mut st = campaign(cfg, 1950, 50.0, seed, party);
+            let mut stream = seed ^ 0x5EA7;
+            loop {
+                let ended = st.season;
+                let mut r = coupling::step(cfg, &mut st, ended, None).expect("the coupling");
+                st.season += 1;
+                if st.season >= st.next_election_season {
+                    let x = coupling::national(cfg, &mut st, ended, 50.0, &mut r).expect("one");
+                    let h = r.held.last().expect("the result").clone();
+                    let year = h.at.div_euclid(PER);
+                    if year >= 2101 {
+                        break;
+                    }
+                    st.next_election_season =
+                        st.season + cfg.election_interval(st.year()) as u32 * SEASONS_PER_YEAR;
+                    formation::after(cfg, &mut st, &x, 0.0, &mut Vec::new());
+                    write!(out, "{seed},{}", h.at).unwrap();
+                    h.result
+                        .iter()
+                        .for_each(|v| write!(out, ",{:.3}", 100.0 * v).unwrap());
+                    let p = &st.politics;
+                    writeln!(out, ",{:?},{},{}", p.role, x.head, p.camps.join("+")).unwrap();
+                }
+                if falls {
+                    break_up(cfg, &mut st, &mut stream);
+                }
+            }
+        }
+        std::fs::write(format!("{folder}/{name}.csv"), out).expect("the file");
     }
 }
 

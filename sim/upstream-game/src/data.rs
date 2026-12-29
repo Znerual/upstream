@@ -167,6 +167,13 @@ pub enum PolicyKind {
     StateTicket,
 }
 
+impl PolicyKind {
+    /// A flat-rate ticket for public transport: the federation or a state runs and pays it, not the water administration.
+    pub fn is_ticket(self) -> bool {
+        matches!(self, Self::NationalTicket | Self::StateTicket)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChoiceDef {
@@ -272,9 +279,17 @@ pub struct PolicyDef {
     pub supporters: Vec<Stance>,
     #[serde(default)]
     pub opponents: Vec<Stance>,
+    /// Whether the law in force moves the approval of these groups. Without it they only take sides when the law is made: for a law whose
+    /// cost no budget of the game pays.
+    #[serde(default = "yes")]
+    pub approval: bool,
     pub display: PolicyDisplay,
     pub status: Status,
     pub source: String,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -605,6 +620,9 @@ pub struct NetworkRules {
     /// Operation of the municipal waterworks (staff, maintenance of wells, spring catchments and
     /// intakes), EUR per m3/day of the capacity added since the start and year.
     pub works_eur_per_m3d_year: f64,
+    /// Price of the treatment of river and reservoir water, EUR per USD of the treatment trains (0: not charged).
+    #[serde(default)]
+    pub surface_treatment_eur_per_usd: f64,
     pub status: Status,
     pub source: String,
 }
@@ -984,7 +1002,7 @@ pub struct Config {
     pub voters: Option<crate::voters::rules::Voters>,
     /// Simulated news (`news.toml` of common and region); `None` unless the region enables them.
     pub news: Option<crate::news::rules::Rules>,
-    /// Laws of `policies.toml` whose model is switched off: the national ticket without `tickets.enabled`.
+    /// Laws on tickets whose model is switched off, or not known yet: without the travel of persons the package decides ([`Config::offer_tickets`]).
     held_back: Vec<PolicyDef>,
 }
 
@@ -1259,7 +1277,11 @@ impl Config {
         };
         let rules = self.economy2.as_ref().and_then(|e| e.passengers.as_ref());
         if rules.is_some_and(|r| r.tickets.enabled) {
-            self.policies.append(&mut self.held_back);
+            let national = |p: &PolicyDef| p.kind == PolicyKind::NationalTicket;
+            let held = std::mem::take(&mut self.held_back);
+            let (offered, rest): (Vec<_>, Vec<_>) = held.into_iter().partition(national);
+            self.policies.extend(offered);
+            self.held_back = rest;
         }
         Ok(self)
     }
@@ -1281,13 +1303,30 @@ impl Config {
         }
         let rules = self.economy2.as_ref().and_then(|e| e.passengers.as_ref());
         let on = rules.is_some_and(|r| r.state_tickets.enabled);
+        self.held_back.retain(|p| p.kind != PolicyKind::StateTicket);
         let before = self.policies.len();
         self.policies.extend(laws);
         self.validate()?;
         if !on {
-            self.policies.truncate(before);
+            self.held_back.extend(self.policies.split_off(before));
         }
         Ok(self)
+    }
+
+    /// Offers the laws on tickets that the loaded package has a record for. Call it after [`crate::economy2::Economy2::attach`].
+    pub fn offer_tickets(&mut self) {
+        let Some(model) = crate::economy2::model(self).cloned() else {
+            return;
+        };
+        let Some(t) = model.tickets() else {
+            return;
+        };
+        let (offered, rest) = std::mem::take(&mut self.held_back)
+            .into_iter()
+            .partition(|p| t.record(p).is_some());
+        self.held_back = rest;
+        let mut offered: Vec<PolicyDef> = offered;
+        self.policies.append(&mut offered);
     }
 
     /// Adds the population path after the record (texts of the region's

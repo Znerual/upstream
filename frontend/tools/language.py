@@ -33,7 +33,7 @@ NO_TEXT_LINES = re.compile(
 #: Rust modules whose text is never shown in the game: exporters, tools, file formats.
 NO_TEXT_RUST = re.compile(
     r"(^|/)(bin/|tests|.*_tests|.*_export|export|flood_cache|package|package_manifest|package_api|snapshot|geology|terrain|"
-    r"params|assembly|data|normals|language|save_tests)"
+    r"params|assembly|data|normals|language|feature_classes|save_tests)"
 )
 #: Rust files of the simulation crate that name things for the player.
 SIM_TEXT = ["observe/observation.rs", "observe/knowledge.rs", "amoc.rs"]
@@ -44,6 +44,7 @@ TABLES = {
     "common/amoc.toml": {"probability"},
     "common/climate_game.toml": {"name"},
     "common/explain.toml": {"*"},
+    "common/feature_classes.toml": {"name", "what", "source", "years", "cases_are", "unit", "draw"},
     "common/food.toml": {"name"},
     "common/groups.toml": {"name"},
     "common/knowledge_tree.toml": {"name", "tier_names", "health_surveillance", "oral_rehydration", "multi_decade_plume",

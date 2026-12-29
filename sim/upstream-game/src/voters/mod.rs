@@ -9,6 +9,7 @@ pub mod coupling;
 #[cfg(test)]
 mod coupling_tests;
 pub mod entry;
+pub mod fifth;
 pub mod fit;
 pub mod founding;
 pub mod fourth;
@@ -20,6 +21,7 @@ pub mod persons;
 pub mod president;
 pub mod regions;
 pub mod rules;
+pub mod sixth;
 #[cfg(test)]
 mod tests;
 

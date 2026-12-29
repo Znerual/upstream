@@ -451,7 +451,7 @@ func _link(parent: Control, link: String) -> void:
 		text = "To the share market" if target == "market" else "To the economy"
 		go = economy.show_tab.bind(target)
 	elif kind == "window":
-		text = {"law": "To the laws", "food": "To the food supply"}[target]
+		text = {"law": "To the laws", "food": "To the food supply", "politics": "To the politics window"}[target]
 		go = explain.open_target.bind(link)
 	elif kind in ["transport", "travel"]:
 		# The name of the line holds a ":" itself.

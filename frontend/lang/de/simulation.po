@@ -4479,6 +4479,10 @@ msgstr "Die Wirtschaftstabellen dieser Karte sind nicht lesbar, daher läuft die
 msgid "This map has no tables of roads, railways and rivers for freight, so closed lines cost the economy nothing in this game."
 msgstr "Diese Karte hat keine Tabellen der Straßen, Bahnstrecken und Flüsse für den Güterverkehr. Gesperrte Verbindungen kosten die Wirtschaft in diesem Spiel deshalb nichts."
 
+#: sim/upstream-game/src/economy2/passengers/tickets.rs
+msgid "nobody has counted the holders of this ticket yet, so the game cannot say how many people would buy it"
+msgstr "noch niemand hat gezählt, wie viele Menschen diese Karte haben, deshalb kann das Spiel nicht sagen, wie viele sie kaufen würden"
+
 #: sim/upstream-game/src/flood_maps.rs
 msgid "flood maps: empty table"
 msgstr "Hochwasserkarten: leere Tabelle"

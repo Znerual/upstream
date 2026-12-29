@@ -33,6 +33,18 @@ scripts/gate.sh stop     # ends the run of this worktree with everything it star
 Never use `pkill` or `killall` with the name of a script or program (`gate.sh`, `check.sh`, `cargo`, `godot`, `save_check`): it ends the
 runs of the other worktrees too. A stage that somebody ended this way says "ended by a signal from outside" and counts as failed.
 
+## Features without a test on unseen data
+
+`regions/common/feature_classes.toml` lists every feature that the game shows from a record (class B) or draws from an untested range (class C;
+`docs/design/feature-classes.md`). Three checks hold it:
+
+- `feature_classes.rs` (Rust, default run): a feature of class C that acts has at least five cases, else it is shown only; every feature has its mark
+  in the views it names, or names the branch that brings it; no script marks a feature that the table does not name; page and validation entry exist.
+- `class_mark_checks.gd` (step `class_marks` of `frontend/check.sh`, both tiers): word, tooltip with range and number of cases, and note of every feature, in English and German.
+- `validation_index.py --check`: an entry of class C has its sections and does not call itself passed, validated or verified.
+
+A feature that acts without a test and has no row in the table is found by none of them: that is a matter of review.
+
 ## The slow tier
 
 A test belongs to the slow tier when it takes more than about 4 s alone and guards a part that few changes touch. It is marked
@@ -63,7 +75,7 @@ Tests of determinism, saves, the water balance, licences, the language and publi
 | `austria` from 2023 | 22 and 6 | the years in which the economic model acts on the game, from spring 2028, with the transport links |
 
 The resumed run must equal the uninterrupted one, and both must equal the runs of main byte by byte. Main is the merge base of the
-branch with `main`; its program and its runs are made once for all worktrees ("The cache of main" below).
+branch with `main`; its campaigns and those of the branch are played once for all worktrees ("The store of campaigns" below).
 
 The third campaign starts in 2023 because the game takes no later start than the last year of the record. The save lies before the
 autumn of 2028, which has the first closures of transport links with this seed. `save_check` counts what the simulated economy did after
@@ -81,37 +93,65 @@ of the weather or of the draws leaves the campaign without a closure, choose oth
 `--start` takes the years of the record of the package (1950 to 2023); the script refuses others at once. The simulated economy begins
 in spring 2028, so 16 seasons from 2023 meet nothing of it, and 28 are the least with two winters.
 
-### The cache of main
+### The store of campaigns
 
-`~/.cache/upstream-gate/v2` (`UPSTREAM_GATE_CACHE`) holds the program and the campaigns of main for all worktrees. The summary of a gate
-says for each "kept", "made" or "played", and how long it waited for another gate; `scripts/gate.sh status` lists the builds.
+`~/.cache/upstream-gate/v3` (`UPSTREAM_GATE_CACHE`) keeps every campaign that a gate or `scripts/campaign_cache.sh` has played, of main and of
+the branches, for all worktrees. A run is named by the contents of all that decides its result. Whoever asks for a run with the same key gets
+its files; nobody plays it a second time. The code is in `scripts/campaign_store.sh`, its tests in `scripts/campaign_store_test.sh`.
 
-| Entry | Made again when one of these differs |
+| Part of the key | What it covers |
 |---|---|
-| Program and regions | sources of the commit of main, compiler, linker, C library, `RUSTFLAGS` and `CARGO_*`, the settings of cargo |
-| Campaign | the program, names and contents of the files of the package (without its `cache/`), start, seasons, variables such as `UPSTREAM_ECONOMY=off` |
+| Program | names, modes and contents of `Cargo.toml`, `Cargo.lock`, `.cargo/`, `regions/` and `sim/`, without the files that only tests and other examples compile; compiler, linker, C library, processor, `RUSTFLAGS` and `CARGO_*`, the settings of cargo |
+| Package | the name of its folder, names and contents of its files without its `cache/` |
+| Region tables | names and contents of the folder that the run reads (`--with` and `--regions` play with a changed copy) |
+| Arguments and variables | start, seasons, strategy, seed; every `UPSTREAM_*` variable that reaches the run |
 
-- The sources are the names, modes and contents of all files of the commit except `docs/` and the `*.md` files of the top folder.
-  Commits of main that differ in these alone share one entry, and `status` lists the commits that each entry has served. Everything else
-  counts, also `frontend/`, `pipeline/`, `scripts/` and a `*.md` file further down, although the campaigns read none of them. A merge of
-  such a branch therefore still builds main again.
-- Leaving `docs/` out is safe: the build gets only the files of the key, so a program that needed another one would not build, and
-  `save_check` opens nothing but the package, the regions and its flood records. The checks that do read `docs/` (the index of the
-  validation log, the table of the danger panel) run in the worktree of the branch at every gate and are never kept.
-- Gates of branches with the older `scripts/gate.sh`, which names an entry by its commit, work in the same folder: neither reuses the
-  entries of the other, and both list and remove them by the same rules.
-- File times do not count, contents do: a copy of a package gives the same key, a new export with other contents does not. The seed
-  is part of the program. `--with` has no campaign of main.
-- An entry is made in `tmp/` and moved into place when it is complete; its checksums are compared at every use, and a damaged one is
-  made again. When the package changes during a run, the run fails and nothing is kept.
-- Two gates that need the same build or campaign make it once: the second waits. A build in use is not removed.
-- Variables `UPSTREAM_*` of the calling shell do not reach the campaigns.
-- After each run what was not used for 7 days goes, then the longest unused beyond 12 builds or 8 GB (`UPSTREAM_GATE_CACHE_GB`), the
-  cargo folder included.
+Therefore the gate plays nothing again after a failed stage, after a commit that changes only documents, tests, `frontend/`, `pipeline/` or
+`scripts/`, or after a merge of main that brought only such changes. After a merge into main that gives main the sources of the checked branch,
+`gate.sh warm` finds the campaigns of the branch and plays nothing. A branch with the sources of main is compared with the same run, and the
+log says so.
 
-`scripts/gate.sh warm`, run in main after a merge, builds the head of main and plays its three campaigns, with `--economy off`,
-`--start` or `--seasons` those too. Without it the first gate on the new main does the same and the others wait for it. It uses the
-package of the worktree it runs in. A branch with a package of its own content needs its own runs of main all the same.
+Why a hit is the same as a rerun:
+
+- **Nothing else goes into the program.** A program of a commit is built from an archive with exactly the files of the key, so one that needed
+  another file would not build. A program of a worktree is built there and kept only when the list of files that cargo has read (dep-info) names
+  none outside the key and no source changed during the build. Cargo compares file times and misses a file that came back with an old time
+  (`mv`, `cp -p`), so such a file gets the time of now before the build.
+- **Nothing else reaches the run.** It starts with an empty environment and gets the variables of the key. Only `save_check` and `modes_run` are
+  admitted; the test looks at every file they open (`strace`): the package, the tables, the flood record, the save, the system.
+- **Not in the key, because the result does not depend on it:** the number of threads (tested), file times, and the flood record, which the
+  program checks by a key of its own.
+- **A doubt is a miss.** A link among the sources, a file outside the key or a source edited during the build: the campaign is played and not
+  kept. A failed run is not kept, nor one during which the package or the tables changed. Checksums are compared at every use, and a damaged entry
+  is played again.
+- **Clock readings** (`[load 5 s, play 988 s]`, the column `turn_ms`) are those of the run that was played. They are the only bytes in which two
+  runs with the same key differ. Do not measure speed with a stored run.
+
+Two processes that need the same run play it once: the second waits. After each gate the store drops what was not used for 7 days, then the
+longest unused beyond 1000 runs, 24 programs or 8 GB (`UPSTREAM_GATE_CACHE_DAYS`, `_RUNS`, `_PROGRAMS`, `_GB`; the folder of cargo counts); never
+an entry in use. `scripts/gate.sh status` lists the store. `scripts/campaign_cache.sh prune` applies the limits and `clear` empties it; do not
+delete files in it by hand while a gate runs.
+
+`scripts/gate.sh warm`, run in main after a merge, plays the three campaigns of the head of main, with `--economy off`, `--start` or `--seasons`
+those too, as far as the gate of the branch has not. It uses the package of the worktree it runs in. A package of other contents needs its own runs.
+
+Gates of branches with the script of before 2026-12-28 use the folder `v2` beside it. Neither reads or removes the entries of the other. When no
+branch with the older script is left, delete `~/.cache/upstream-gate/v2`.
+
+### Campaigns outside the gate
+
+```sh
+scripts/campaign_cache.sh set six --out data/logs/after            # Austria to 2100, passive and steady, seeds 1 to 3
+scripts/campaign_cache.sh set references --out data/logs/after     # the 18 reference campaigns, the six among them
+scripts/campaign_cache.sh set scenarios --out data/logs/after      # the 78 runs behind the scenario targets
+scripts/campaign_cache.sh run --out o -- modes_run data/export/austria campaign:2100 passive 1
+UPSTREAM_ECONOMY=off scripts/campaign_cache.sh run -- modes_run data/export/austria campaign:2100 steady 2
+```
+
+Take a set where one fits: two worktrees share a run only when all of it is equal, the variables included. A set writes the economy and the series
+files of every run for that reason. "Before" is the same command in a checkout of main; somebody has usually played it. A set takes the program
+and the tables of its start, so the sources may be edited while it plays. `run --fresh` plays again and compares with the store. The flood record of
+a package, 105 to 240 s for Austria after every change of the library, is computed once for each program instead of once for each run.
 
 What the results prove:
 
@@ -191,6 +231,17 @@ With main kept by `warm` or by another gate it took 1138 s after a merge that ch
 with nothing to compile (2026-12-26, load 13 to 19; the slow tier had grown to 191 to 208 s by then).
 With the short flood record of the sediment test the slow tier takes 41 to 54 s (2026-12-27, load 8 to 15).
 
+With the store of campaigns (2026-12-28, load 17 to 30, 3 threads, an empty store at the start):
+
+| Run | Identity | Whole merge tier |
+|---|---|---|
+| store empty, branch with the sources of main | 675 s: program of main 276 s, campaigns 36 + 232 + 128 s | 1,613 s with everything to compile (sum of two runs: 938 s, whose identity stopped at once on a fault of the new script, and the 675 s) |
+| the same head again | 3 s | 288 s |
+| a branch that changes `sim/`, main in the store | 592 s: program 196 s, campaigns 43 + 244 + 106 s | not measured |
+
+Of the 232 and 244 s about 180 s are the flood record. The script before the store plays the campaigns of the branch at every gate: 173 s at the least load, median
+473 s. The states of the three campaigns equal those that the older script keeps for the same commit of main, byte by byte.
+
 Add for compiling after an edit about 2 minutes for the library and the tests, and about 130 s for the flood record of the Austria
 package when the sources of the library changed. When nobody has played this commit of main with this package yet, main is built and
 played too, with its own flood record; a new export of the package counts as a new package. Each option of the identity costs one
@@ -214,6 +265,83 @@ What decides the time:
   optimised build. To free space delete `target/debug/incremental`: the next build took 55 s. After `cargo clean` it takes
   about 200 s and the library again 250 to 340 s.
 - Read region tables once per test program (`data::test_config`), and play only the seasons that the assertion needs.
+
+### Where the time goes
+
+**The merge tier**, 93 runs in the logs of all worktrees up to 2026-12-28 (load mostly 5 to 30), all with the script before the store of
+campaigns:
+
+| Stage | Median | Share of all the time |
+|---|---|---|
+| save identity | 473 s | 57 % |
+| `frontend/check.sh` | 220 s | 23 % |
+| tests | 83 s | 11 % |
+| slow tier | 43 s | 6 % |
+| clippy | 22 s | 3 % |
+| all | 877 s | 86,256 s together |
+
+Inside the identity, medians: building the program of main 150 s; its campaigns Ybbs 35 s, Austria from 1950 178 s (53 s with the flood record),
+Austria from 2023 94 s; the same again for the branch, and `gate.sh warm` once more after the merge (501 s on 2026-12-28). Inside
+`frontend/check.sh` building the library takes 98 s, the sound check 72 s; every other step of Godot takes less than 17 s, three at a time.
+
+**The references and scenario targets**, 96 runs of 2026-12-27 with one thread each:
+
+| Runs | Loading | Playing |
+|---|---|---|
+| six campaigns of Austria to 2100 | 682 s | 7,195 s (passive 974 to 1,025 s, steady 1,320 to 1,461 s each) |
+| 12 campaigns of the Ybbs to 2100 | 42 s | 214 s |
+| 36 scenario runs of Austria | 5,235 s | 12,079 s |
+| 42 scenario runs of the Ybbs | 225 s | 111 s |
+
+Together 25,800 s, or 2.4 hours with three at a time. A quarter is loading, nearly all of it the flood record, which every run computed
+for itself. For a short scenario such as `drought-2003` (23 seasons, 28 to 78 s) that is most of the time.
+
+With the store (2026-12-28, three at a time, one thread each, load 20 to 47) the 18 reference campaigns took 4,937 s and 175 s for the program the
+first time, and 2 s the second time, with equal files; the six of Austria are 12,842 s of playing in the first run and took 1 s the second time.
+
+**Inside a campaign** (Austria to 2100, passive, seed 1, 603 seasons, wall time of the main thread, measured on 2026-12-28 with temporary clocks in
+`Campaign::advance` and `Game::advance_season` on a crowded machine, so only the shares count):
+
+| Part | Share |
+|---|---|
+| hydrology, the daily step of the basin with water use, quality and sediment | 66.4 % |
+| end of the season of the hydrology: records, observation network, sediment, avalanches | 12.4 % |
+| waiting for the natural reference basin, which runs beside it in a second thread | 6.0 % |
+| supply, health, ecology and hazards of the season | 5.3 % |
+| landscape, bookkeeping by day, start of the second thread | 3.6 % |
+| climate engine and weather generator | 1.5 % |
+| economy, transport, politics and society together (`resolve_turn_with`) | 0.1 % |
+| messages, facts, trials, power, demand | 1.0 % |
+| loading: the package about 5 s, the flood record about 165 s here | 3.6 % |
+
+The run to 2032 has the same shares. In a scripted run (`steady`, seed 1) the strategy of `modes_run`, which asks for quotes and outlooks, takes 17.5 %
+and the daily step 53 %. Saving takes 0.2 s and loading a save 2 s, once in a campaign of the gate.
+
+### Reuse inside a campaign: examined, not built
+
+- **Package and derived tables on disk.** Reading the package takes 5 to 9 s, less than 1 % of a campaign to 2100. The slow part, the flood record, has
+  its own file already; the store now shares it between runs. A key narrower than the whole library would save it after changes of the economy
+  or the politics too, but the record runs through `Game` in `upstream-godot`, the crate that holds everything else, so nothing proves
+  today that such a change cannot reach it. That needs a crate of its own for the hydrology of the game.
+- **Going on from a saved season** when variants differ only by switches that act later. That a switch acts later is an assumption about the
+  code: the tables are read at the start, and many derive static data there. Equal sources, package and switches up to a season are a proof
+  only when all tables are equal, and then the whole run is equal and comes from the store. Not built.
+- **Replaying the hydrology of a passive run** under a changed economy. It would save about 85 %, but a passive run has these feedbacks into the
+  hydrology, every season or year:
+  - demand: population path, and the multipliers of income, prices and restrictions set the abstraction (`prepare`, `demand_multiplier`);
+  - abstraction itself, with wells and pumps that follow the demand, permits, the level rule and the irrigated area (`follow_demand`, `set_field_levers`);
+  - politics: after a lost election the government builds works and plans research (`govern`, `actions/government.rs`), and laws of
+    other parties set residual flow, fertiliser, protection and building land;
+  - climate: energy mix and carbon price set the emissions, and these the generated weather after the record (`climate.set_multiplier`);
+  - land take and zoning change the land cover (`step_land_take`, `step_zoning`).
+
+  Measured on passive campaigns of Austria: with the economic model off instead of on, the sediment concentration of the reaches (which follows
+  their flow) is the same bit for bit up to spring 2028 and differs from summer 2028 on, the first year of the simulated economy, in 10,387 values
+  of unit and season up to 2030. Between seeds 1 and 2 nothing differs from 1950 to 1975. So parts of two runs can be equal, but that is seen
+  only after both have been played: which change of the economy leaves demand, laws and emissions alone up to which season does not follow from
+  its key. A check mode that replays everything would cost the campaign it saves. It is offered nowhere.
+- **The natural reference basin** sees no water use and would be the only part without most of these feedbacks. It runs in a second thread, and
+  the main thread waits for it 6 % of the time. After the record its weather still depends on the emissions. Below the 15 % that would justify it.
 
 ## Checks that failed without a change in the code
 

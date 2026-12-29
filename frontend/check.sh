@@ -38,7 +38,7 @@ failed="$user_data/failed"  # one file per failed step: the steps run in process
 mkdir "$failed"
 clean_up() { rm -rf "$user_data"; [[ -n "${UPSTREAM_CHECK_LOGS:-}" ]] || rm -rf "$logs"; }
 trap clean_up EXIT
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|LICENCE FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|PREVIEW FAIL|EXPLAIN FAIL|ANALYSIS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CONTINENT FAIL|NAVIGATION FAIL|AUDIO FAIL|LICENCE FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|PREVIEW FAIL|EXPLAIN FAIL|ANALYSIS FAIL|CLASS MARKS FAIL|ECONOMY FAIL|MARKET FAIL|LANGUAGE CHECK FAIL|LANGUAGE CATALOGUES FAIL|resources still in use at exit|instances were leaked at exit'
 
 # seconds_since START: seconds since a value of EPOCHREALTIME, one decimal.
 seconds_since() { awk -v a="${1/,/.}" -v b="${EPOCHREALTIME/,/.}" 'BEGIN { printf "%.1f", b - a }'; }
@@ -113,6 +113,8 @@ together step parse "CHECK SCRIPTS OK" "${gd[@]}" res://scripts/check_scripts.gd
 together step theme "THEME OK" "${gd[@]}" res://scripts/make_theme.gd -- --check
 together step charts "CHARTS OK" "${gd[@]}" res://scripts/chart_checks.gd
 together step energy_regions "ENERGY REGIONS OK" "${gd[@]}" res://scripts/energy_regions_checks.gd
+# The marks "From the record" and "Untested range" (docs/design/feature-classes.md), in English and German.
+together step class_marks "CLASS MARKS OK" "${gd[@]}" res://scripts/class_mark_checks.gd
 # The translation (docs/modules/language.md): every text has a German entry, nothing is cut off in German.
 together step language_files "LANGUAGE CATALOGUES OK" uv run -q --no-project python -I "$here/tools/language.py" check
 together step package "PACKAGE OK" "${gd[@]}" res://scripts/check_package.gd
