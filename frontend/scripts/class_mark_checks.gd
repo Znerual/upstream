@@ -1,6 +1,6 @@
 extends SceneTree
-## Check of the marks of class B and C and of the older rules without cases or with a failed test (class_mark.gd, regions/common/feature_classes.toml) in English and German: every feature of the table
-## has its word, its tooltip and its note; a range stands in the tooltip with its number of cases; nothing stays English in German.
+## Check of the marks of class B and C and of the older rules without cases or with a failed test (class_mark.gd,
+## regions/common/feature_classes.toml) in English and German: every feature of the table has its word, its tooltip and its note; a range stands in the tooltip with its number of cases; nothing stays English in German.
 ## That the views carry the marks is tested in sim/upstream-godot/src/feature_classes.rs. Prints CLASS MARKS OK or CLASS MARKS FAIL.
 ##   godot --headless --path frontend -s res://scripts/class_mark_checks.gd
 

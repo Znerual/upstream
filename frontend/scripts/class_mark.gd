@@ -1,8 +1,7 @@
 extends RefCounted
 ## The mark of a feature of class B or C (docs/design/feature-classes.md): "From the record" for figures without a model behind them,
 ## "Untested range" for a value that the game takes from comparable cases and that no test has confirmed. Two more kinds are for older
-## rules only: "Estimate, fewer than five cases" (E) and "Failed its test" (F). Any view puts it beside the
-## figure with `ClassMark.add(parent, "id")`. The tooltip says what the class means, with the range and the number of cases; a click
+## rules only: "Estimate, fewer than five cases" (E) and "Failed its test" (F). Any view puts it beside the figure with `ClassMark.add(parent, "id")`. The tooltip says what the class means, with the range and the number of cases; a click
 ## opens a note with the cases, the way a value is drawn and the source. All of it comes from `regions/common/feature_classes.toml`.
 ## A test (feature_classes.rs) holds the table and the calls in the scripts together, so the id stands in the call as a plain string.
 
