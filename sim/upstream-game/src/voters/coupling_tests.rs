@@ -647,7 +647,37 @@ fn report_every_election_of_long_runs() {
     (t.model.form, t.model.volatility) = (m.form, m.volatility);
     t.model.effects = std::array::from_fn(|k| m.effects[k]);
     t.rule = m.rule;
+    // The causes of the drift, taken out one by one.
+    type Change = fn(&mut Config);
+    fn tables(c: &mut Config) -> &mut coupling::Tables {
+        c.voters.as_mut().unwrap().coupling.as_mut().unwrap()
+    }
+    let changes: [(&str, Change); 7] = [
+        ("", |_| {}),
+        ("-still-abroad", |c| {
+            let w = c.voters.as_mut().unwrap().country.world.as_mut();
+            w.expect("the walk").value.tide_deviation = [0.0; panel::SIX];
+        }),
+        ("-centred", |c| tables(c).rule.centred = true),
+        ("-no-entry", |c| {
+            tables(c).rule.enter = [-99.0, 0.0, 0.0, 0.0]
+        }),
+        ("-no-exit", |c| tables(c).rule.exit = [-99.0, 0.0, 0.0, 0.0]),
+        ("-no-wear", |c| {
+            let e = &mut tables(c).model.effects;
+            (e[1], e[2]) = (0.0, 0.0);
+        }),
+        ("-no-pull", |c| tables(c).model.effects[0] = 0.0),
+    ];
+    let mut runs = Vec::new();
     for (name, cfg) in [("third", &third), ("fourth", &fourth)] {
+        for (what, change) in &changes {
+            let mut cfg = cfg.clone();
+            change(&mut cfg);
+            runs.push((format!("{name}{what}"), cfg));
+        }
+    }
+    for (name, cfg) in &runs {
         let mut out =
             String::from("seed,quarter,soc,chr,nat,eco,lib,com,other,own,role,head,partners\n");
         for seed in 0..300 {

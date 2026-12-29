@@ -934,3 +934,104 @@ So K6 finds a camp that doubles, and misses a small camp that grows by half more
 **Reported beside them:** the share of elections above the 50, 75 and 90 percent quantiles of the record by camp and quarter century.
 
 **Limit of both.** They ask whether the future of the model looks like the record of 1945 to 2026. The record has trends of its own (soc and chr fall, nat and eco rise), and a future that goes on with them would leave the band for good reasons. A failure is a reason to look, and a new form may not be tuned until it passes K6 and then be judged by K6 alone: K1 to K5 stay.
+
+### 22.2 Results: both models fail K6, both pass K7
+
+The limits of section 22.1 were not altered. `voters_entry long` for K6, the report test `report_every_election_of_long_runs` (300 seeds from 1950, the engine of the game) for K7.
+
+| Mean share, percent | soc | chr | nat | eco | lib | com | Result |
+|---|---|---|---|---|---|---|---|
+| K6 band | 24.7 to 33.9 | 30.5 to 42.4 | 3.0 to 8.2 | 1.5 to 3.6 | 8.1 to 18.2 | 3.7 to 9.5 | |
+| K6 third model | **17.3** | **19.0** | **11.9** | **9.6** | 13.2 | **11.1** | **failed** |
+| K6 fourth model | **22.2** | **28.5** | **10.8** | **6.1** | 13.2 | 8.6 | **failed** |
+| K7 band | 11.4 to 38.2 | 9.5 to 57.6 | 0.0 to 18.7 | 0.1 to 11.7 | 0.3 to 32.9 | 0.0 to 18.1 | |
+| K7 third model, Austria 2025 to 2100 | 24.3 | 26.7 | 14.7 | 6.2 | 6.9 | 12.0 | passed |
+| K7 fourth model, Austria 2025 to 2100 | 33.9 | 37.0 | 13.1 | 3.3 | 5.8 | 6.5 | passed |
+
+K7 says little: its band is wide, as section 22.1 states.
+
+**Share of elections above the 75 and the 90 percent quantile of the record** (25 and 10 percent expected), Austria, 300 seeds, by quarter century:
+
+| | | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|---|
+| Third model | 1950 to 1974 | 35, 9 | 27, 4 | 80, 24 | 2, 1 | 1, 0 | 16, 2 |
+| | 1975 to 1999 | 34, 11 | 15, 3 | 64, 32 | 15, 7 | 3, 0 | 33, 8 |
+| | 2000 to 2024 | 21, 7 | 10, 3 | 67, 40 | 32, 18 | 4, 1 | 42, 16 |
+| | 2025 to 2049 | 17, 6 | 7, 2 | 67, 41 | 36, 23 | 8, 2 | 49, 23 |
+| | 2050 to 2074 | 14, 5 | 7, 2 | 67, 40 | 43, 29 | 8, 2 | 52, 27 |
+| | 2075 to 2100 | 9, 3 | 6, 1 | 66, 41 | 46, 31 | 10, 3 | 52, 27 |
+| Fourth model | 1950 to 1974 | 43, 11 | 31, 5 | 74, 25 | 2, 0 | 1, 0 | 11, 1 |
+| | 1975 to 1999 | 50, 22 | 26, 4 | 59, 28 | 8, 3 | 2, 1 | 19, 6 |
+| | 2000 to 2024 | 42, 20 | 27, 8 | 58, 34 | 15, 8 | 5, 2 | 21, 8 |
+| | 2025 to 2049 | 40, 22 | 26, 10 | 53, 34 | 20, 12 | 8, 3 | 25, 12 |
+| | 2050 to 2074 | 39, 22 | 28, 11 | 49, 33 | 21, 14 | 9, 3 | 26, 12 |
+| | 2075 to 2100 | 38, 21 | 27, 10 | 49, 33 | 24, 16 | 11, 4 | 25, 11 |
+
+- The drift of the third model is real: com and eco rise and soc and chr fall in every quarter century.
+- **The fourth model removes the drift of com and chr in Austria and nearly that of eco.** nat stays high in both, but the record of Austria itself has a strong third camp from the start.
+- The six campaigns had shown eco above the 90 percent quantile in 60 percent of the late elections. 300 seeds give 31 percent: the direction was right, the size came from six runs.
+
+### 22.3 Why the camps drift
+
+Austria, mean share from 2075 on, percent, one cause taken out at a time:
+
+| | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|
+| Third model | 22.4 | 25.8 | 14.7 | 6.9 | 7.6 | 12.3 |
+| chance with its mean kept | 35.3 | 38.9 | 11.8 | 4.0 | 3.7 | 6.0 |
+| no wear of office | 24.8 | 27.0 | 13.9 | 6.7 | 8.1 | 11.4 |
+| families abroad stand still after the record | 22.3 | 25.5 | 15.1 | 7.2 | 7.6 | 11.8 |
+| no entries | 29.8 | 33.6 | 14.8 | 0.0 | 0.0 | 9.3 |
+| no exits | 20.6 | 23.9 | 14.8 | 7.9 | 9.9 | 13.5 |
+| no pull to the own mean | 17.5 | 19.4 | 15.4 | 10.2 | 11.1 | 13.5 |
+| Fourth model | 33.2 | 36.7 | 13.0 | 3.8 | 6.6 | 6.4 |
+| no pull to the own mean | 23.6 | 28.5 | 17.3 | 7.7 | 9.8 | 12.1 |
+
+1. **The main cause is the form of the chance**, which keeps the median of a share and so raises its mean (section 19). With its mean kept, the third model ends almost where the fourth does.
+2. **The pull is what holds the camps**, and it is weak: 15 to 16 percent of the distance at an election, and only to the camp's own mean, which wanders with the camp.
+3. Entries feed eco and lib, which start at zero in Austria. Wear of office adds little. The random walk of the families abroad after the record adds next to nothing, against what was expected.
+4. No term in the model is a trend of time that runs on for 150 years, except the deviation, which grows by 9 percent per decade.
+
+**A pull that both models lack.** In the record the change of a standing camp follows the distance to its own mean with 0.08 and, beside it, the distance to the usual level of its family in all countries with 0.09 (5 to 95 percent of samples of countries: 0.07 to 0.12). Least squares on `test.csv`, made after the results above.
+
+### 22.4 A weakness of K6, found after the measurement
+
+The mean of the last result of the 37 countries is soc 20.9, chr 29.7, nat 14.4, eco 5.3, lib 13.6, com 6.0. **Four of the six lie outside the band of K6 already.** The band is the mean of 1945 to 2026, while the runs start from today. A model in which nothing drifts would fail K6; a model passes only if the camps return to the level of the whole period. Against today's results the fourth model moves by +1.3, -1.2, -3.6, +0.8, -0.4 and +2.6 points, the third by -3.6, -10.7, -2.5, +4.3, -0.4 and +5.1.
+
+K6 was fixed before the measurement and stays as it is. Whether the future should look like the whole record or like today is a question about the world and not about the model, so it is put to the owner. A band around the last results would be the other choice; it is not adopted here, because it was thought of with the results in view.
+
+## 23. Fifth round: protocol (2026-12-29, committed before any fit)
+
+**Aim.** A model that passes K6 and is not worse at the next election than the fourth.
+
+**Fitting set.** `test.csv` (hash `5a6becbfcbc39616`), as in section 15.9. All of it is spent. Section 22.3 was in view when the candidates were chosen, so no number on this set is evidence for them.
+
+**Start:** the fourth model, chance with its mean kept. **New term:** a pull of a standing camp to the usual level of its family, `b (level - last)` in points, beside the pull to its own mean. The level is the mean share of the camp over all elections of the fitting countries at which it stood.
+
+**Candidates**, a closed list:
+
+| Candidate | `b` |
+|---|---|
+| F0 | 0 (the fourth model) |
+| F1 | fitted with the other effects, prior 0 with deviation 0.1 |
+| F2 | fixed at 0.05, 0.10, 0.15, 0.20, 0.25 or 0.30, the other effects fitted |
+
+**K6 is a constraint of the fit.** The entry and exit rule and the range are fitted again for each candidate as in section 15. Among the candidates that pass K6 the one with the smallest error with each country left out is taken. It is frozen only if that error is at most that of F0 plus 0.3 percent of the error of the last result. If no candidate passes K6 within that limit, nothing is frozen, and the result is reported.
+
+**What K6 then proves:** nothing more, since the choice uses it. Reported in its place: K6 for each half of the countries (by alphabet, every second one) with level and effects from the other half. K7 and the share above the quantiles are reported too.
+
+**Evidence:** K1 to K4 of section 15, unchanged, 0.97 included, **once**, on elections that no table of the project contains, judged with the first 20 elections of 15 countries and 80 values:
+
+1. The seven without a usable source so far: Romania 2024, Canada and Australia 2025, Cyprus, Malta, New Zealand and Spain 2026.
+2. Every election to the national parliament of the 37 countries after 2026-12-28, in the order of their dates. By the usual terms 13 or more are needed; the list below is by term, not looked up.
+
+| Expected by the usual term | Countries |
+|---|---|
+| 2027 | Estonia, Finland, Greece, Italy, Poland, Slovakia, Switzerland |
+| 2028 | Croatia, Iceland, Lithuania, Luxembourg, Romania, Türkiye, Australia |
+
+With the seven above these are 21 elections of 19 countries, so the test falls into 2028 unless parliaments are dissolved early. Poland, Slovakia and New Zealand need their elections of 2023 as last results; these are not in the table.
+
+The fourth model is not tested on them: it fails K6, so a pass could not switch it on, and two models on one test would be two tries. K1 is passed with a chance of about 60 percent by a model as good as the older ones (section 15.8); that is accepted.
+
+**The game reads nothing of this round** until a model has passed K1 to K4 on those elections and K6.
