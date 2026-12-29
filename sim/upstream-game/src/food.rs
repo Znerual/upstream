@@ -102,6 +102,9 @@ pub struct PriceParams {
     /// Spikes after the record as a scenario card. Off: the frequency of the spike years and their mean size.
     #[serde(default)]
     pub scenario_card: bool,
+    /// For measurements only: every campaign at one place of the card's range, from 0 (least chance, smallest size) to 1.
+    #[serde(default)]
+    pub card_position: Option<f64>,
     /// Share of the import price change in the consumer food price (per unit import share).
     pub pass_through: f64,
     /// Share of the import price change in the farm-gate price.

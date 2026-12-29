@@ -113,7 +113,8 @@ impl Card {
     pub fn new(f: &FoodConfig, seed: u64) -> Option<Self> {
         let mut s = seed ^ STREAM;
         let (low, high) = f.chance_range();
-        let chance = low + (high - low) * crate::rng::next_f64(&mut s);
+        let drawn = crate::rng::next_f64(&mut s);
+        let chance = low + (high - low) * f.params.prices.card_position.unwrap_or(drawn);
         (!f.episodes.is_empty()).then_some(Self { seed: s, chance })
     }
 
@@ -130,6 +131,17 @@ impl Card {
         let excess = match f.episodes.get(which) {
             Some(e) if spike => e.size,
             _ => 0.0,
+        };
+        let excess = match f.params.prices.card_position {
+            Some(x) if spike => {
+                let sizes = || f.episodes.iter().map(|e| e.size);
+                let (low, high) = (
+                    sizes().fold(f64::MAX, f64::min),
+                    sizes().fold(0.0, f64::max),
+                );
+                low + (high - low) * x
+            }
+            _ => excess,
         };
         (1.0 + excess + carry, spike, 0.5 * excess)
     }
@@ -185,5 +197,28 @@ mod tests {
         hidden.hide();
         assert!((first..first + 100).all(|y| !hidden.price_index(&f, y, 0.0).1));
         assert!(f.drawn(first).is_some() && f.drawn(first - 1).is_none());
+    }
+
+    #[test]
+    fn a_measurement_can_hold_the_card_at_an_end_of_its_range() {
+        let mut f = config();
+        let (low, high) = f.chance_range();
+        for (x, chance) in [(0.0, low), (1.0, high)] {
+            f.params.prices.card_position = Some(x);
+            let c = Card::new(&f, 7).expect("card");
+            assert!((c.chance - chance).abs() < 1e-12);
+            let sizes = f.episodes.iter().map(|e| e.size);
+            let want = if x == 0.0 {
+                sizes.fold(f64::MAX, f64::min)
+            } else {
+                sizes.fold(0.0, f64::max)
+            };
+            let spikes: Vec<f64> = (2030..2330)
+                .map(|y| c.price_index(&f, y, 0.0))
+                .filter(|p| p.1)
+                .map(|p| p.0 - 1.0)
+                .collect();
+            assert!(!spikes.is_empty() && spikes.iter().all(|s| (s - want).abs() < 1e-12));
+        }
     }
 }
