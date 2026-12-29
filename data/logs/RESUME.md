@@ -1,6 +1,13 @@
 # Resume: game/irrigation-supply-4 (fourth round of the irrigation)
 Evidence note 674fbacc (docs/research/irrigation-record.md, sections 13 to 15), choices on offline runs 1751ed19 (15.1), small supplies in two forms (15.2), criteria in section 16. All repairs are in; main 4aa0f96c is merged.
-Running on 2026-12-29 (scratch data/logs/irrigation4, not tracked): time.log (play time side by side, then one campaign on austria-5km), refs5.sh (tests, packages, references into refs5, scenarios into scen5).
-A first set of references (refs, scen) had the reference script build 1,000 useless wells for house wells that ran dry; since the commit "shortages of house wells count apart" it does not.
-Machine: at most 2 processes, 3 threads and 6 GB each, load below 24; VK_LOADER_DRIVERS_DISABLE='*nvidia*' for runs, tests, gate.
-Next: section 16 (criterion 23, 42, effects), validation entry (next free number after 2026-12-28-17), modes.md, steps for main, gate.
+Stopped on 2026-12-29 at 09:41 for a shutdown of the machine. Scratch: data/logs/irrigation4 (not tracked).
+Done: criteria (m2), old saves of rounds 2 and 3 load (r3/resume*.log), references of main (main-refs), a first set of the branch (refs, scen: passive runs hold, scripted runs do not, see below), package austria-5km (largest memory of export_well_limits 5.79 million kB, rss.log),
+one campaign on austria-5km to 2100, passive, seed 1 (run5km, run5km.log; not evaluated yet).
+Not done, a slip in the scripts: the time log was edited while it was written, so pairs 2 to 6 of the play time are lost and refs5.sh waited for ever. Tests, packages, references and scenarios after the last code change have NOT run.
+Why the references must be played again: the script built about 1,000 useless wells for house wells that ran dry; since the commit "shortages of house wells count apart" it looks at the works alone. The new test for it in water.rs has never run.
+Next, in this order (VK_LOADER_DRIVERS_DISABLE='*nvidia*'; at most 2 processes, 3 threads and 6 GB each; load below 24):
+1. bash data/logs/irrigation4/t2.sh; test2.log must end with exit 0 (remove the wait for time.log: it is not in the file).
+2. bash data/logs/irrigation4/refs5.sh: packages (pack4.sh, log pack5.log), references into refs5, scenarios into scen5 (log *.log, last line exit 0); about 4 hours.
+3. Play time: the loop of data/logs/irrigation4/time.sh without its last line (the campaign on 5 km is done); criterion 23. Never edit its log while it runs.
+4. gdp.py main-refs refs5; section 16: criteria 23 and 42 (@23@, @23p@, @42@, @42p@), effects, play on the 5 km map against refs/austria-2100-passive-1.
+5. Validation entry (pipeline/validation_index.py --new; next free number after 2026-12-28-17), docs/modules/modes.md (references, scenarios), steps for main, merge main, scripts/check_pipeline.sh, scripts/gate.sh merge --changed-results.
