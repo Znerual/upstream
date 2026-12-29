@@ -48,6 +48,7 @@ import tomllib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build_region as br
+import country_peaks
 
 ROOT = br.ROOT
 CLI = br.CLI
@@ -510,9 +511,9 @@ class Country:
         o0, o1 = c["overlap_years"]
         coverage = c.get("min_gridded_coverage", 0.5)
         second = self.second_gridded()
-        forcing = self.units() / "forcing"
+        forcing = self.grid_forcing()
         rain_day = br.rain_day_start(self.config, self.region)
-        if (self.missing(f"{self.units().name}/forcing/forcing.json")
+        if (self.missing(f"{self.units().name}/{forcing.name}/forcing.json")
                 or br.rain_day_stale(forcing / "forcing.json", rain_day)
                 or elevation_stale(forcing / "forcing.json")):
             br.run(CLI, "forcing", self.units(), "--gridded", self.dir / "spartacus-raw", "--reanalysis",
@@ -525,23 +526,35 @@ class Country:
                      if second and "second_gridded_humidity_radiation" in c else []))
         self.homogenise()
 
+    def peaks(self) -> dict | None:
+        """The flood form (`[peaks]`, pipeline/country_peaks.py), None when it is switched off."""
+        return country_peaks.settings(self.config)
+
+    def grid_forcing(self) -> pathlib.Path:
+        """The forcing from the grids and the reanalysis, before the rain gauges of the flood form."""
+        return country_peaks.arrange_forcing(self.units(), self.peaks() is not None)
+
     def homogenise(self):
         """Relative homogenisation of the forcing precipitation of some valleys against a station (`[[homogenise]]`:
         `reference` = GeoSphere station id, the units `upstream_of_hzb` = a gauge's catchment or `units` = a list,
         `last_break_year`; docs/modules/snow-glacier.md, "Homogenised precipitation"), as `[climate]
         homogenise_reference` does for a catchment: the gridded network changed where a valley station closed (Vent in
         1977 for the Oetztal). Every entry adjusts its units only, from the unadjusted precipitation
-        (`forcing-raw.bin`), so reruns do not compound and the entries add up."""
-        entries = self.config.get("homogenise", [])
-        if not entries:
-            return
+        (`forcing-raw.bin`), so reruns do not compound and the entries add up. The rain gauges of the flood form
+        (`[peaks] rain`) correct the result."""
+        self.homogenise_valleys(self.config.get("homogenise", []))
+        if self.peaks():
+            self.grid_forcing()
+            country_peaks.rain(self, self.peaks())
+
+    def homogenise_valleys(self, entries: list):
         reference_dir = ROOT / "data/raw/geosphere-daily"
         g0 = self.config["climate"]["gridded_years"][0]
         for h in entries:
             station = int(h["reference"])
             br.python("geosphere_daily_download.py", reference_dir, "--station", station)
             units = h.get("units") or self.units_upstream_of(h["upstream_of_hzb"])
-            br.run(CLI, "homogenise", self.units() / "forcing", "--reference", reference_dir / f"{station}.csv",
+            br.run(CLI, "homogenise", self.grid_forcing(), "--reference", reference_dir / f"{station}.csv",
                    "--from-year", g0, "--last-break-year", h.get("last_break_year", 1990),
                    "--units", ",".join(str(u) for u in units))
 
@@ -638,20 +651,16 @@ class Country:
                          "kind": "zone", "owners": ";".join(z.get("owners", [])),
                          "min_elevation_m": z.get("min_elevation_m", ""), "max_elevation_m": z.get("max_elevation_m", "")})
         named = set()
-        table = self.regional_table("sets")
+        # The versions of the flood form come from every calibrated set (country_peaks.versions).
+        table = None if self.peaks() else self.regional_table("sets")
         if table is not None:
             with open(table, newline="") as handle:
                 named = {r["donor"] for r in csv.DictReader(handle)}
-        for r in list(rows):
-            base = ROOT / r["params"]
-            for folder in sorted(base.parent.glob("seed-*")):
-                name, params = f"{r['name']}@{folder.name.removeprefix('seed-')}", folder / "params.txt"
-                if not params.exists() or not base.exists():
-                    continue
-                if name in named or (every_seed and params.read_bytes() != base.read_bytes()):
-                    rows.append({"name": name, "row": "", "col": "", "area_km2": "", "minus": "", "params": params,
-                                 "pet": r["pet"], "velocity_reference_km2": r.get("velocity_reference_km2", ""),
-                                 "kind": "set"})
+        rows += self.seed_sets(rows, named, every_seed)
+        if self.peaks() and not every_seed:
+            chosen = self.regional_table("sets")
+            only = {r["donor"] for r in csv.DictReader(chosen.open(newline=""))} if chosen else None
+            rows += country_peaks.versions(self, self.peaks(), self.every_set(rows), only=only)
         path = self.dir / ("parameter-sets/donors.csv" if every_seed else "donors.csv")
         path.parent.mkdir(exist_ok=True)
         with open(path, "w", newline="") as handle:
@@ -661,6 +670,24 @@ class Country:
             writer.writeheader()
             writer.writerows(rows)
         return path
+
+    def seed_sets(self, rows: list, named: set, every: bool) -> list:
+        """Rows of the further seeds of `rows`: those in `named`, or all that differ from the seed in use (`every`)."""
+        found = []
+        for r in rows:
+            base = ROOT / r["params"]
+            for folder in sorted(base.parent.glob("seed-*")):
+                name, params = f"{r['name']}@{folder.name.removeprefix('seed-')}", folder / "params.txt"
+                if not params.exists() or not base.exists():
+                    continue
+                if name in named or (every and params.read_bytes() != base.read_bytes()):
+                    found.append({"name": name, "row": "", "col": "", "area_km2": "", "minus": "", "params": params,
+                                  "pet": r["pet"], "velocity_reference_km2": r.get("velocity_reference_km2", ""),
+                                  "kind": "set"})
+        return found
+
+    def every_set(self, rows: list) -> list:
+        return [*rows, *self.seed_sets(rows, set(), True)]
 
     def common_args(self) -> list:
         settings = self.region["lithology_settings"]
@@ -677,6 +704,8 @@ class Country:
             args += ["--channel-routing-km2", self.config["channel_routing_km2"]]
         if self.config.get("local_store"):
             args += ["--local-store", 1]
+        if self.peaks():
+            args += ["--local-store-exponent", self.peaks()["local_store_exponent"]]
         return args
 
     def hourly_args(self) -> list:
@@ -695,9 +724,24 @@ class Country:
     def regional_table(self, key: str) -> pathlib.Path | None:
         """A committed table of the regional adjustment (`[regionalisation] sets` and `precipitation_factors`, with
         `{name}` for the network; written by the step `sets`), or None without the key or the file."""
-        path = self.config.get("regionalisation", {}).get(key)
+        path = (self.peaks() or self.config.get("regionalisation", {})).get(key)
         path = path and ROOT / path.replace("{name}", self.name)
         return path if path and path.exists() else None
+
+    def bands_args(self) -> list:
+        """`--height-bands` of the flood form, for the country runs and the package."""
+        return ["--height-bands", country_peaks.bands_table(self, self.peaks())] if self.peaks() else []
+
+    def calibrated(self, step: str) -> bool:
+        """True when the flood form is on: its versions change calibrated sets, so the calibration itself (steps zones and
+        seeds) runs with it switched off."""
+        if not self.peaks():
+            return False
+        absent = [r["params"] for r in self.config.get("zone", []) if not (ROOT / r["params"]).exists()]
+        if absent:
+            raise SystemExit(f"{absent} not calibrated: run the steps to regionalise, zones and seeds with [peaks] enabled = false first")
+        print(f"[peaks] is on: step {step} skipped (calibrate with enabled = false)")
+        return True
 
     def precipitation_args(self) -> list:
         table = self.regional_table("precipitation_factors")
@@ -722,6 +766,8 @@ class Country:
         all zones at once within N threads (`build_region.thread_plan`: the threads are dealt out over the runs, every
         run gets the same DDS batch, `--batch`; one run holds about 1.7 GB); `--select` only picks the best of the
         finished seeds."""
+        if self.calibrated("zones"):
+            return
         settings = self.region["lithology_settings"]
         v = self.config.get("validation", {})
         donors = {d["name"]: d for d in self.config["donor"]}
@@ -782,6 +828,8 @@ class Country:
         years or more; a set without such gauges keeps its objective). The best seed becomes the set's `params`
         (with `params-source.txt`). No validation-period data enters the choice. Runs go `--threads` at a time
         (one thread and about 1.7 GB each) in `seed-selection/`, whose series are deleted after scoring."""
+        if self.calibrated("seeds"):
+            return
         import re
         import statistics
         v = self.config.get("validation", {})
@@ -857,8 +905,10 @@ class Country:
         calibration period alone. Every set and every further seed of it runs once on the whole country
         (`parameter-sets/runs/<set>/`; `--threads` at a time; a network with `[regionalisation] runs_from` takes the
         runs of that country); the factors take `[regionalisation] rounds` runs. Writes the committed tables
-        `[regionalisation] sets` and `precipitation_factors`; the steps regionalise, validate and display read them."""
-        reg = self.config.get("regionalisation", {})
+        `[regionalisation] sets` and `precipitation_factors`; the steps regionalise, validate and display read them.
+        With the flood form (`[peaks]`) the choice is that of `country_peaks.choose_sets`, into the tables of `[peaks]`."""
+        peaks = self.peaks()
+        reg = {**self.config.get("regionalisation", {}), **({k: peaks[k] for k in ("sets", "precipitation_factors")} if peaks else {})}
         if "sets" not in reg or "precipitation_factors" not in reg:
             print("no [regionalisation] sets and precipitation_factors: skipped")
             return
@@ -882,7 +932,7 @@ class Country:
                     "--unit-donors", unit_donors, "--boundaries", self.dir / "boundaries/boundaries.csv",
                     "--gauges", self.dir / "gauges.csv", "--periods", v.get("periods", "1963-1992,1993-2023"),
                     "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(), *self.waterbody_args(),
-                    *extra, "--out", out]
+                    *self.bands_args(), *extra, "--out", out]
 
         self.regionalise(by_similarity=True)
         similar = work / "similar.csv"
@@ -890,7 +940,10 @@ class Country:
         with open(similar, newline="") as handle:
             units = [r["unit"] for r in csv.DictReader(handle)]
         places = []
-        if reg.get("runs_from", self.name) != self.name:
+        if peaks:
+            with open(pool, newline="") as handle:
+                country_peaks.choose_sets(self, peaks, command, list(csv.DictReader(handle)), similar, exclude, targets["sets"])
+        elif reg.get("runs_from", self.name) != self.name:
             runs_dir = ROOT / "data/processed" / reg["runs_from"] / "parameter-sets/runs"
             br.run(*command(self.donors(), similar, work / "similar"))
             places = ["--places", work / "similar/validation.csv"]
@@ -909,8 +962,9 @@ class Country:
             br.run_parallel(runs, max(1, self.threads))
             for f in runs_dir.glob("*/*.f32"):
                 f.unlink()
-        br.python("parameter_sets.py", self.units(), "--runs", runs_dir, "--similar", similar, *places, "--period", period,
-                  "--exclude", exclude, "--out", targets["sets"])
+        if not peaks:
+            br.python("parameter_sets.py", self.units(), "--runs", runs_dir, "--similar", similar, *places, "--period", period,
+                      "--exclude", exclude, "--out", targets["sets"])
         self.regionalise()
         factors = None
         for k in range(int(reg.get("rounds", 1)) + 1):
@@ -935,7 +989,7 @@ class Country:
                "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
                "--periods", v.get("periods", "1963-1992,1993-2023"),
                "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(), *self.waterbody_args(),
-               *self.precipitation_args(), "--out", self.dir / v.get("folder", "validation"))
+               *self.precipitation_args(), *self.bands_args(), "--out", self.dir / v.get("folder", "validation"))
 
     def waterbody_args(self) -> list:
         """The lakes and reservoirs of the `waterbodies` step for the country runs (validate, seeds), placed from their
@@ -1125,7 +1179,8 @@ class Country:
         blocks = self.config["grid"]["unit_blocks"]
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
                "--catchment", self.dir, "--karst-table", settings["karst_table"], "--aquifer-table",
-               settings["aquifer_table"], *self.percolation_args(), *self.precipitation_args(), "--units", blocks, "--out", out)
+               settings["aquifer_table"], *self.percolation_args(), *self.precipitation_args(), *self.bands_args(),
+               "--units", blocks, "--out", out)
         water_use = ROOT / "regions" / self.config["country"] / "water_use.toml"
         self.works_water()
         if (self.dir / f"population/{units.name}").is_dir():

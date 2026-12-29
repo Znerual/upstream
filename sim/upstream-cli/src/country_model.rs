@@ -737,6 +737,10 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
         basin_text.push_str(&format!("channel_routing_km2 = {channel}\n"));
         if options.get::<u8>("local-store", DEFAULT_LOCAL_STORE)? != 0 {
             basin_text.push_str("local_store = 1\n");
+            let exponent: f64 = options.get("local-store-exponent", 0.0)?;
+            if exponent > 0.0 {
+                basin_text.push_str(&format!("local_store_exponent = {exponent}\n"));
+            }
         }
     }
     let folder = write_parameter_zones(&out, donors, &levels, &assigned, &basin_text)?;

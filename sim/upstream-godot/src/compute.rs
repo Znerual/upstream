@@ -336,6 +336,16 @@ pub fn choose(
     let Some(engine) = compute.engine.clone() else {
         return compute;
     };
+    // The land engine has one column per unit (`upstream_sim::land_batch::Lockstep`).
+    if basin.has_height_bands() {
+        let c = Compute::cpu(
+            compute.setting,
+            "the graphics path has no height bands".into(),
+            budget.cpu_members,
+        );
+        set_current(&c.label());
+        return c;
+    }
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     let id = crate::flood_cache::package_id(dir);
     // The version of the benchmark: a new one measures again.
