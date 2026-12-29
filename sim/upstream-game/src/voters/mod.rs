@@ -21,6 +21,7 @@ pub mod persons;
 pub mod president;
 pub mod regions;
 pub mod rules;
+pub mod seventh;
 pub mod sixth;
 #[cfg(test)]
 mod tests;
