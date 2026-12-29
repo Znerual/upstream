@@ -2060,3 +2060,239 @@ The rate finds more on five of the seven lines and the same number on two (7 of 
 fitted to a cadastre that holds few of them. A trigger of damages needs a law for the avalanches that reach works, not the rate of all avalanches.
 
 **Consequences.** Nothing is switched on or off. The text on the avalanches in the panel names both registers. Spent now: the Norwegian register with its damages, both halves of the closures of British Columbia from 2006/07 to 2017/18. Still unseen: the closures there before 2006/07 (another format), the bulletins of the winter 2026/27, the cadastre of the canton of Bern (no connection).
+
+## 34. Why closures, damages and the level failed: power of the criteria, and new records (2026-12-28)
+
+No unseen record was opened for this section. The scripts of the diagnosis lie in `data/logs/avalanche-15/scripts` (not in the repository).
+
+### Power: how often does the true law pass?
+
+Records were invented from the frozen release law itself, with its clusters, on the real weather of the tests. The law that drew the record then took the test.
+
+| Test | C1, C2, C3 | all three | K1, K2, K3 | what the true law reaches |
+|---|---|---|---|---|
+| Sustenstrasse, 50 closures (sections 29, 31) | 94, 86, 72 % | 64 % | **0, 0, 0 %** | found 40 %, alarms without a closure 61 %, rank 0.53 |
+| British Columbia, 247 closures (sections 32, 33) | 100, 100, 90 % | 90 % | **0, 0, 0 %** | found 38 %, alarms without a closure 63 %, rank 0.46 |
+
+| Damages, Norway | S1 | S2 | at least 100 days | found, new and present |
+|---|---|---|---|---|
+| 99 days | 98 % | 100 % | 54 % | 57 and 38 % |
+| 300 days | 100 % | 100 % | 100 % | 59 and 39 % |
+
+- **Closures: the criterion was wrong.** K1 to K3 ask for a single day to be foreseen better than chance allows: the law gives a rate, and even the true rate leaves six of ten alarms without a closure. No law could pass. The criteria with power, C1 to C3, were met in British Columbia.
+- **Damages: the law was wrong.** S1 and S2 have power, so the failure is real. The law was fitted to all recorded avalanches, mostly of dry snow in Austria. Damage falls on warmer days with rain and wet snow (below).
+- **Level: the practice of the services was missing.** The law was fitted to Tyrol and tested on South Tyrol, where the service gives other levels to the same snow: with a column that names the service the same trees reach 0.59 to 0.60 of the same level in left-out winters of South Tyrol, against 0.49 of the present law and 0.47 of the law of section 30. In Tyrol they reach 0.63 to 0.64 against 0.56.
+
+### New records
+
+| Record | Licence | Use |
+|---|---|---|
+| **Slides on Norwegian roads**, NVDB type 445, Statens vegvesen, API Les v4 (nvdbapiles.atlas.vegvesen.no): day, stretch, kind, closure of the road, damage. 12,927 snow avalanches and slush flows with a day | NLOD, open for any use with attribution; no robots.txt | closures, damages |
+| **Norwegian avalanche warning**, NVE, API (api01.nve.no): level by region and day since 2012/13 | NLOD, attribution "Varsler fra Snøskredvarslingen i Norge og www.varsom.no" | level |
+| ERA5-Land and SPARTACUS to 22 December 2026 | in use | level, winter 2026/27 |
+
+Not used, with the reason:
+
+| Source | Reason |
+|---|---|
+| EnviDat, re-analysed danger levels of Switzerland | CC BY-SA |
+| EnviDat 330 and other sets of WSL/SLF under the WSL data policy; older bulletins of the SLF | not open, or on request only |
+| French EPA (avalanches.fr) | no licence for the events found |
+| Colorado: closures of CDOT, events of CAIC | sign-in, or request for public records |
+| Tyrol, Salzburg, Styria, Carinthia, Lower Austria: open data portals | no archive of closures or avalanches |
+| Aosta Valley, Trentino: cadastre and bulletins | licence for the events not stated |
+| Iceland: road administration, IMO | no archive of closures; no licence |
+| Canton of Uri, further roads | official documents, no licence stated |
+
+The 12,927 slides were split by day while they were read. Before 1 July 2018 (10,530, development) and from then on (2,397, **sealed**). Of the sealed part only sums over the whole country are known: 1,975 snow avalanches and 422 slush flows; over both periods, snow avalanches alone: 549 full closures in the sealed part, 201 with great damage of which 84 before July 2018.
+
+### What the development part says
+
+In the 602 squares of section 32, winters 1993/94 to 2017/18, November to April: 3,924 days and squares with a slide, 2,359 with a full closure, 449 with damage to the road or its works. Area under the curve of the frozen law of section 30, against three-day snowfall: closures 0.872 against 0.802, damage 0.861 against 0.828. Damage days are warmer and have more rain.
+
+Laws of the same form, fitted on all spent records together (Austria, South Tyrol, Sustenstrasse, British Columbia, Norway to 2018; winters left out of every record at once):
+
+| Law | closures in Norway | Austria | South Tyrol | Susten | British Columbia |
+|---|---|---|---|---|---|
+| three-day snowfall | 0.802 | 0.820 | 0.811 | 0.683 | 0.803 |
+| section 30 (fitted on Austria) | 0.872 | 0.930 (0.917 left out) | 0.898 | 0.872 | 0.841 |
+| all records together | **0.884** | 0.916 | **0.908** | 0.858 | **0.859** |
+
+Damage in Norway, as many triggers as the present rule: 31.4 % found by the present rule, 34.7 % by the law of section 30, 42.8 % by the joint law for closures, **47.2 %** by a joint law with the damage days of Norway. For the 78 damages to buildings and railways in the register of NVE (spent) no law beats the present rule (16.7 against 20.5 %, more in 15 % of the samples): these laws describe damage on and beside roads.
+
+## 35. Closures and damages: protocol, fixed before the sealed slides are opened
+
+**Said plainly:** the development part and the laws fitted on it were seen before this protocol was written, as in section 29. The sealed file has not been read since the script wrote it; its hash is in `pipeline/avalanche_roads.py`. The register of NVE used in section 33 covers the same winters but nearly ends in 2018 (8 avalanche days a winter after that), so it says nothing about them.
+
+**Laws.** Form, features and settings of section 30: the geometric mean of a log-linear law and 80 trees, which the game already runs.
+- *Closures:* all five records, equal weight; in Norway the full closures, elsewhere the recorded avalanches or closures.
+- *Damages:* Norway's damage days with three times the weight, Austria, South Tyrol.
+- Variances of the clusters and one scale for every part of Norway (winters since 2008/09) from the development part.
+
+**Test:** the 602 squares, winters 2018/19 to 2025/26, November to April. Closures: days and squares with a slide that closed the road fully. Damages: with damage to the road, a bridge, a railing or drains. Present rules of the game without their limit of height: 95 mm in three days for closures, 50 mm for damages; both rules get the same number of alarms in every part of the country; an alarm counts for its day, the day before and the day after.
+
+| | Criterion | Why the player needs it |
+|---|---|---|
+| order | area under the curve larger than that of the three-day snowfall, alone and times release terrain, each in at least 95 % of 2,000 samples of winters | right days and places together |
+| timing | larger than that of the mean rate of every square, in 95 % of the samples | closures come with the weather |
+| found | more days found than by the present rule with the same number of alarms | the change is worth making |
+| valleys | rank correlation of the law's and the recorded days over blocks of 50 km at least 0.80 for closures, 0.55 for damages | right valleys |
+| winters | the counts of winters and parts are more probable under the law with its clusters than without weather | right winters |
+| size | at least 6 of 8 winters in the 90 % spread, one scale for all winters | right spread between winters |
+
+**All must hold**, but for damages *winters* is reported only, because the days are too few for it. The ratio of record to law is reported and does not decide: the game takes its scale from the Arlberg (0.7 closures a winter), and the Norwegian register changed its practice. Fewer than 60 days give no verdict and change nothing.
+
+**Power**, 100 invented records each on the real weather of the test (share that passes everything that decides):
+
+| World | closures | damages |
+|---|---|---|
+| the law is right | **88 %** | **99 %** |
+| right, but half as many days recorded | 88 % | 92 % |
+| the snowfall is the law | 0 | 0 |
+| places right, no weather | 0 (timing never met) | 0 |
+| weather right, all squares alike | 0 | 24 % |
+
+**If closures pass:** the switch `release` goes on with the new law, `closures_per_release` set so that the Arlberg keeps 0.7 closures a winter. **If damages pass:** the switch `damage` goes on with the new law and the limit that gives as many triggers in Austria as the present rule. **What fails stays off.** Every test is run once; no criterion changes after this commit.
+
+### Freeze
+
+`docs/research/avalanche-2026c/closed.json` (SHA-256 `607d5d31e8bc5f87…`) and `damage.json` (`f74ddc33a546f140…`), whole hashes in `pipeline/avalanche_roads.py`, which refuses other files. Variances of the clusters (winter, storm, group): closures 0.22, 1.10, 1.03; damages 1.11, 1.90, 1.91. Expected in the test at the scale of the winters since 2008/09: 657 days with a closure, 233 with damage.
+
+## 36. Results of the tests on Norwegian roads: damages passed, closures failed one criterion (2026-12-28)
+
+Protocol 5f8e09c8, freeze 1a1d151b. Each test was run once (`data/logs/avalanche-15/test_closed.log`, `test_damage.log`).
+
+| | Closures, 377 days and squares | | Damages, 227 days and squares | |
+|---|---|---|---|---|
+| order | area 0.877 against 0.804 and 0.799; larger in all samples | met | 0.876 against 0.822 and 0.830; in 100 and 99.4 % | met |
+| timing | larger than without weather (0.696) in all samples | met | (0.660) in all samples | met |
+| found | 5.8 against 2.7 %, 719 alarms each | met | **37.0 against 27.8 %**, 8,755 alarms each | met |
+| valleys | rank correlation 0.653, asked for 0.80 | **not met** | 0.571, asked for 0.55 | met |
+| winters | -72.8 against -78.8 | met | -80.5 against -79.6 | (reported) not met |
+| size | 8 of 8 winters in the spread | met | 8 of 8 | met |
+| record over law | 0.57 | reported | 0.98 | reported |
+
+**Damages: passed.** The switch `damage` goes on with this law. Two limits: the winters are told apart no better than without weather, and for buildings and railways (78 spent days) the law found no more than the present rule. The rank of the valleys passes, but snowfall times terrain alone orders them better (0.653).
+
+**Closures: failed**, the switch `release` stays off with this law. Days, winters and the spread are right; the valleys are not. The rate knows the release terrain of a square of 10 km, not how much road lies under it.
+
+## 37. Closures again, and the level: protocol, fixed before the next unseen records are opened
+
+### Closures: what section 35 got wrong, and a second test in British Columbia
+
+The bar for the valleys was set from invented records whose places the law knows exactly. The real register moves: the recorded closures of Norway before July 2018 order the valleys of the time after it with a rank of only 0.753, so even the perfect memory of the old record fails 0.80. The verdict stands all the same, and the sealed slides are spent. (Looked at afterwards: the length of exposed road of NVDB type 824 lifts the rank from 0.63 to 0.66 and is no way out.)
+
+**Law:** as in section 35, with the Norwegian slides to April 2026 as further development rows (`closures.json`). A law that never saw British Columbia orders its days and lines of 2006/07 to 2017/18 with an area of 0.890 against 0.795 for the snowfall, and its lines with a rank of 0.54.
+
+**Unseen:** closures of the highways of British Columbia, winters **2019/20 to 2023/24**, November to April, all lines with at least 2 km2 of release terrain (DriveBC, Open Government Licence, read for the durations of closures by another round of this project; the new file was written by a script that prints its number of rows, 722, and its hash). November and December 2018 were in the development file, so 2018/19 is left out. The messages have another format from 2019 on. The weather is Daymet, as before.
+
+Criteria as in section 35 with two changes, both from invented records that also hold a **lasting factor of every line that no law here can know** (blasting, sheds, the practice of the district; variance 2.1, from 2006/07 to 2017/18): *valleys* asks for a rank of at least **0.35** over the lines, and *winters* is reported only (five winters: power 72 %). *Size* asks for 4 of 5 winters. All of order, timing, found, valleys and size must hold.
+
+| World (100 records each) | passes |
+|---|---|
+| the law is right, lines have their own factor | **91 %** |
+| half as many closures recorded | 74 % |
+| the snowfall is the law; no weather; all lines alike | 0; 0; 0 |
+
+If it passes, `release` goes on with this law. If it fails, closures stay off and no further record is at hand.
+
+### Level: one law for several services
+
+**Law:** boosted trees for level 2, 3 and 4 or more on 27 quantities of the region and 4 of its surroundings, the same as in section 28 but only such as the game already computes, and a column that names the service. Fitted on Tyrol (all winters from 1993/94, the last five with four times the weight), South Tyrol (weight 0.5 of Tyrol) and Norway 2012/13 to 2019/20 (weight 0.2). The game uses the column of Austria. Settings were chosen on left-out winters:
+
+| Winters left out | present law | Tyrol only | with South Tyrol and Norway |
+|---|---|---|---|
+| Tyrol, same level | 55.5 % | 64.4 % | **63.6 %** |
+| other Austrian services | 57.5 % | 61.1 % | **61.9 %** |
+| South Tyrol | 49.3 % | 45.5 % | **59.2 %** |
+| level 3 or 4 shown, Tyrol (bulletins 30.5 %) | 34.1 % | 29.4 % | 30.3 % |
+| level 4 found; false, Tyrol | 43; 29 % | 50; 26 % | 56; 29 % |
+
+**Why section 31 failed:** a law without the column was judged on another service. This time the services of the test are those of the fit, in winters that nobody has looked at.
+
+**Test 1, Austria, winter 2026/27, 1 November to 22 December 2026** (last whole day of the reanalysis today): this section names that winter as the test. The levels of both laws are committed before the ratings are downloaded. All Austrian services.
+
+| | Criterion | in the early winters 2021/22 to 2025/26, left out |
+|---|---|---|
+| A1 | the same level on at least 1 point more of the region days than the present law | 5 of 5 |
+| A2 | share of level 3 or 4 at most 2 points further from the bulletins than the present law | 5 of 5 |
+| A3 | days at level 3 or 4 given and shown, of those given or shown: at most 2 points lower | 5 of 5 |
+
+**Test 2, Norway, winters 2020/21 to 2025/26**, 23 regions, whole winters: what an early winter cannot show.
+
+| | Criterion | 2017/18 to 2019/20 left out, together (and by winter) |
+|---|---|---|
+| N1 | the same level on at least 5 points more than the most frequent level of the region and month | 65 against 50 % (3 of 3) |
+| N2 | share of level 3 or more within 10 points of the bulletins | 36.6 against 35.4 % (1 of 3) |
+| N3 | at least 55 % of the days at level 3 or more found | 71 % (3 of 3) |
+| N4 | level 4: right at least five times as often as its share of all days, and at least 10 % of its days found | met (2 of 3) |
+
+Six winters together are asked for, so the single winters are the hard case. **Both tests must pass**, else the present law stays. The display "2 to 3" then gets a band around the chance of level 3 that marks the same share of days as today (22 %).
+
+### Freeze of 2026-12-28
+
+In `docs/research/avalanche-2026c/`: `closures.json` (SHA-256 `a408420c0087e20b…`), `level.json` (`1e5407dc1cb2f56b…`) and the levels of both laws in Austria from 1 November to 22 December 2026, `levels-2026-27.json` (`e67de72cc7ac46bb…`), computed from the weather alone. The ratings of that winter are downloaded after this commit.
+
+## 38. Results of 2026-12-28: level passed in Austria and Norway, closures failed by the spread of the winters
+
+Protocol c0621484, freeze 94d67919. Each test was run once (`data/logs/avalanche-15/test_columbia.log`, `test_level_no.log`, `test_level_at.log`). The 52 rating files of Austria were downloaded after the freeze (SHA-256 of all `3ae430a6ae7b26c5…`); they are compared only and not in the repository.
+
+**Closures, British Columbia, 2019/20 to 2023/24:** 306 closures, 59 lines, 5 winters. **Failed.**
+
+| | Result | |
+|---|---|---|
+| order | area 0.829 against 0.656 (snowfall) and 0.725 (times terrain), larger in all samples | met |
+| timing | larger than without weather (0.694) in all samples | met |
+| found | 4.6 against 2.6 % with 230 alarms each, more in 99.5 % | met |
+| valleys | rank of the lines 0.473, asked for 0.35 | met |
+| winters | -41.8 against -39.6 without weather | (reported) not met |
+| size | 3 of 5 winters in the spread, asked for 4; record 58, 51, 101, 64, 32, law 66, 46, 51, 82, 62; ratio of the sums 0.99 | **not met** |
+
+The law puts closures on the right days and lines, better than the snow rule in two countries, but it is too sure of whole winters: it expects 51 closures in 2021/22 and 101 came. The variance between winters was estimated from twelve winters at its lower limit (0.02). A wider one would have to be tested again, and no unseen record with several winters is left. **The switch `release` stays off.**
+
+**Level, Austria, 1 November to 22 December 2026:** 2,975 region days. **Passed.**
+
+| | New law | Present law | Bulletins | |
+|---|---|---|---|---|
+| A1 same level | **62.5 %** | 58.6 % | | met |
+| A2 level 3 or 4 | 37.8 % | 42.0 % | 33.3 % | met |
+| A3 given and shown, of given or shown | **0.657** | 0.604 | | met |
+| level 4, region days (reported) | 91 | 257 | 106 | |
+
+**Level, Norway, 2020/21 to 2025/26:** 20,672 region days. **Passed.**
+
+| | Result | |
+|---|---|---|
+| N1 same level | 61.8 against 50.3 %; by winter 59.1 to 63.1 % | met |
+| N2 level 3 or more | 29.6 %, bulletins 28.2 % | met |
+| N3 days at level 3 or more found | 64.6 % | met |
+| N4 level 4 | right on 42.6 % of the 258 days shown, given on 2.0 %; 27.0 % found | met |
+
+**Consequences.** The new level law and the new trigger of the damages go into the game. Spent now: all slides on Norwegian roads, the closures of British Columbia to 2023/24, the Norwegian warnings to April 2026, and the Austrian ratings of the winter 2026/27 to 22 December.
+
+## 39. The laws in the game (2026-12-28)
+
+**Damages.** The frozen law gives a rate; the game needs a limit. It is 0.004459, the value with as many trigger days in Austria, November to April 1961/62 to 2022/23, as the snowfall rule of `hazards.toml` (25,562; the Rust model gives 25,565 with the rounded limit), each followed by two quiet days. No damage in Austria entered the choice.
+
+| | Snowfall rule | Law |
+|---|---|---|
+| trigger days November; December; January; February; March; April | 4,322; 4,977; 5,489; 4,204; 4,146; 2,424 | 697; 2,867; 6,776; 7,042; 6,078; 2,102 |
+| units with any | 295 | 422 |
+| trigger days a winter, least; median; most | 75; 379; 1,109 | 23; 318; 1,522 |
+| days of the Austrian cadastre with a trigger (**used in the fit**, so no test) | 35.4 % | 47.9 % |
+
+**Level.** The Rust model gives the levels of the frozen file on all 7,280 region days from 1 November to 22 December 2026, for the forests and for the ordered law. The display "2 to 3" marks a level 2 or 3 whose chance of level 3 or more lies within 0.150427 of the limit 0.45: 22 % of the region days of Tyrol in the winters 2021/22 to 2024/25, each left out of the fit. On all region days of 2021/22 to 2025/26 it marks 18.4 %, the bulletins have level 2 on 61.6 %, level 3 on 28.7 % and another level on 9.7 % of them, and the bulletin lies in the shown range on 69.1 % of all region days. This display was not tested on unseen days.
+
+**What the closures need.** The laws put closures on the right days and lines. Not settled are the number by valley (Norway) and the spread of the winters (British Columbia: twelve winters gave a variance between winters at its lower limit, and one of five test winters had twice the closures expected). A wider spread can be fitted at once but needs a test on winters not used here, at least five with a dated cause "avalanche". No open archive with these was found. Sources that only the owner can ask for or register with:
+
+| Source | What it has | What is needed |
+|---|---|---|
+| ASFINAG, provinces, ÖBB-Infrastruktur | closures of Austrian roads and railways by avalanche danger | request; no archive is open |
+| DriveBC, British Columbia | closures from 2024/25 on, open licence | only time: the weather of Daymet for 2025 and 2026 |
+| Colorado, CDOT and CAIC | closures and avalanches at roads by day, decades | records request or account |
+| Trafikverket, Sweden | road closures | key for the interface |
+| Vegagerðin and the Icelandic Meteorological Office | closures and avalanches at roads | request; no archive and no licence stated |
+| Cantons of Uri and Bern | closures and event cadastre | request (Bern: the server has not answered since 2026-12-26) |
+| France, EPA (INRAE) | avalanche events since 1900 | licence for commercial use |
+| Trentino, Valle d'Aosta | event registers | licence unclear |
+| SLF | older bulletins as data, for the level | request |

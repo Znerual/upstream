@@ -1555,6 +1555,46 @@ msgstr "{1}{2} ({3} bis {4}) {5}"
 msgid "The axis does not start at zero."
 msgstr "Die Achse beginnt nicht bei null."
 
+#: frontend/scripts/class_mark.gd
+msgid "From the record"
+msgstr "Aus den Aufzeichnungen"
+
+#: frontend/scripts/class_mark.gd
+msgid "Untested range"
+msgstr "Ungeprüfte Spanne"
+
+#: frontend/scripts/class_mark.gd
+msgid "A record, shown without a model behind it. It changes nothing in the game."
+msgstr "Eine Aufzeichnung ohne Modell dahinter. Sie ändert nichts im Spiel."
+
+#: frontend/scripts/class_mark.gd
+msgid "A record without a model behind it. The game works with these figures as they are."
+msgstr "Eine Aufzeichnung ohne Modell dahinter. Das Spiel rechnet mit diesen Werten, wie sie sind."
+
+#: frontend/scripts/class_mark.gd
+msgid "The game assumes a value between %s and %s %s, from %d comparable cases. No test on unseen data has confirmed it."
+msgstr "Das Spiel nimmt einen Wert zwischen {1} und {2} {3|days=Tagen|% a year=% pro Jahr} an, aus {4} vergleichbaren Fällen. Keine Prüfung an ungesehenen Daten hat ihn bestätigt."
+
+#: frontend/scripts/class_mark.gd
+msgid "The comparable cases lie between %s and %s %s; there are %d of them. No test on unseen data has confirmed the range, and it changes nothing in the game."
+msgstr "Die vergleichbaren Fälle liegen zwischen {1} und {2} {3|days=Tagen|% a year=% pro Jahr}; ihre Zahl ist {4}. Keine Prüfung an ungesehenen Daten hat die Spanne bestätigt, und sie ändert nichts im Spiel."
+
+#: frontend/scripts/class_mark.gd
+msgid "Years of the record: %s."
+msgstr "Jahre der Aufzeichnung: {1}."
+
+#: frontend/scripts/class_mark.gd
+msgid "Cases: %d %s."
+msgstr "Fälle: {1} {2}."
+
+#: frontend/scripts/class_mark.gd
+msgid "Source: %s."
+msgstr "Quelle: {1}."
+
+#: frontend/scripts/class_mark.gd
+msgid "Click: cases and source"
+msgstr "Klick: Fälle und Quelle"
+
 #: frontend/scripts/climate_panel.gd
 msgid "Year"
 msgstr "Jahr"
@@ -1844,24 +1884,24 @@ msgid "Simulated danger level of every warning region on a day of the last winte
 msgstr "Simulierte Gefahrenstufe jeder Warnregion an einem Tag des letzten Winters, mit den Gründen, und die Straßen und Bahnstrecken unter Lawinenstrichen. Kein amtlicher Lagebericht."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level matches the official bulletins of past winters on about 56 % of days. It does not predict single avalanches."
-msgstr "Die Stufe stimmt an etwa 56 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
+msgid "The level matches the official bulletins of past winters on about 62 % of days. It does not predict single avalanches."
+msgstr "Die Stufe stimmt an etwa 62 % der Tage mit den amtlichen Lageberichten vergangener Winter überein. Einzelne Lawinen sagt sie nicht vorher."
 
 #: frontend/scripts/danger_panel.gd
-msgid "In a winter that was never used before, January to April 2024, the level was the same on about 55 % of the days of the regions, and only 24 of the 81 days at level 4 were found."
-msgstr "In einem zuvor nie verwendeten Winter, Jänner bis April 2024, stimmte die Stufe an etwa 55 % der Tage der Regionen überein, und nur 24 der 81 Tage mit Stufe 4 wurden gefunden."
+msgid "That figure is from the winters 2021/22 to 2025/26. Each of them was judged by a law that was fitted without it. Of the 1,760 days at level 4 in the official bulletins 1,071 were found."
+msgstr "Diese Zahl stammt aus den Wintern 2021/22 bis 2025/26. Jeder davon wurde mit einem Gesetz beurteilt, das ohne ihn angepasst war. Von den 1.760 Tagen mit Stufe 4 in den amtlichen Lageberichten wurden 1.071 gefunden."
 
 #: frontend/scripts/danger_panel.gd
-msgid "In the winter 2024/25, also never used before, the level was the same on about 58 % of the days of the regions, and 41 of the 87 days at level 4 were found. Level 3 or 4 came about twice as often as in the official bulletins, on 21.0 % of the days of the regions against 10.7 %. This is a known limit of the simulation."
-msgstr "Im Winter 2024/25, ebenfalls nie zuvor verwendet, stimmte die Stufe an etwa 58 % der Tage der Regionen überein, und 41 der 87 Tage mit Stufe 4 wurden gefunden. Stufe 3 oder 4 kam etwa doppelt so oft vor wie in den amtlichen Lageberichten, an 21,0 % der Tage der Regionen gegenüber 10,7 %. Das ist eine bekannte Grenze der Simulation."
+msgid "From 1 November to 22 December 2026, on days that were never used before, the level was the same on about 62 % of the days of the regions. Level 3 or 4 came on 37.8 % of them, against 33.3 % in the official bulletins, and only 27 of the 106 days at level 4 were found."
+msgstr "Vom 1. November bis 22. Dezember 2026, an zuvor nie verwendeten Tagen, stimmte die Stufe an etwa 62 % der Tage der Regionen überein. Stufe 3 oder 4 kam an 37,8 % dieser Tage vor, in den amtlichen Lageberichten an 33,3 %, und nur 27 der 106 Tage mit Stufe 4 wurden gefunden."
 
 #: frontend/scripts/danger_panel.gd
-msgid "In the winter 2025/26, also never used before, the level was the same on about 58 % of the days of the regions. Level 3 or 4 came on 23.7 % of them, against 25.0 % in the official bulletins, and only 158 of the 529 days at level 4 were found."
-msgstr "Im Winter 2025/26, ebenfalls nie zuvor verwendet, stimmte die Stufe an etwa 58 % der Tage der Regionen überein. Stufe 3 oder 4 kam an 23,7 % dieser Tage vor, in den amtlichen Lageberichten an 25,0 %, und nur 158 der 529 Tage mit Stufe 4 wurden gefunden."
+msgid "The same law was compared with the bulletins of Norway in six winters that were never used before. The level was the same on about 62 % of the days of the regions there."
+msgstr "Dasselbe Gesetz wurde mit den Lageberichten Norwegens in sechs zuvor nie verwendeten Wintern verglichen. Die Stufe stimmte dort an etwa 62 % der Tage der Regionen überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "2 to 3 stands where the simulation lies close to the limit between the levels 2 and 3 and cannot tell them apart well. In the winter 2025/26 the official bulletins had level 2 on 54 % of these days, level 3 on 32 % and another level on 14 %. The days without this mark can be wrong as well."
-msgstr "2 bis 3 steht dort, wo die Simulation nahe an der Grenze zwischen den Stufen 2 und 3 liegt und sie nicht gut unterscheiden kann. Im Winter 2025/26 hatten die amtlichen Lageberichte an 54 % dieser Tage Stufe 2, an 32 % Stufe 3 und an 14 % eine andere Stufe. Auch Tage ohne dieses Zeichen können falsch sein."
+msgid "2 to 3 stands where the simulation lies close to the limit between the levels 2 and 3 and cannot tell them apart well. In the winters 2021/22 to 2025/26 the official bulletins had level 2 on 61.6 % of these days, level 3 on 28.7 % and another level on 9.7 %. The days without this mark can be wrong as well."
+msgstr "2 bis 3 steht dort, wo die Simulation nahe an der Grenze zwischen den Stufen 2 und 3 liegt und sie nicht gut unterscheiden kann. In den Wintern 2021/22 bis 2025/26 hatten die amtlichen Lageberichte an 61,6 % dieser Tage Stufe 2, an 28,7 % Stufe 3 und an 9,7 % eine andere Stufe. Auch Tage ohne dieses Zeichen können falsch sein."
 
 #: frontend/scripts/danger_panel.gd
 msgid "Moderate to considerable danger"
@@ -1884,32 +1924,32 @@ msgid "The level itself closes nothing, but avalanches of the same snow model ca
 msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Lawinenschäden folgen im Spiel eigenen Regeln."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 56 % of days."
-msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Strecken sperren. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+msgid "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 62 % of days."
+msgstr "Die Stufe selbst sperrt nichts, aber Lawinen desselben Schneemodells können Strecken sperren. Sie stimmt an etwa 62 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
-msgstr "Die Stufe sperrt keine Straße und keine Bahnstrecke; Sperren folgen im Spiel einer eigenen Regel. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+msgid "The level itself closes and damages nothing, but avalanches of the same snow model can damage works. Closures in the game follow a rule of their own."
+msgstr "Die Stufe selbst sperrt und beschädigt nichts, aber Lawinen desselben Schneemodells können Anlagen beschädigen. Sperren folgen im Spiel einer eigenen Regel."
 
 #: frontend/scripts/danger_panel.gd
-msgid "The level closes no line. From level 3 on, avalanches can damage works. The level matches the official bulletins on about 56 % of days."
-msgstr "Die Stufe sperrt nichts. Ab Stufe 3 können Lawinen Anlagen beschädigen. Die Stufe stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+msgid "The level itself does nothing, but avalanches of the same snow model can damage works. It matches the official bulletins on about 62 % of days."
+msgstr "Die Stufe selbst bewirkt nichts, aber Lawinen desselben Schneemodells können Anlagen beschädigen. Sie stimmt an etwa 62 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
-msgstr "Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren. Ab Stufe 3 kann eine Lawine nach starkem Schneefall Anlagen beschädigen."
+msgid "The level itself closes and damages nothing, but avalanches of the same snow model can close roads and railways below avalanche paths and damage works."
+msgstr "Die Stufe selbst sperrt und beschädigt nichts, aber Lawinen desselben Schneemodells können Straßen und Bahnstrecken unter Lawinenstrichen sperren und Anlagen beschädigen."
 
 #: frontend/scripts/danger_panel.gd
-msgid "Avalanches of the same snow model can close lines and, from level 3 on, damage works. The level matches the official bulletins on about 56 % of days."
-msgstr "Lawinen desselben Schneemodells können Strecken sperren und ab Stufe 3 Anlagen beschädigen. Die Stufe stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+msgid "The level itself does nothing, but avalanches of the same snow model can close lines and damage works. It matches the official bulletins on about 62 % of days."
+msgstr "Die Stufe selbst bewirkt nichts, aber Lawinen desselben Schneemodells können Strecken sperren und Anlagen beschädigen. Sie stimmt an etwa 62 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 56 % of days."
-msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 56 % der Tage mit amtlichen Lageberichten überein."
+msgid "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 62 % of days."
+msgstr "Zur Information: Die Stufe sperrt und beschädigt nichts. Sie stimmt an etwa 62 % der Tage mit amtlichen Lageberichten überein."
 
 #: frontend/scripts/danger_panel.gd
-msgid "From November 2021 to December 2023 level 4 came too often, on 3.1 % of the days of the regions against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. In the winter 2024/25 it came about as often as there, on 0.6 % against 0.5 %, and in the winter 2025/26 too rarely, on 1.5 % against 2.8 %."
-msgstr "Von November 2021 bis Dezember 2023 kam Stufe 4 zu oft vor, an 3,1 % der Tage der Regionen gegenüber 2,5 % in den amtlichen Lageberichten, am stärksten in Nieder- und Oberösterreich. Im Winter 2024/25 kam sie etwa so oft vor wie dort, an 0,6 % gegenüber 0,5 %, und im Winter 2025/26 zu selten, an 1,5 % gegenüber 2,8 %."
+msgid "In the winters 2021/22 to 2025/26 level 4 came about as often as in the official bulletins, on 2.0 % of the days of the regions against 1.9 %, but in Lower Austria too often, on 2.1 % against 0.5 %. Level 3 or 4 came a little too often, on 23.2 % against 20.4 %."
+msgstr "In den Wintern 2021/22 bis 2025/26 kam Stufe 4 etwa so oft vor wie in den amtlichen Lageberichten, an 2,0 % der Tage der Regionen gegenüber 1,9 %, in Niederösterreich aber zu oft, an 2,1 % gegenüber 0,5 %. Stufe 3 oder 4 kam etwas zu oft vor, an 23,2 % gegenüber 20,4 %."
 
 #: frontend/scripts/danger_panel.gd
 msgid "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
@@ -2908,6 +2948,22 @@ msgid "Your election campaign moved {party} by {n} points. The water policy coun
 msgstr "Dein Wahlkampf hat {1} um {2} Prozentpunkte bewegt. Die Wasserpolitik zählte für die Partei, die die Wasserverwaltung führte. Das meiste an einem Ergebnis hat andere Ursachen: die Wirtschaft, die Abnützung im Amt, den Trend im Ausland und den Zufall."
 
 #: frontend/scripts/election_result.gd
+msgid "Why the votes moved"
+msgstr "Warum sich die Stimmen bewegt haben"
+
+#: frontend/scripts/election_result.gd
+msgid "In points of all votes. Office: who governs loses votes. Abroad: how the same party family does in other countries. Usual level: the way back to the long mean of the party. Chance: all that the model does not know, such as candidates, campaigns and the news of the day."
+msgstr "In Prozentpunkten aller Stimmen. Im Amt: Wer regiert, verliert Stimmen. Ausland: wie es derselben Parteienfamilie in anderen Ländern geht. Übliches Maß: der Weg zurück zum langen Mittel der Partei. Zufall: alles, was das Modell nicht kennt, etwa Kandidaten, Wahlkämpfe und die Nachrichten des Tages."
+
+#: frontend/scripts/election_result.gd
+msgid "Elections follow a voter model. On 25 elections it had never seen, its ranges held, and so did the number of parties that came and went. Its forecast was not better than a simple rule by the margin asked for. So it failed its test and is off by default. Over many decades it lets small parties grow too large."
+msgstr "Die Wahlen folgen einem Wählermodell. Bei 25 Wahlen, die es nie gesehen hatte, hielten seine Spannen, ebenso die Zahl der Parteien, die kamen und gingen. Seine Vorhersage war nicht um den verlangten Abstand besser als eine einfache Regel. Es hat seinen Test also nicht bestanden und ist im Normalfall ausgeschaltet. Über viele Jahrzehnte lässt es kleine Parteien zu groß werden."
+
+#: frontend/scripts/election_result.gd
+msgid "A party stands for its whole family with all offshoots. Except for a party of your own, no new party can overtake one of the same family."
+msgstr "Eine Partei steht für ihre ganze Familie mit allen Abspaltungen. Außer deiner eigenen kann keine neue Partei eine derselben Familie überholen."
+
+#: frontend/scripts/election_result.gd
 msgid "The next election"
 msgstr "Die nächste Wahl"
 
@@ -2944,8 +3000,32 @@ msgid "The next election is in {year}."
 msgstr "Die nächste Wahl ist {1}."
 
 #: frontend/scripts/election_result.gd
+msgid "How far to trust the elections"
+msgstr "Wie weit man den Wahlen trauen kann"
+
+#: frontend/scripts/election_result.gd
 msgid "This part of the model could not be judged: the record has only four second rounds."
 msgstr "Dieser Teil des Modells ließ sich nicht beurteilen: Die Aufzeichnung enthält nur vier Stichwahlen."
+
+#: frontend/scripts/election_result.gd
+msgid "In office"
+msgstr "Im Amt"
+
+#: frontend/scripts/election_result.gd
+msgid "Abroad"
+msgstr "Ausland"
+
+#: frontend/scripts/election_result.gd
+msgid "Usual level"
+msgstr "Übliches Maß"
+
+#: frontend/scripts/election_result.gd
+msgid "Water policy"
+msgstr "Wasserpolitik"
+
+#: frontend/scripts/election_result.gd
+msgid "Chance"
+msgstr "Zufall"
 
 #: frontend/scripts/energy.gd
 msgid "Power plants emitted %.2f Mt CO2"
@@ -3192,6 +3272,14 @@ msgid "Balance"
 msgstr "Bilanz"
 
 #: frontend/scripts/energy_regions.gd
+msgid "The 380 kV line from St. Peter to the Tauern substation is 128 km long and cost about 1,000 million EUR. It has been in full service since April 2025 and closed a gap in the 380 kV ring (APG, BMWET)."
+msgstr "Die 380-kV-Leitung von St. Peter zum Umspannwerk Tauern ist 128 km lang und hat rund 1.000 Mio. EUR gekostet. Sie ist seit April 2025 voll in Betrieb und hat eine Lücke im 380-kV-Ring geschlossen (APG, BMWET)."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Congestion on the lines inside the country is not simulated: power plants were redispatched on 237 days in 2022 and on 215 days in 2025, at a cost of 94 and 87 million EUR, and in 2025 the largest part was called by German operators (APG)."
+msgstr "Engpässe auf den Leitungen im Inland werden nicht simuliert: An 237 Tagen im Jahr 2022 und an 215 Tagen im Jahr 2025 wurde der Einsatz von Kraftwerken geändert (Redispatch), was 94 und 87 Mio. EUR kostete, und 2025 riefen deutsche Netzbetreiber den größten Teil davon ab (APG)."
+
+#: frontend/scripts/energy_regions.gd
 msgid "Electricity balance by federal state"
 msgstr "Strombilanz nach Bundesland"
 
@@ -3246,6 +3334,10 @@ msgstr "Vier Jahreszeiten"
 #: frontend/scripts/energy_regions.gd
 msgid "Net flow in GWh, plus into the country, minus out of it. Gases of the steelworks are not counted as import here. An estimate: in the years up to %d a season is about 290 GWh off at each border, later more. Single hours, full lines and the flow between states are not simulated."
 msgstr "Nettofluss in GWh, plus ins Land, minus aus dem Land. Strom aus Gasen der Stahlwerke zählt hier nicht als Import. Eine Schätzung: In den Jahren bis {1} liegt eine Jahreszeit an jeder Grenze um etwa 290 GWh daneben, später um mehr. Einzelne Stunden, volle Leitungen und der Fluss zwischen Bundesländern werden nicht simuliert."
+
+#: frontend/scripts/energy_regions.gd
+msgid "Lines inside the country"
+msgstr "Leitungen im Inland"
 
 #: frontend/scripts/energy_regions.gd
 msgid "+%s GWh"
@@ -5388,6 +5480,10 @@ msgid "To the food supply"
 msgstr "Zur Lebensmittelversorgung"
 
 #: frontend/scripts/news.gd
+msgid "To the politics window"
+msgstr "Zum Fenster Politik"
+
+#: frontend/scripts/news.gd
 msgid "What its industry lost"
 msgstr "Was die Branche verlor"
 
@@ -6692,6 +6788,18 @@ msgid "The national ticket cost %s million EUR in %d. Its holders paid %s millio
 msgstr "Das Klimaticket für das ganze Land kostete {1} Millionen EUR im Jahr {2}. Davon zahlten die Käufer der Karten {3} Millionen, das Bundesbudget {4} Millionen. Quelle: {5}."
 
 #: frontend/scripts/ticket_history.gd
+msgid "In Austria the national ticket changed travel by railway by anything between 9 % less and 18 % more. The best estimates lie between 1 % less and 7 % more."
+msgstr "In Österreich hat das Klimaticket für das ganze Land das Reisen mit der Bahn um einen Wert zwischen 9 % weniger und 18 % mehr verändert. Die besten Schätzungen liegen zwischen 1 % weniger und 7 % mehr."
+
+#: frontend/scripts/ticket_history.gd
+msgid "The federal budget paid 627 million EUR for flat-rate tickets in 2024 by its provisional accounts: 413 million for the national ticket and 214 million to the states for theirs. The sale of the national ticket brought in 260 million. The drafts of the budget hold 780 million for 2025 and 815 million for 2026. Source: Budgetdienst of the Austrian parliament."
+msgstr "Der Bund zahlte 2024 nach vorläufigem Erfolg 627 Mio. EUR für Klimatickets: 413 Mio. für das Klimaticket für das ganze Land und 214 Mio. an die Bundesländer für deren Tickets. Der Verkauf des Klimatickets für das ganze Land brachte 260 Mio. ein. Die Budgetentwürfe sehen 780 Mio. für 2025 und 815 Mio. für 2026 vor. Quelle: Budgetdienst des österreichischen Parlaments."
+
+#: frontend/scripts/ticket_history.gd
+msgid "The two sources do not agree on what the national ticket cost the federal budget in 2024: 182 million EUR after the Court of Audit, 153 million after the Budgetdienst (413 less 260). The reason was not checked."
+msgstr "Die beiden Quellen sind sich nicht einig, was das Klimaticket für das ganze Land das Bundesbudget 2024 kostete: 182 Mio. EUR nach dem Rechnungshof, 153 Mio. nach dem Budgetdienst (413 weniger 260). Der Grund wurde nicht geprüft."
+
+#: frontend/scripts/ticket_history.gd
 msgid "The record of the prices ends in %d."
 msgstr "Die Aufzeichnung der Preise endet {1}."
 
@@ -6856,8 +6964,8 @@ msgid "How the simulation reacts to a price below the record follows eight citie
 msgstr "Wie die Simulation auf einen Preis unter dem echten reagiert, folgt acht Städten und Ländern, in denen ein Preis gesenkt wurde. Für die Spanne von der Hälfte bis zum Doppelten gab es einen Test an neuen Zahlen, die kostenlose Schülerkarte in Berlin von 2019: Gezählt wurden doppelt so viele wie vorhergesagt, knapp außerhalb der Spanne. Ein Fall ist zu wenig für ein Urteil. Diese Karten sind ein wählbarer Teil der Simulation."
 
 #: frontend/scripts/tickets.gd
-msgid "This money is only reported: no purse of the game pays or receives it."
-msgstr "Dieses Geld wird nur ausgewiesen: Keine Kasse im Spiel zahlt oder bekommt es."
+msgid "This money is only reported: no purse of the game pays or receives it. So a ticket does not change anybody's approval either."
+msgstr "Dieses Geld wird nur ausgewiesen: Keine Kasse im Spiel zahlt oder bekommt es. Darum ändert ein Ticket auch an der Zustimmung von niemandem etwas."
 
 #: frontend/scripts/tickets.gd
 msgid "After the price rises of 2025 and 2026 the number of holders at full price fell by 9.0 %, close enough to the predicted 10.4 % to pass the test."
@@ -6866,6 +6974,46 @@ msgstr "Nach den Preiserhöhungen von 2025 und 2026 sank die Zahl der Karten zum
 #: frontend/scripts/tickets.gd
 msgid "Holders are counted ones up to the last count. The simulation gives only what your own price or date changes. For a ticket that comes before its record there is no count: the simulation gives a range from half to twice its figure, and chance decides where in it the number falls."
 msgstr "Bis zur letzten Zählung sind die Karten gezählt. Die Simulation liefert nur, was dein eigener Preis oder Zeitpunkt ändert. Für eine Karte, die früher kommt als in Wirklichkeit, gibt es keine Zählung: Die Simulation nennt eine Spanne von der Hälfte bis zum Doppelten ihres Werts, und der Zufall entscheidet, wo darin die Zahl liegt."
+
+#: frontend/scripts/tickets.gd
+msgid "The game does not simulate how much more the holders travel, nor the fares that railways and buses lose. When buses became free, towns gained anything from a few percent to twice as many passengers, and no rule for the difference passed a test."
+msgstr "Das Spiel simuliert nicht, wie viel mehr die Besitzer der Karten fahren und wie viele Einnahmen Bahnen und Bussen entgehen. Als Busse kostenlos wurden, gewannen Städte zwischen wenigen Prozent und doppelt so vielen Fahrgästen, und keine Regel für den Unterschied hat einen Test bestanden."
+
+#: frontend/scripts/tickets.gd
+msgid "If you change a price, the simulation moves the last count. The rule was tested on four passes that it had never seen, in Lisbon, Porto, Reutlingen and Budapest, and passed. No national ticket was among them."
+msgstr "Wenn du einen Preis änderst, verschiebt die Simulation die letzte Zählung. Die Regel wurde an vier Zeitkarten geprüft, die sie nie gesehen hatte, in Lissabon, Porto, Reutlingen und Budapest, und hat bestanden. Eine Karte für ein ganzes Land war nicht darunter."
+
+#: frontend/scripts/tickets.gd
+msgid "Both columns show the third year from now for a law that acts at once, with the people of today."
+msgstr "Beide Spalten zeigen das dritte Jahr ab jetzt für ein Gesetz, das sofort wirkt, mit der heutigen Bevölkerung."
+
+#: frontend/scripts/tickets.gd
+msgid "EUR a year, prices of 2020"
+msgstr "EUR im Jahr, Preise von 2020"
+
+#: frontend/scripts/tickets.gd
+msgid "The full price without the inflation since 2020, so that prices of different years can be compared. Young people and seniors pay three quarters of it."
+msgstr "Der volle Preis ohne die Teuerung seit 2020, damit sich Preise verschiedener Jahre vergleichen lassen. Junge und ältere Menschen zahlen drei Viertel davon."
+
+#: frontend/scripts/tickets.gd
+msgid "Passed"
+msgstr "Beschluss"
+
+#: frontend/scripts/tickets.gd
+msgid "Known from"
+msgstr "Herkunft"
+
+#: frontend/scripts/tickets.gd
+msgid "Whether the holders were counted or come from the simulation."
+msgstr "Ob die Karten gezählt wurden oder aus der Simulation stammen."
+
+#: frontend/scripts/tickets.gd
+msgid "Paid by holders"
+msgstr "Kartenerlös"
+
+#: frontend/scripts/tickets.gd
+msgid "Without tax, at the prices of 2020."
+msgstr "Ohne Steuer, zu Preisen von 2020."
 
 #: frontend/scripts/tickets.gd
 msgid "a count"
@@ -6932,26 +7080,6 @@ msgid "Both columns show the third year from now for a law that acts at once, wi
 msgstr "Beide Spalten zeigen das dritte Jahr von jetzt an, für ein Gesetz, das sofort wirkt, mit den Menschen, Einkommen und Zügen von heute. Sie beruhen auf derselben unbekannten Wirkung auf den Verkehr: Vergleiche die unteren Werte miteinander und die oberen miteinander."
 
 #: frontend/scripts/tickets.gd
-msgid "EUR a year, prices of 2020"
-msgstr "EUR im Jahr, Preise von 2020"
-
-#: frontend/scripts/tickets.gd
-msgid "The full price without the inflation since 2020, so that prices of different years can be compared. Young people and seniors pay three quarters of it."
-msgstr "Der volle Preis ohne die Teuerung seit 2020, damit sich Preise verschiedener Jahre vergleichen lassen. Junge und ältere Menschen zahlen drei Viertel davon."
-
-#: frontend/scripts/tickets.gd
-msgid "Passed"
-msgstr "Beschluss"
-
-#: frontend/scripts/tickets.gd
-msgid "Known from"
-msgstr "Herkunft"
-
-#: frontend/scripts/tickets.gd
-msgid "Whether the holders were counted or come from the simulation."
-msgstr "Ob die Karten gezählt wurden oder aus der Simulation stammen."
-
-#: frontend/scripts/tickets.gd
 msgid "Railway travel gained"
 msgstr "Mehr Bahnverkehr"
 
@@ -6966,14 +7094,6 @@ msgstr "Eine Person, die einen km fährt, zählt als ein km."
 #: frontend/scripts/tickets.gd
 msgid "Car travel saved"
 msgstr "Weniger Autoverkehr"
-
-#: frontend/scripts/tickets.gd
-msgid "Paid by holders"
-msgstr "Kartenerlös"
-
-#: frontend/scripts/tickets.gd
-msgid "Without tax, at the prices of 2020."
-msgstr "Ohne Steuer, zu Preisen von 2020."
 
 #: frontend/scripts/tickets.gd
 msgid "Fares lost"
@@ -7104,32 +7224,8 @@ msgid "no ticket"
 msgstr "keine Karte"
 
 #: frontend/scripts/tickets.gd
-msgid "Trains with more than 60 % of the seats taken"
-msgstr "Züge mit mehr als 60 % belegten Sitzen"
-
-#: frontend/scripts/tickets.gd
-msgid "railway lines"
-msgstr "Bahnstrecken"
-
-#: frontend/scripts/tickets.gd
-msgid "Trains with every seat taken"
-msgstr "Züge mit voll belegten Sitzen"
-
-#: frontend/scripts/tickets.gd
 msgid "National ticket instead"
 msgstr "Stattdessen Karte für ganz Österreich"
-
-#: frontend/scripts/tickets.gd
-msgid "Public transport gained in the state"
-msgstr "Mehr öffentlicher Verkehr im Bundesland"
-
-#: frontend/scripts/tickets.gd
-msgid "million km a year"
-msgstr "Mio. km im Jahr"
-
-#: frontend/scripts/tickets.gd
-msgid "Car travel saved in the state"
-msgstr "Weniger Autoverkehr im Bundesland"
 
 #: frontend/scripts/tickets.gd
 msgid "Holders at the full price"
@@ -7142,6 +7238,30 @@ msgstr "Karten zum ermäßigten Preis"
 #: frontend/scripts/tickets.gd
 msgid "Holders of the tickets of the states"
 msgstr "Klimatickets der Bundesländer, Karten"
+
+#: frontend/scripts/tickets.gd
+msgid "Trains with more than 60 % of the seats taken"
+msgstr "Züge mit mehr als 60 % belegten Sitzen"
+
+#: frontend/scripts/tickets.gd
+msgid "railway lines"
+msgstr "Bahnstrecken"
+
+#: frontend/scripts/tickets.gd
+msgid "Trains with every seat taken"
+msgstr "Züge mit voll belegten Sitzen"
+
+#: frontend/scripts/tickets.gd
+msgid "Public transport gained in the state"
+msgstr "Mehr öffentlicher Verkehr im Bundesland"
+
+#: frontend/scripts/tickets.gd
+msgid "million km a year"
+msgstr "Mio. km im Jahr"
+
+#: frontend/scripts/tickets.gd
+msgid "Car travel saved in the state"
+msgstr "Weniger Autoverkehr im Bundesland"
 
 #: frontend/scripts/tickets.gd
 msgid "Railway travel gained, share"
@@ -7632,6 +7752,10 @@ msgid "This is a year of the record: its output already holds what really happen
 msgstr "Dieses Jahr gehört zu den Aufzeichnungen: Seine Wirtschaftsleistung enthält schon, was wirklich geschah, und diese Sperren ändern nichts."
 
 #: frontend/scripts/transport_map.gd
+msgid "avalanche danger"
+msgstr "Lawinengefahr"
+
+#: frontend/scripts/transport_map.gd
 msgid "Road"
 msgstr "Straße"
 
@@ -7674,10 +7798,6 @@ msgstr "strenge Kälte"
 #: frontend/scripts/transport_map.gd
 msgid "worn line"
 msgstr "schlechter Zustand der Strecke"
-
-#: frontend/scripts/transport_map.gd
-msgid "avalanche danger"
-msgstr "Lawinengefahr"
 
 #: frontend/scripts/transport_map.gd
 msgid "Flood"
@@ -7786,6 +7906,10 @@ msgstr "Einige Tage langsamer"
 #: frontend/scripts/transport_map.gd
 msgid "More freight through detours"
 msgstr "Mehr Fracht durch Umwege"
+
+#: frontend/scripts/transport_map.gd
+msgid "Days closed for avalanche danger"
+msgstr "Dauer der Sperren wegen Lawinengefahr"
 
 #: frontend/scripts/transport_map.gd
 msgid "All lines open this season"

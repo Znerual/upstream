@@ -1,7 +1,7 @@
 # Tickets: what they should do in play
 
-Status (2026-12-28): options for the owner, nothing built from this document. Record: `docs/research/klimaticket.md` (sections 1 to 19 in
-main; section 20, the ninth round, on the branch `game/ticket-travel-9`, final report pending). Classes A, B and C: `feature-classes.md`.
+Status (2026-12-28): decided 2026-12-28 by the coordinator on the owner's mandate: option (c), section 8. Built, with the holders of the ninth round. Record: `docs/research/klimaticket.md`
+(section 20: the ninth round). Classes A, B and C: `feature-classes.md`.
 
 ## 1. Link to water
 
@@ -19,7 +19,7 @@ days of work should rank behind work on water. The recommendation in section 7 f
 | Part | State | Class |
 |---|---|---|
 | Prices and dates of the national and the nine state tickets | record (`klimaticket.md`, section 4.4) | B |
-| Number of holders after a change of the price | passed on unseen cases in the ninth round: Lisbon +30.5 against +24.2 % recorded, Porto +42.1 against +49.0, Reutlingen +258 against +185, Budapest +10.8 against +18.3 | A for cuts of city and regional passes, pending the final report |
+| Number of holders after a change of the price | passed on unseen cases in the ninth round: Lisbon +30.5 against +24.2 % recorded, Porto +42.1 against +49.0, Reutlingen +258 against +185, Budapest +10.8 against +18.3 | A for cuts of city and regional passes, confirmed (entry 2026-12-28-18) |
 | The same for a rise of the price | the rise of the national ticket of August 2025, foretold by an older version: -9.0 % recorded against -10.4 % (section 11.5, inside a wide limit) | A, with one event |
 | The same for a cut of the national ticket | no case. At a price 30 % lower the law gives 2.3 times the holders | untested |
 | Travel by railway and road caused by a ticket | failed or open in rounds 3 to 9; the test of the ninth round has a power of 6 % | not A |
@@ -50,7 +50,7 @@ The federation's net cost of both kinds was 367 million EUR in 2024 (627 less 26
 
 The Court of Audit (report 2025/38, as used in `klimaticket.md`) gives other figures for the national ticket in 2024: an expense of 426
 million EUR, of which 244.05 paid by holders and 181.95 by the federation. The two sources do not agree; they may differ in the
-accounting basis, which was not checked. One of them must be chosen before building.
+accounting basis, which was not checked. The Budgetdienst was chosen (section 8), and the text names the difference.
 
 What each state adds from its own budget: to be compiled, from the accounts of the states (Rechnungsabschlüsse). A yearly figure by
 state was not found.
@@ -119,14 +119,22 @@ Recommended: (c), with the holders of the ninth round if its final report confir
 text in the ticket view. Option (b) stays closed until the data of `klimaticket.md`, section 19.10, are obtained. No further round on tickets before
 open work on water is done.
 
-## 8. Questions for the owner
+## 8. Decisions
 
-1. Which option: (a), (b), (c), or (c) with the payment lines as text? Recommended: (c) with the payment lines.
-2. Should the holders law go on when its final report confirms the result? Recommended: yes, with the note that a cut of the national ticket is untested.
-3. Which account is used for 2024, the Budgetdienst or the Court of Audit? Recommended: the Budgetdienst, because it covers both kinds of ticket and the years 2025 and 2026; the difference is named.
-4. May the travel effect be shown as a sentence with its interval, without acting? Recommended: yes.
-5. Should a ticket change approval? Recommended: no, there is no tested link and the player does not pay for it.
-6. Will the owner ask for the data of section 19.10 (holders by state and month, travel diaries, quarterly railway travel)? Recommended: only if tickets matter to the owner for their own sake.
+The owner left the questions of this document to the coordinator, with one priority: accuracy of the simulation first, the game second.
+Each answer below was decided 2026-12-28 by the coordinator on the owner's mandate.
+
+1. **Option (c), record and history only**, with the payment lines of the federation as text. The link to water is weak, and the effect on travel is not proven.
+2. **The holders law stays** if the final report of the ninth round confirms it, with the note that a cut of the national ticket is untested.
+3. **The Budgetdienst of the parliament is the source** of the payment lines, because it covers both kinds of ticket and the years 2025 and 2026. The text names the difference to the Court of Audit.
+4. **The travel effect is a sentence with its interval** and does not act.
+5. **A ticket changes no approval.** No tested link exists, and the player does not pay for it.
+6. **No data requests are sent.**
+
+The ninth round confirmed the holders on four unseen passes (validation 2026-12-28-18), so their laws stay on; the view says that no national ticket was among the tested cases.
+
+Built in the part "Tickets of the record" of the tab "Travel this season": the mark "From the record", and from 2026 on the sentence on travel with its interval, the payments of the
+federation and the difference to the Court of Audit.
 
 ## 9. What would be built first
 

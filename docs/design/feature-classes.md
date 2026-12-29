@@ -1,7 +1,7 @@
 # Feature classes A, B and C
 
-Status (2026-12-28): the owner allowed three classes of features on 2026-12-28. This document proposes the working rule for them.
-Sections 1 and 2 restate the decision; sections 3 to 9 are proposals until the questions of section 10 are answered. Nothing here is built.
+Status (2026-12-28): in force. The owner allowed three classes of features on 2026-12-28; the working rule was decided 2026-12-28 by the coordinator on the owner's mandate
+(section 11). Built: the mark, its table and the type of entry in the validation log (section 13). No new feature of class C is built.
 
 ## 1. The three classes
 
@@ -126,22 +126,27 @@ Results marked "branch" were reported on branches that are not in main at 1b7c31
 |---|---|---|
 | Heat pumps after the record; border flows by season | A | validation entries 2026-12-28-09 and 2026-12-28-12 |
 | Release of avalanches (events) | A | `docs/research/avalanche.md`, sections 31 and 33 |
-| Damages of avalanches, danger level, holders of tickets | A, pending | branches `game/avalanche-15` and `game/ticket-travel-9` |
+| Holders of tickets after a change of the price | A | `klimaticket.md`, section 20; entry 2026-12-28-18 |
+| Days with damages of avalanches, danger level | A | `avalanche.md`, sections 34 to 39; entry 2026-12-28-19 |
 | Electricity of the states 2005 to 2025; recorded tickets | B | shown, act on nothing |
-| Food price spikes after 2024 | behaves like C, no label | `food-price-spikes.md` |
-| Closures of lines by the 95 mm snow rule | behaves like C, no label | fitted to the frequency of one line, found none of three closures in the winter 2011/12; `avalanche-closures.md` |
+| Food price spikes after 2024 | C, mark pending | `food-price-spikes.md`; the branch `game/water-demand-links-2` brings card and mark |
+| Closures of lines by the 95 mm snow rule | C, labelled | fitted to the frequency of one line, found none of three closures in the winter 2011/12; `avalanche-closures.md` |
+| Own water of industry and power stations | B, but it acts | the recorded volumes are an input of the water balance; section 13 |
 | Growth of air conditioning | table only | no usable record (`docs/research/food-spikes-heat-pumps.md`, section 3); a candidate for C |
 
-## 11. Questions for the owner
+## 11. Decisions
 
-1. Does the rule apply to features only, and not to the single `estimated` constants of the tables? Recommended: yes, features only.
-2. Should features that already behave like C (food price spikes, snow rule) get the label now? Recommended: yes, before any new C feature is built.
-3. Is C closed to a mechanism that a test with enough power has refuted? Recommended: yes.
-4. Is five the smallest number of independent cases for a value that acts? Recommended: yes; below that the cases are only shown.
-5. How is the range used: drawn once per campaign for properties, per event for events, middle case for displays? Recommended: yes, as in section 5.
-6. Are "Untested range" and "Ungeprüfte Spanne" the right words? Recommended: yes.
-7. May a C feature change approval and scores if the breakdown names it? Recommended: approval yes, scores only through quantities that the score already measures; no score term of its own.
-8. Are C features on by default? Recommended: on one by one, each by the owner's decision after its entry in the log.
+The owner left the questions of this document to the coordinator, with one priority: accuracy of the simulation first, the game second.
+Each answer below was decided 2026-12-28 by the coordinator on the owner's mandate.
+
+1. **Features, not constants.** The rule covers features and mechanisms, not the single `estimated` constants of the tables. These have a source or a reason of their own.
+2. **Labels first.** Features that already behave like class C are labelled before any new C feature is added.
+3. **Refuted stays out.** C is closed to a mechanism that a test with enough power refuted.
+4. **Five cases.** A value that acts needs at least five independent comparable cases; below that the cases are only shown.
+5. **Draws.** One draw for each campaign for properties, one for each event for events. Displays show the middle case and the range.
+6. **Words.** "Untested range" and "Ungeprüfte Spanne".
+7. **Approval and scores.** A C feature may change approval if the breakdown names it. It reaches a score only through quantities that the game already measures.
+8. **One by one.** C features go on one at a time, each with its own entry in the validation log and a decision of the coordinator recorded there. Accuracy comes first: when in doubt, the feature is shown and does not act.
 
 ## 12. What would be built first
 
@@ -152,3 +157,51 @@ Sizes are estimates. Their basis is that rounds of similar extent in this reposi
 | Mark, tooltip, German text, glossary, status `range, untested`, sentence in the validation index | under half a day | none |
 | Labels on food price spikes and on the snow rule | under half a day | none |
 | Settings page with the list of active C features | half a day | none |
+
+## 13. What is built (2026-12-28)
+
+| Part | File |
+|---|---|
+| Table of all features of class B and C: class, source, cases, range, draw, page, validation entry, views | `regions/common/feature_classes.toml` |
+| Rules of the table as tests: five cases for a C feature that acts, a mark in every view named, no mark without an entry | `sim/upstream-godot/src/feature_classes.rs` |
+| The mark: `ClassMark.add(parent, "id")` puts "From the record" or "Untested range" beside a figure; tooltip with range and number of cases, a click opens a note with cases, draw and source | `frontend/scripts/class_mark.gd`, `class_mark_checks.gd` |
+| Type of entry for class C and class B (`--new "title" --class C`), and the index that lists the types apart | `pipeline/validation_index.py` |
+
+| Feature | Class | Acts | Mark in |
+|---|---|---|---|
+| Electricity of the states, 2005 to 2025 | B | no | Energy window |
+| Lines and congestion inside the country, quoted figures | B | no | Energy window |
+| Tickets of the record | B | no | Economy window, tab "Travel this season" |
+| Own water of industry and power stations | B | **yes** | Supply window |
+| Days closed for avalanche danger, 0.6 to 5 days from 8 closures | C | yes | Economy window, tab "Trade"; map layer "Transport" |
+| World food price spikes, 3.9 to 14.0 % a year from 5 episodes | C | yes | pending, `game/water-demand-links-2` |
+
+**A record that acts.** By section 1 a record does not act. The own water of the works does: the recorded volumes leave rivers and wells. The mark says so in its tooltip.
+The volumes are an input like the weather of the record, and only their place passed a test (entry 2026-12-28-09).
+
+**Heat pumps after the record have no mark.** Their diffusion passed its test (entry 2026-12-28-09), so they are class A, and the game shows no figure of them.
+
+### Untested rules that act on fewer than five cases
+
+These act today, have no mark and were not switched off. Each needs a decision of the coordinator. Constants inside tested parts are not listed (section 11, answer 1).
+
+| Rule | Evidence | What it changes |
+|---|---|---|
+| Lines closed by debris flows (`transport.toml`, `debris_per_km`) | the rate is fitted to one event, June 2013, with five lines hit; for 2012 to 2021 the number has the right size, but the rule was met at none of five dated hits | 1.3 closures a year, 5.3 days each |
+| Lines closed by floods for days (`flood_km`, `flood_days_road`, `flood_days_rail`) | June 2013 and press reports; design levels by judgement | 2.7 closures a year, 11.4 days each. All closures together cost about 4 million EUR a year |
+| Roads blocked by deep snow for hours (`stuck_per_km`) | none: "judgement, no count of such closures is open" | about 5 to 10 lines a year for some hours |
+| Network of large firms (`firm_network`) | none for Austria: no open source names supplier links; on by decision of the owner | in six campaigns GDP by at most -0.37 to +0.20 % in a season, about +0.01 % in the mean |
+| Damage of ice jams, debris flows and avalanches to waterworks (`hazards.toml`, `[damage]`) | the triggers of debris flows and river ice were compared with records; the chance of a hit and the cost of a repair are estimates without a case | repairs paid by the water fund, condition of the works |
+| Response of the electricity demand to hot days (`energy.toml`, `cooling_share`) | one study; the test on air conditioning had no usable record | 0.1 % of the consumption follows the cooling degree days. `game/water-demand-links-2` replaces it by a tested law |
+| Effects of historic world events (`world_events.toml`) | the dates are record, the sizes are game design | approval, standing, prices of research and laws for some seasons |
+
+Two more rules act and failed a test rather than lacking one, so class C is not open to them (section 2): the power law of the **flood damage** (2 of 10 held-out floods within a factor of 2,
+entry 2026-12-28-07; no better model was found) and the path of the **economic model** after 2028, which does not beat an autoregression in the backtest and is shown as one seeded path with a fan.
+
+## 14. Decided and not built: works on motorways
+
+Decided 2026-12-28 by the coordinator on the owner's mandate. The works on motorways (`docs/research/transport.md`, sections 26 to 28) are shown as class C, labelled: works by road, number, size, cost and days
+from the law frozen in 97e10d70, with ASFINAG as payer. They are display only and act on nothing: no effect on lost time, and no budget of the game pays.
+
+Reason: every tested rule held on two unseen parts of the record, and the payer was right in 14 of 14 families; only the count of families fell short of the 20 required. That is a lack of data and not a refuted
+mechanism (section 2). A later branch builds it, with its own entry in the validation log. It gets a row in the table then.

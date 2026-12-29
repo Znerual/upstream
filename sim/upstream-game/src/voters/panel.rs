@@ -123,7 +123,7 @@ pub struct Case {
     pub since: f64,
 }
 
-fn year(date: &str) -> Result<f64, String> {
+pub(super) fn year(date: &str) -> Result<f64, String> {
     let p: Vec<f64> = date.split('-').filter_map(|x| x.parse().ok()).collect();
     match p[..] {
         [y, m, d] => Ok(y + (m - 1.0) / 12.0 + (d - 1.0) / 365.0),
@@ -244,7 +244,7 @@ pub fn volatility(cases: &[&Case]) -> f64 {
 }
 
 /// Effect of a change of `d` points on a share.
-fn points(share: f64, d: f64) -> f64 {
+pub(super) fn points(share: f64, d: f64) -> f64 {
     let p = share.max(FLOOR);
     ((p + d).max(0.1 * p) / p).ln()
 }

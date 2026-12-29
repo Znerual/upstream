@@ -1147,6 +1147,7 @@ impl Campaign {
                 }
             },
         };
+        cfg.offer_tickets();
         // The share market runs only on the economic model.
         if let Some(m) = cfg.market.as_mut() {
             m.attach(cfg.economy2.as_ref());
@@ -1328,7 +1329,6 @@ impl Campaign {
             crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
         (game.avalanches, game.avalanche_release) = (avalanches.danger, avalanches.release);
         game.avalanche_events = avalanches.events;
-        game.avalanche_damage = avalanches.damage;
         game.avalanche_facts = avalanches.facts;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
@@ -2441,6 +2441,11 @@ impl Campaign {
         };
         let now = policy::stance_points(def, ps.level, ps.choice.as_deref());
         let next = policy::stance_points(def, level, choice);
+        let (now, next) = if def.approval {
+            (now, next)
+        } else {
+            Default::default()
+        };
         let mut groups: Vec<String> = now.iter().chain(&next).map(|s| s.0.clone()).collect();
         groups.dedup();
         let mut out: Vec<(String, f64)> = Vec::new();

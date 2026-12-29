@@ -233,11 +233,14 @@ impl Administration {
     }
 }
 
-/// Number of laws in force (level different from the default).
+/// Number of laws in force (level different from the default) that the water administration carries out: not the tickets.
 pub fn laws_in_force(cfg: &Config, st: &CountryState) -> usize {
     st.policies
         .iter()
-        .filter(|ps| cfg.policy(&ps.id).is_some_and(|d| ps.in_force(d)))
+        .filter(|ps| {
+            cfg.policy(&ps.id)
+                .is_some_and(|d| !d.kind.is_ticket() && ps.in_force(d))
+        })
         .count()
 }
 

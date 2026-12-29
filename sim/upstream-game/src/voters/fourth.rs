@@ -136,7 +136,7 @@ pub fn decades(cases: &[Case]) -> [[f64; 2]; SIX] {
 
 /// The case after `c` with the result `now`: the largest camp governs alone, nothing changes in the economy and abroad. `count` is the
 /// number of elections in the own mean of `c`.
-fn after(c: &Case, now: Shares, count: usize) -> Case {
+pub(super) fn after(c: &Case, now: Shares, count: usize) -> Case {
     let mut next = c.clone();
     for (m, h) in next.mean.iter_mut().zip(HALVES) {
         let keep = 0.5f64.powf(1.0 / h);
@@ -162,10 +162,20 @@ fn after(c: &Case, now: Shares, count: usize) -> Case {
 /// Mean shares over all countries after `elections` elections in a row from the last one of each country, `draws` runs of each.
 /// Simulated errors do not feed the deviation, as in the game.
 pub fn long(m: &Fourth, cases: &[Case], elections: usize, draws: usize) -> Shares {
-    let p: Vec<Shares> = cases
-        .iter()
-        .map(|c| predict(&m.form, &m.extra, &m.effects, m.volatility, c))
-        .collect();
+    let model = |c: &Case| predict(&m.form, &m.extra, &m.effects, m.volatility, c);
+    long_by(&model, &m.rule, m.volatility, cases, elections, draws)
+}
+
+/// [`long`] with any forecast.
+pub fn long_by(
+    model: &dyn Fn(&Case) -> Shares,
+    rule: &Rule,
+    usual: f64,
+    cases: &[Case],
+    elections: usize,
+    draws: usize,
+) -> Shares {
+    let p: Vec<Shares> = cases.iter().map(model).collect();
     let mut sum = [0.0; N];
     let mut runs = 0.0;
     let mut rng = 2030;
@@ -180,19 +190,19 @@ pub fn long(m: &Fourth, cases: &[Case], elections: usize, draws: usize) -> Share
         let last = &cases[k];
         let mut past = (0.0, 0.0);
         for (p, c) in p[first..=k].iter().zip(&cases[first..=k]) {
-            let g = m.rule.growth(c.year, c.since);
-            entry::gather(&m.rule.spread, g, &mut past, entry::errors(p, c));
+            let g = rule.growth(c.year, c.since);
+            entry::gather(&rule.spread, g, &mut past, entry::errors(p, c));
         }
-        let growth = m.rule.growth(last.year, last.since);
-        let deviation = entry::deviation(&m.rule.spread, growth, past);
+        let growth = rule.growth(last.year, last.since);
+        let deviation = entry::deviation(&rule.spread, growth, past);
         for _ in 0..draws {
             // The own mean of the last case holds the elections before it.
             let mut count = k - first + 2;
             let mut c = after(last, last.result, count);
             for _ in 0..elections {
-                let p = predict(&m.form, &m.extra, &m.effects, m.volatility, &c);
-                let x = entry::chances(&m.rule, m.volatility, &c);
-                let now = entry::draw(&p, &x, &m.rule, deviation, &mut rng);
+                let p = model(&c);
+                let x = entry::chances(rule, usual, &c);
+                let now = entry::draw(&p, &x, rule, deviation, &mut rng);
                 count += 1;
                 c = after(&c, std::array::from_fn(|i| now[i]), count);
             }

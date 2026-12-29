@@ -1,6 +1,6 @@
 # World food price spikes
 
-Status (2026-12-28): options for the owner, nothing built from this document. Record: `docs/research/food-spikes-heat-pumps.md`,
+Status (2026-12-28): decided 2026-12-28 by the coordinator on the owner's mandate: option (a), section 8, not built yet. Record: `docs/research/food-spikes-heat-pumps.md`,
 `docs/modules/food-trade.md`. A second round on a driver runs in another branch. This design does not use or foretell its result; section 6 says what
 changes in either case. Classes A, B and C: `feature-classes.md`.
 
@@ -103,15 +103,20 @@ One interface holds both cases: a function that returns the chance for a year. O
 
 Recommended: (a) now, with (d) as a later addition, and (c) only for a driver that passed.
 
-## 8. Questions for the owner
+## 8. Decisions
 
-1. Which option? Recommended: (a).
-2. Should the invented cause in today's message be removed at once, before anything else? Recommended: yes.
-3. Is the chance counted by episodes (5 of 64) or by years (6 of 64)? Recommended: by episodes, because the carry already makes the second year.
-4. Should sizes be drawn from the recorded ones instead of their mean? Recommended: yes.
-5. Is the measure kept, although it does not see 2011 and 2022? Recommended: yes for this step, with a sentence that says so. A measure for lasting high prices would need a new definition and a new record count.
-6. Should the setting calm, as recorded, tense be offered? Recommended: later, together with other world settings.
-7. If a driver passes that lies outside the game world, may its path be drawn as class C? Recommended: yes, with the mark on the path.
+The owner left the questions of this document to the coordinator, with one priority: accuracy of the simulation first, the game second.
+Each answer below was decided 2026-12-28 by the coordinator on the owner's mandate.
+
+1. **Option (a): a labelled scenario card** with the recorded frequency.
+2. **The invented cause leaves the message at once.**
+3. **Episodes are counted** (5 in 64 years), because the carry already makes the second year.
+4. **Sizes are drawn from the recorded ones**, not taken as their mean.
+5. **The measure stays**, although it misses 2011 and 2022, and the game says so.
+6. **The setting "calm, as recorded, tense" comes later**, together with other settings of the world.
+7. **A driver from outside the game world that passes a test may be drawn as class C**, with the mark on its path.
+
+Card, message and mark are built by the branch `game/water-demand-links-2`. The entry of the feature stands in `regions/common/feature_classes.toml` with the mark pending.
 
 ## 9. What would be built first
 
