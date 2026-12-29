@@ -781,9 +781,7 @@ impl Game {
                 .collect();
             model.river.set_channel_routing(Some(a), &outlet);
             model.river.set_local_store(package.local_store);
-            model
-                .river
-                .set_local_exponent(package.local_store_exponent);
+            model.river.set_local_exponent(package.local_store_exponent);
         }
         // The map's soil-frost view needs a frozen fraction also when the catchment's frozen-ground
         // routine is off: the index is then computed beside the hydrology, which it does not change.
