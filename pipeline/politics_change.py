@@ -8,7 +8,10 @@ the start: none, below 5, 5 to 15, 15 to 30, above 30 percent.
 Statistic of a group: the mean over the horizons of (mean change - that of the record) / its sampling error, and the mean over the horizons of the
 logarithm of the ratio of the deviations of the changes. Sampling errors and limits come from samples of whole countries.
 
-Usage: uv run --no-project --with numpy python -I pipeline/politics_change.py [--runs FILE]
+Usage: uv run --no-project --with numpy python -I pipeline/politics_change.py [--runs FILE [--all-countries]]
+A run counts at a horizon only for the countries that the record has there (section 25.2). With --all-countries every run counts, as in the
+sixth round (section 24.2); that verdict is reported only.
+
 Without --runs it prints the record, the limits and their power. FILE has the columns country,draw,horizon,camp,start,end (percent), written by
 the example voters_entry (sixth).
 """
@@ -94,6 +97,7 @@ def main() -> None:
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--panel", type=pathlib.Path, default=ROOT / "data/politics/panel/test.csv")
     a.add_argument("--runs", type=pathlib.Path)
+    a.add_argument("--all-countries", action="store_true")
     args = a.parse_args()
     data = record(args.panel)
     z = sums(data)
@@ -110,21 +114,24 @@ def main() -> None:
         return
     runs = np.zeros((len(HORIZONS), len(GROUPS), 3))
     camps = np.zeros((len(HORIZONS), len(CAMPS), 2))
+    known = [{c for c, n in zip(data, z[:, b, :, 0].sum(1), strict=True) if n > 0} for b in range(len(HORIZONS))]
     with args.runs.open() as f:
         for r in csv.DictReader(f):
+            if not args.all_countries and r["country"] not in known[HORIZONS.index(int(r["horizon"]))]:
+                continue
             b, start, change = HORIZONS.index(int(r["horizon"])), float(r["start"]), float(r["end"]) - float(r["start"])
             runs[b, group(start)] += [1, change, change**2]
             camps[b, CAMPS.index(r["camp"])] += [1, change]
     mean, spread = moments(runs[None])
     parts = k.judge(mean, spread)
-    for name, model, known in (("mean change", mean, k.mean), ("deviation", spread, k.spread)):
+    for name, model, past in (("mean change", mean, k.mean), ("deviation", spread, k.spread)):
         print(f"{name}, model / record, by group {GROUPS}")
         for b, h in enumerate(HORIZONS):
-            print(f"  {h}: " + "  ".join(f"{m:.1f} / {r:.1f}" for m, r in zip(model[b], known[b], strict=True)))
+            print(f"  {h}: " + "  ".join(f"{m:.1f} / {r:.1f}" for m, r in zip(model[b], past[b], strict=True)))
     print("mean change of the camps", {c: (camps[:, i, 1] / camps[:, i, 0]).round(1).tolist() for i, c in enumerate(CAMPS)})
     for name, x, limit in zip(("mean", "deviation"), parts, k.limit, strict=True):
         print(f"{name}: {x.round(2)}, limit {limit:.2f}")
-    print("K8", "PASSED" if all((np.abs(x) <= c).all() for x, c in zip(parts, k.limit, strict=True)) else "FAILED")
+    print("K8 with all countries" if args.all_countries else "K8", "PASSED" if all((np.abs(x) <= c).all() for x, c in zip(parts, k.limit, strict=True)) else "FAILED")
 
 
 if __name__ == "__main__":

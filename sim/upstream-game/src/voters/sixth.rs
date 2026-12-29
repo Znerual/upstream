@@ -148,6 +148,9 @@ fn grown(r: Rule, spread: Spread, g: [f64; 3]) -> Rule {
     }
 }
 
+/// The level of the families for a case, without the elections of the named country.
+pub type LevelOf<'a> = &'a dyn Fn(&Case, &str) -> [f64; SIX];
+
 /// The candidate fitted on all cases, and for every case the forecast and the rule fitted on the other countries.
 pub fn fit(
     q: Candidate,
@@ -155,6 +158,24 @@ pub fn fit(
     spread: Spread,
     cases: &[Case],
 ) -> (Sixth, Vec<Shares>, Vec<Rule>, Vec<f64>) {
+    fit_with(q, form, spread, cases, None)
+}
+
+/// [`fit`] with a level that differs between the cases; then the field `level` of the causes is zero.
+pub fn fit_with(
+    q: Candidate,
+    form: &Form,
+    spread: Spread,
+    cases: &[Case],
+    level: Option<LevelOf>,
+) -> (Sixth, Vec<Shares>, Vec<Rule>, Vec<f64>) {
+    let causes = |cases: &[&Case], leave: &str| match level {
+        None => Fifth::fit(form, Back::Fixed(q.back), cases),
+        Some(of) => {
+            let levels: Vec<_> = cases.iter().map(|c| of(c, leave)).collect();
+            Fifth::fit_at(form, Back::Fixed(q.back), cases, &levels)
+        }
+    };
     let start = Rule {
         centred: true,
         on_shares: q.on_shares,
@@ -165,10 +186,13 @@ pub fn fit(
     let (mut p, mut rules, mut usual) = (Vec::new(), Vec::new(), Vec::new());
     for country in &countries {
         let others: Vec<&Case> = cases.iter().filter(|c| c.country != *country).collect();
-        let m = Fifth::fit(form, Back::Fixed(q.back), &others);
+        let m = causes(&others, country);
         let r = fit_rule(&start, q.by_family, m.volatility, &others);
         for c in cases.iter().filter(|c| c.country == *country) {
-            p.push(m.predict(form, c));
+            p.push(match level {
+                None => m.predict(form, c),
+                Some(of) => m.predict_at(form, c, &of(c, country)),
+            });
             rules.push(r);
             usual.push(m.volatility);
         }
@@ -183,7 +207,7 @@ pub fn fit(
         first += n;
     }
     let all: Vec<&Case> = cases.iter().collect();
-    let causes = Fifth::fit(form, Back::Fixed(q.back), &all);
+    let causes = causes(&all, "");
     let rule = fit_rule(&start, q.by_family, causes.volatility, &all);
     let rule = grown(rule, spread, entry::fit_growth(SLOPES, &p, cases, ""));
     (Sixth { causes, rule }, p, rules, usual)
@@ -229,6 +253,16 @@ pub fn change(
     cases: &[Case],
     draws: usize,
 ) -> Vec<(String, usize, f64, usize, f64, f64)> {
+    change_by(m, &|c, _| m.causes.predict(form, c), cases, draws)
+}
+
+/// [`change`] with any forecast; its second argument says whether the election comes after the record.
+pub fn change_by(
+    m: &Sixth,
+    model: &dyn Fn(&Case, bool) -> Shares,
+    cases: &[Case],
+    draws: usize,
+) -> Vec<(String, usize, f64, usize, f64, f64)> {
     let mut out = Vec::new();
     let mut rng = 2060;
     let mut first = 0;
@@ -242,7 +276,7 @@ pub fn change(
         let last = &cases[k];
         let mut past = (0.0, 0.0);
         for c in &cases[first..=k] {
-            let e = entry::errors(&m.causes.predict(form, c), c);
+            let e = entry::errors(&model(c, false), c);
             entry::gather(&m.rule.spread, m.rule.growth(c.year, c.since), &mut past, e);
         }
         let growth = m.rule.growth(last.year, last.since);
@@ -255,7 +289,7 @@ pub fn change(
             let mut c = after(last, last.result, count);
             for step in 1..=ends[2] {
                 c.term = (interval / 4.0).min(1.0);
-                let p = m.causes.predict(form, &c);
+                let p = model(&c, true);
                 let x = entry::chances(&m.rule, m.causes.volatility, &c);
                 let now = entry::draw(&p, &x, &m.rule, deviation, &mut rng);
                 count += 1;

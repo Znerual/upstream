@@ -708,8 +708,8 @@ fn report_every_election_of_long_runs() {
     }
 }
 
-/// Governments that break up between two elections, rule R1 of section 24.3 with the values of `pipeline/politics_governments.py`. It failed
-/// K9 in the runs below, so the game does not have it.
+/// Governments that break up between two elections, rule R1 of section 24.3 with the values of `pipeline/politics_governments.py`. The game
+/// does not have it (section 25.8).
 fn break_up(cfg: &Config, st: &mut CountryState, stream: &mut u64) {
     const NOTICE: u32 = 2;
     let last = st.elections.as_ref().expect("the coupling").tracks[0].last;
@@ -737,12 +737,12 @@ fn break_up(cfg: &Config, st: &mut CountryState, stream: &mut u64) {
     }
 }
 
-/// Long runs of the sixth round (docs/modules/politics-voters.md, section 24.7): the candidate that the CRPS chose, fitted on
+/// Long runs of the seventh round (docs/modules/politics-voters.md, section 25.8): the candidate that the CRPS chose, fitted on
 /// `UPSTREAM_PANEL/test.csv`, and the frozen model of the game, each with and without governments that break up. Columns as above.
 #[test]
 #[ignore = "report"]
-fn report_long_runs_of_the_sixth_round() {
-    use crate::voters::sixth::{self, Candidate};
+fn report_long_runs_of_the_seventh_round() {
+    use crate::voters::{seventh, sixth};
     use std::fmt::Write;
     let folder = std::env::var("UPSTREAM_LONG_RUNS").expect("a folder");
     let table = std::env::var("UPSTREAM_PANEL").expect("the folder of test.csv");
@@ -752,31 +752,35 @@ fn report_long_runs_of_the_sixth_round() {
         "../../../../regions/common/voters_fourth.toml"
     ))
     .expect("the table");
-    let chosen = Candidate {
-        on_shares: false,
-        by_family: true,
-        back: 0.10,
+    let all = seventh::elections(&text).expect("the table");
+    let chosen = seventh::Level {
+        half: 10.0,
+        standing: true,
+    };
+    let of = |c: &panel::Case, leave: &str| {
+        seventh::or_last(&chosen.at(&all, c.year, [&c.country, leave]), c)
     };
     let third = config();
     let mut new = config();
     let t = new.voters.as_mut().unwrap().coupling.as_mut().unwrap();
-    let (m, ..) = sixth::fit(chosen, &t.model.form, fourth.rule.spread, &cases);
+    let (form, spread) = (seventh::form(0.10), fourth.rule.spread);
+    let (m, ..) = sixth::fit_with(form, &t.model.form, spread, &cases, Some(&of));
     (t.model.volatility, t.model.effects) = (m.causes.volatility, m.causes.effects);
     // The states keep the deviation of the frozen rule.
     t.rule = entry::Rule {
         states_deviation: t.rule.states_deviation,
         ..m.rule
     };
-    t.candidate = Some(m.causes);
+    t.candidate = Some(seventh::Moving::new(m.causes, chosen, &all, "AUT"));
     let outside = Choice::Outside {
         name: "Klares Wasser".into(),
     };
     for (name, cfg, party, falls) in [
         ("third-outside", &third, &outside, false),
         ("third-outside-falls", &third, &outside, true),
-        ("sixth", &new, &Choice::Government, false),
-        ("sixth-outside", &new, &outside, false),
-        ("sixth-outside-falls", &new, &outside, true),
+        ("seventh", &new, &Choice::Government, false),
+        ("seventh-outside", &new, &outside, false),
+        ("seventh-outside-falls", &new, &outside, true),
     ] {
         let mut out =
             String::from("seed,quarter,soc,chr,nat,eco,lib,com,other,own,role,head,partners\n");
