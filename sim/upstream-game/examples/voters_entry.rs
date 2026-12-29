@@ -15,6 +15,7 @@ use upstream_game::data::Config;
 use upstream_game::economy2::estimate::quantile;
 use upstream_game::rng;
 use upstream_game::voters::entry::{self, Camp, Chances, Free, Rule};
+use upstream_game::voters::fifth::{self, Back, Fifth};
 use upstream_game::voters::fourth::{self, Extra, Fourth};
 use upstream_game::voters::model::{CAMPS, JUDGED, N, Shares};
 use upstream_game::voters::panel::{self, Case, Form, Frozen, SIX, Spread};
@@ -36,7 +37,8 @@ fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [common, folder, what] = args.as_slice() else {
         return Err(
-            "voters_entry <common> <panel> choose|spent|states|test|refit|fourth|next".into(),
+            "voters_entry <common> <panel> choose|spent|states|test|refit|fourth|next|long|fifth"
+                .into(),
         );
     };
     let common = Path::new(common);
@@ -95,6 +97,25 @@ fn main() -> Result<(), Failure> {
                 c.year > CUT
             });
         }
+        "fifth" => fifth_round(&m.form, &table("test.csv")?),
+        "long" => {
+            let cases = table("test.csv")?;
+            let text = std::fs::read_to_string(common.join("voters_fourth.toml"))?;
+            let fourth: Fourth = toml::from_str(&text)?;
+            // The third model in the frame of the fourth round: the same form without additions.
+            let mut effects = [0.0; fourth::ALL];
+            effects[..m.effects.len()].copy_from_slice(&m.effects);
+            let third = Fourth {
+                volatility: m.volatility,
+                effects,
+                form: m.form,
+                extra: fourth::Extra::default(),
+                rule: rule()?,
+            };
+            for (name, m) in [("third", &third), ("fourth", &fourth)] {
+                all_countries(name, m, &cases);
+            }
+        }
         "states" => states(&m, &rule()?, &austria()?),
         "refit" => {
             let mut cases = table("choice.csv")?;
@@ -102,7 +123,7 @@ fn main() -> Result<(), Failure> {
             cases.extend(table("austria.csv")?);
             refit(&m, &rule()?, &austria()?, &cases)?;
         }
-        _ => return Err("choose|spent|states|test|refit|fourth|next".into()),
+        _ => return Err("choose|spent|states|test|refit|fourth|next|long|fifth".into()),
     }
     Ok(())
 }
@@ -179,6 +200,113 @@ fn fourth(form: &Form, cases: &[Case]) {
         rule,
     };
     long_runs(&m, cases);
+}
+
+/// Bands of K6 (section 22.1), percent.
+const BAND: [[f64; 2]; SIX] = [
+    [24.7, 33.9],
+    [30.5, 42.4],
+    [3.0, 8.2],
+    [1.5, 3.6],
+    [8.1, 18.2],
+    [3.7, 9.5],
+];
+
+/// K6 of section 22.1: mean shares of the camps over the elections 20 to 38 in a row, all countries.
+fn k6(name: &str, model: &dyn Fn(&Case) -> Shares, r: &Rule, usual: f64, cases: &[Case]) -> bool {
+    let runs: Vec<Shares> = (20..=38)
+        .map(|k| fourth::long_by(model, r, usual, cases, k, 200))
+        .collect();
+    let mean =
+        |i: usize, r: &[Shares]| 100.0 * r.iter().map(|x| x[i]).sum::<f64>() / r.len() as f64;
+    println!("\nK6 {name}: mean share, first and last of the elections 20 to 38, band");
+    let mut passed = true;
+    for (i, [low, high]) in BAND.into_iter().enumerate() {
+        let x = mean(i, &runs);
+        let fine = (low..=high).contains(&x);
+        passed &= fine;
+        println!(
+            "  {}: {x:.1}, {:.1}, {:.1}, {low:.1} to {high:.1}{}",
+            CAMPS[i],
+            mean(i, &runs[..1]),
+            mean(i, &runs[runs.len() - 1..]),
+            if fine { "" } else { ", outside" }
+        );
+    }
+    println!("K6 {name}: {}", if passed { "PASSED" } else { "FAILED" });
+    passed
+}
+
+fn all_countries(name: &str, m: &Fourth, cases: &[Case]) {
+    let model = |c: &Case| fourth::predict(&m.form, &m.extra, &m.effects, m.volatility, c);
+    k6(name, &model, &m.rule, m.volatility, cases);
+}
+
+/// Candidates of the fifth round (section 23), K6 as a constraint, and K6 across the two halves of the countries.
+fn fifth_round(form: &Form, cases: &[Case]) {
+    let last: Vec<Shares> = cases.iter().map(|c| c.last).collect();
+    let naive = panel::mean_error(&last, cases);
+    let start = Rule {
+        centred: true,
+        ..Rule::default()
+    };
+    let mut table = Vec::new();
+    let fixed = [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30].map(Back::Fixed);
+    for back in fixed.into_iter().chain([Back::Fitted]) {
+        println!("\n==== {back:?}");
+        let p = fifth::left_out(form, back, cases);
+        let error = panel::mean_error(&p, cases);
+        let all: Vec<&Case> = cases.iter().collect();
+        let m = Fifth::fit(form, back, &all);
+        let r = choose(p, m.volatility, start, cases);
+        println!("{m:?}\n{r:?}");
+        let passed = k6(
+            &format!("{back:?}"),
+            &|c| m.predict(form, c),
+            &r,
+            m.volatility,
+            cases,
+        );
+        table.push((back, error, m.back, passed));
+
+        // Reported: the levels, the effects and the rule of one half of the countries on the other.
+        let names = countries(cases);
+        for half in 0..2 {
+            let mine = |c: &Case| names.iter().position(|n| *n == c.country).unwrap() % 2 == half;
+            let (test, fit): (Vec<Case>, Vec<Case>) = cases.iter().cloned().partition(mine);
+            let of: Vec<&Case> = fit.iter().collect();
+            let m = Fifth::fit(form, back, &of);
+            let free = Free::default();
+            let h = Rule {
+                decade: r.decade,
+                young: r.young,
+                threshold: r.threshold,
+                spread: r.spread,
+                ..entry::fit(&start, free, m.volatility, &of)
+            };
+            k6(
+                &format!("{back:?}, half {half} by the other"),
+                &|c| m.predict(form, c),
+                &h,
+                m.volatility,
+                &test,
+            );
+        }
+    }
+    println!("\nlast result {naive:.4}, allowance {:.4}", 0.003 * naive);
+    let limit = table[0].1 + 0.003 * naive;
+    for (back, error, b, passed) in table {
+        println!(
+            "{back:?}: b {b:.3}, error {error:.4} ({:.4} of the last result), K6 {}, {}",
+            error / naive,
+            if passed { "passed" } else { "failed" },
+            if passed && error <= limit {
+                "allowed"
+            } else {
+                "not allowed"
+            }
+        );
+    }
 }
 
 /// K5 of section 15.9.

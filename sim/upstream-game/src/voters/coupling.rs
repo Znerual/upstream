@@ -209,6 +209,12 @@ impl State {
     }
 }
 
+/// Causes of a national result, in the order of [`Held::causes`]: wear of office, economy, families abroad, return to the usual level,
+/// water policy and campaign, chance with what the model does not know.
+pub const CAUSES: usize = 6;
+const WATER: usize = 4;
+const CHANCE: usize = 5;
+
 /// An election of the campaign.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Held {
@@ -228,6 +234,10 @@ pub struct Held {
     pub out_of_office: bool,
     /// The list that leads the government after it (nation: the task of forming one).
     pub head: usize,
+    /// Parts of the change from `before` to `result` by [`CAUSES`], shares of all votes: they add up to it for every list. Empty for a
+    /// state and in saves from before 2026-12-28.
+    #[serde(default)]
+    pub causes: Vec<Votes>,
 }
 
 /// Elections of a season (`TurnResult::elections`).
@@ -400,6 +410,50 @@ fn cleared(drawn: &[f64]) -> Shares {
     p
 }
 
+/// Why a national result differs from the last one ([`CAUSES`]). `water` is the part of the player's list `party` by [`Drawn::water`],
+/// `last` the share of the own list before, `office` its wear of office.
+#[allow(clippy::too_many_arguments)]
+fn causes(
+    m: &Frozen,
+    c: &Case,
+    push: Push,
+    party: usize,
+    water: f64,
+    last: f64,
+    office: f64,
+    result: &Votes,
+) -> [Votes; CAUSES] {
+    let [pull, office_wear, economy, tide, ..] =
+        panel::effects(&m.form, &m.effects, m.volatility, c);
+    let mut policy = [0.0; N];
+    if party < N {
+        policy[party] += push.own;
+    }
+    if let Some((i, x)) = push.other.filter(|o| o.0 < N) {
+        policy[i] += x;
+    }
+    let mut x = [[0.0; N]; model::CAUSES];
+    for (row, effect) in x.iter_mut().zip([office_wear, economy, tide, pull, policy]) {
+        *row = effect;
+    }
+    let parts = model::parts(&c.last, &x);
+    let mut out: [Votes; CAUSES] = std::array::from_fn(|k| {
+        if k == CHANCE {
+            [0.0; LISTS]
+        } else {
+            votes(&parts[k], 0.0).map(|v| v * (1.0 - last))
+        }
+    });
+    out[0][OWN] = last * (office.exp() - 1.0);
+    out[WATER][party] = water;
+    let before = votes(&c.last, last);
+    for i in 0..LISTS {
+        let known: f64 = out.iter().map(|row| row[i]).sum();
+        out[CHANCE][i] = result[i] - before[i] - known;
+    }
+    out
+}
+
 /// The result of one draw of the national election.
 struct Drawn {
     votes: Votes,
@@ -408,6 +462,7 @@ struct Drawn {
     camps: Shares,
     own: f64,
     water: f64,
+    causes: [Votes; CAUSES],
 }
 
 /// The model with the tables that hold the elections of the game.
@@ -564,12 +619,15 @@ impl Engine<'_> {
             share
         };
         let without = mine * (-water).exp();
+        let water = mine - without / (1.0 - mine + without);
+        let result = votes(&camps, share);
         Drawn {
-            votes: votes(&camps, share),
-            expected: votes(&p, last * (water + office).exp()),
+            causes: causes(m, &c, push, s.party, water, last, office, &result),
+            votes: result,
+            expected: votes(&p, last * (push.own + office).exp()),
             camps,
             own: share,
-            water: 100.0 * (mine - without / (1.0 - mine + without)),
+            water: 100.0 * water,
         }
     }
 
@@ -660,6 +718,7 @@ impl Engine<'_> {
             water: 0.0,
             out_of_office: false,
             head,
+            causes: Vec::new(),
         }
     }
 }
@@ -959,6 +1018,7 @@ pub fn national(
         water: r.water,
         out_of_office: push.other.is_some(),
         head,
+        causes: r.causes.to_vec(),
     };
     report.held.push(held.clone());
     s.held.push(held);

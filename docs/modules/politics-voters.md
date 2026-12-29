@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested**), elections of the game by the model (16) and the player's party (17), **both built and off**. **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested, fails K6**), fifth round (23: **nothing frozen**), elections of the game by the model (16) and the player's party (17). **Off by default; by decision of the owner of 2026-12-28 until a model passes the long-run criterion K6** (sections 21 and 22). **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -393,7 +393,7 @@ Decided on 2026-12-27: real politicians by name (owner); how (coordinator), bind
 3. **Events that the simulation invents** (a scandal, a defection, a split, a quote, a resignation in disgrace) are **never** attached to a named living person. They use a role ("a deputy of the party", "a regional leader") or an invented name that is marked as invented.
 4. **Persons are a table with sources, not code.**
 
-State: the table is `persons.csv` (party leaders and chancellors, 95 rows, each with a source) beside `president.csv`. The game shows names only with the switch of section 16 on. A named person appears as party leader (start of a game), chancellor (accessor) or winner of a presidential election, and only while the game continues the record.
+State: the table is `persons.csv` (party leaders and chancellors, 95 rows, each with a source) beside `president.csv`. The game shows names only with the switch of section 16 on. A named person appears as party leader (start of a game), chancellor (accessor) or winner of a presidential election, and only while the game continues the record. Since 2026-12-28 the game uses less than rule 2 allows for the President: a term carries a name only if the record has that same term, so neither a second term that the game invents nor any term after 2022 names a person. Until then a sitting President who won again kept the name.
 
 **How it is enforced** (`voters/persons.rs`, `coupling_tests.rs`, test `an_invented_event_never_names_a_person`): the sentences of invented events stand in one table (`INVENTED`). They are filled through the type `Part`, which has a variant for a number and one for the name of a party and none for a person. The test fails if a sentence has a placeholder outside the allowed list, or if a name of the persons tables stands in the texts of the news, the camps, the interest groups or the laws. The name of a new party is refused if it contains the family name of a person of the tables as a word ("a real person has this name"). Limits: the test sees these tables only, so a new sentence about an invented event has to be written into `INVENTED`, and a `Part::Party` filled with a person in new code would not be noticed. Names outside the tables are not known to the game.
 
@@ -686,7 +686,7 @@ eco and com still end above the record, within the allowance. Whether the KPÖ i
 4. `cargo run --release -p upstream-game --example voters_entry -- regions/common data/politics/panel next | tee data/logs/voters-next-test.log`. It takes only the elections that are not in `test.csv` by country and date, and prints K1 to K4. With fewer than 20 elections, 15 countries or 80 values it prints only these numbers and stops, so nothing is spent.
 5. A pass allows the switch only after `coupling.rs` reads `voters_fourth.toml` and the campaigns are measured again.
 
-## 16. Elections of the game by the model (built 2026-12-27, off)
+## 16. Elections of the game by the model (built 2026-12-27, behind a switch that is off)
 
 Switch: `[coupling] elections` in `regions/<region>/voters.toml`. Rules: `regions/common/voters_coupling.toml`. Code: `voters/coupling.rs`, `voters/president.rs`, `politics/formation.rs`. State: `CountryState::elections`, absent when off. Report: `TurnResult::elections`.
 
@@ -725,7 +725,7 @@ There is no open estimate for water policy in a national vote. The upper bound i
 
 | Decision | Reason |
 |---|---|
-| Off by default | the protocol of section 15 asks for the test first |
+| Off by default | the protocol of section 15 asks for a passed test, the decision of section 21 also for K6 |
 | The effect of water is far smaller than in today's draw | realism before scores: today approval alone decides whether the player stays |
 | A draw that moves more than 45 percent of the votes is drawn again | no election of the record moved more; the heavy tail of the fitted chance has no end |
 | The deviation stops growing in 2023 | the growth was fitted to 2023; carried on to 2100 it gives nonsense |
@@ -736,7 +736,7 @@ There is no open estimate for water policy in a national vote. The upper bound i
 
 ### 16.2 Limits
 
-- The model is not tested in this form (section 15.4), and a campaign to 2100 leaves every record.
+- The model failed one of the four criteria of its test (section 15.7), and a campaign to 2100 leaves every record.
 - Camps contain their offshoots, so a party of the game can stand for two lists of the record.
 - Small camps drift upwards in long runs: the communists reach 9 to 10 percent (median) in runs of a century from 1961, against 0.5 percent in reality. The cause is the form of the frozen chance (section 19).
 - The positions of one time stand for all years. The mayors by party are known from a search result only; the shares of the environmental group are set.
@@ -886,3 +886,217 @@ A disaster under another government (unrest, Day Zero, a long epidemic) does not
 `politics/office.rs` (who administers, portfolio, vote, campaign, change of office, fall of a government; state in `voters::coupling::State::office`, absent in older saves), `actions/government.rs` (refusal of orders, works of the government, view, texts, stories), rules `[campaign]`, `[motion]` and `[government]` in `regions/common/voters_coupling.toml`. All orders of the administration pass `Campaign::need_office`. Without `CountryState::elections` every function returns what held before. Shots 78 to 82 of `frontend/tools/design_shots.sh`.
 
 Limits: the government builds no river restoration, signs no new treaties and changes no enforcement; its works do not differ between parties except by the weight of the rivers; the petition of the people has no threshold of signatures; a government falls by a disaster only, or by the rules for coalitions of the player.
+
+## 21. The switch stays off until a model passes K6 (decisions of the owner, 2026-12-28)
+
+**The test result is unchanged: not passed.** On 25 elections of 20 countries that no table of the project had contained, the model frozen at `4ce32ecd` missed K1 (error 0.9709 of the better naive rule, at most 0.97 allowed, so by 0.0009) and passed K2 (81.5 percent of the results in the 80 percent range), K3 (3 entries, 3.5 expected) and K4 (6 exits, 3.6 expected). See section 15.7.
+
+**Two decisions on the same day.** First the owner decided to switch the coupling on all the same, because ranges, entries and exits matter for play and those held. Six campaigns with the switch on then showed a drift over the decades: after 2075 the camp eco lay above the 90 percent quantile of the record in 60 percent of the elections, com above the 75 percent quantile in 57 percent, and chr far below its usual level (section 22). As accuracy of the simulation comes before play, the owner then decided: **off by default until a model passes K6.** No criterion was changed.
+
+| Question | Answer |
+|---|---|
+| Which model holds the elections when the switch is on | the one that was tested: `voters_panel.toml` and `voters_entry.toml` as frozen at `4ce32ecd` |
+| What of the fourth round (section 15.10) | `voters_fourth.toml` is untested and still read by no part of the game. K1 to K5 stay its bar, 0.97 included |
+| What the player reads with the switch on | the window Politics says that the ranges held on 25 unseen elections, that the forecast was not better than a simple rule by the margin asked for, that the model failed its test, and that small parties grow too large over many decades. With the switch off none of it appears |
+| Why an election went as it did | the window Politics splits the last national result by party into office, economy, families abroad, return to the usual level, water policy and chance (`Held::causes`). The parts add up to the change. The news of the day are not a cause in the model: they are part of chance, and the window says so |
+| What the news report with the switch on | which party forms the government (`election_held`), without a person |
+| How offices are filled after the record | by party: heads of government after the first national election of a campaign, party leaders after the start and Presidents of a term that the record does not have carry no name |
+| Which runs | with the switch on: new campaigns and scenarios with elections. "Simple elections", the sandbox, free play and `UPSTREAM_DEV_KEEP_OFFICE` work as before |
+| A save of a run begun with the coupling off | keeps the single draw and the camps without real names to its end, whatever the switch says now. The save decides (`CountryState::elections` is absent), not the table |
+| A save of a run begun with it on | goes on with the model, also if the switch is off later |
+
+**Known limits.** The forecast knows little more than the last result. Small camps drift upwards in long campaigns (section 19). A new party of a family that already stands cannot be told from it: the camp holds both, so a change like that of Hungary in 2026, where a new party beat the governing one of its own family, cannot happen in the game except through the party of the player.
+
+## 22. Long runs of the frozen model against the record (2026-12-28)
+
+Priority of the owner: accuracy of the simulation comes first, play second. A camp that drifts out of the record in a long campaign is therefore a defect of the model. No frozen value is changed here; this section measures the drift and fixes a criterion for the next freeze.
+
+### 22.1 Protocol for the next freeze: criteria on long runs
+
+Written after the six campaigns with the frozen third model had been seen and before any long run of the fourth model was compared with these limits. The statistic was chosen by its power on the record alone.
+
+**Record.** `test.csv` (hash `5a6becbfcbc39616`): 688 elections of 37 countries, 1945 to 2026, all with equal weight.
+
+**K6, all countries, judged.** From the last result of every country 38 elections in a row (about 150 years), 200 draws each, the largest camp governing alone, no change of the economy or abroad, as in K5. Statistic: the mean share of each of the six camps over the elections 20 to 38. It must lie in the band below for **every** camp. The band is the mean of the record with the quantiles 0.42 and 99.58 percent of 2,000 samples of whole countries, so the chance of a false alarm is at most 5 percent over the six camps.
+
+| | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|
+| Mean of the record, percent | 29.3 | 36.5 | 5.2 | 2.5 | 12.5 | 6.4 |
+| Band | 24.7 to 33.9 | 30.5 to 42.4 | 3.0 to 8.2 | 1.5 to 3.6 | 8.1 to 18.2 | 3.7 to 9.5 |
+| Power: odds of the camp halved | 1.00 | 1.00 | 0.24 | 0.55 | 0.40 | 0.42 |
+| Power: odds times 1.5 | 0.98 | 0.87 | 0.40 | 0.60 | 0.44 | 0.41 |
+| Power: odds doubled | 1.00 | 1.00 | 0.91 | 0.99 | 0.93 | 0.95 |
+
+So K6 finds a camp that doubles, and misses a small camp that grows by half more often than not. The record of 37 countries allows no sharper test: the Kolmogorov distance of the two distributions finds a doubled camp com in 59 percent of the samples, the share of elections above the 75 percent quantile a doubled camp eco in 20 percent.
+
+**K7, Austria in the engine of the game, judged.** 300 seeds from 1950 to 2100. The mean share of each camp from 2025 on must lie between the 5 and the 95 percent quantile of the means of the countries of the record since 2000. One country may differ from the mean of all, so this band is wide and its power is low; it finds only gross drift.
+
+**Reported beside them:** the share of elections above the 50, 75 and 90 percent quantiles of the record by camp and quarter century.
+
+**Limit of both.** They ask whether the future of the model looks like the record of 1945 to 2026. The record has trends of its own (soc and chr fall, nat and eco rise), and a future that goes on with them would leave the band for good reasons. A failure is a reason to look, and a new form may not be tuned until it passes K6 and then be judged by K6 alone: K1 to K5 stay.
+
+### 22.2 Results: both models fail K6, both pass K7
+
+The limits of section 22.1 were not altered. `voters_entry long` for K6, the report test `report_every_election_of_long_runs` (300 seeds from 1950, the engine of the game) for K7.
+
+| Mean share, percent | soc | chr | nat | eco | lib | com | Result |
+|---|---|---|---|---|---|---|---|
+| K6 band | 24.7 to 33.9 | 30.5 to 42.4 | 3.0 to 8.2 | 1.5 to 3.6 | 8.1 to 18.2 | 3.7 to 9.5 | |
+| K6 third model | **17.3** | **19.0** | **11.9** | **9.6** | 13.2 | **11.1** | **failed** |
+| K6 fourth model | **22.2** | **28.5** | **10.8** | **6.1** | 13.2 | 8.6 | **failed** |
+| K7 band | 11.4 to 38.2 | 9.5 to 57.6 | 0.0 to 18.7 | 0.1 to 11.7 | 0.3 to 32.9 | 0.0 to 18.1 | |
+| K7 third model, Austria 2025 to 2100 | 24.3 | 26.7 | 14.7 | 6.2 | 6.9 | 12.0 | passed |
+| K7 fourth model, Austria 2025 to 2100 | 33.9 | 37.0 | 13.1 | 3.3 | 5.8 | 6.5 | passed |
+
+K7 says little: its band is wide, as section 22.1 states.
+
+**Share of elections above the 75 and the 90 percent quantile of the record** (25 and 10 percent expected), Austria, 300 seeds, by quarter century:
+
+| | | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|---|
+| Third model | 1950 to 1974 | 35, 9 | 27, 4 | 80, 24 | 2, 1 | 1, 0 | 16, 2 |
+| | 1975 to 1999 | 34, 11 | 15, 3 | 64, 32 | 15, 7 | 3, 0 | 33, 8 |
+| | 2000 to 2024 | 21, 7 | 10, 3 | 67, 40 | 32, 18 | 4, 1 | 42, 16 |
+| | 2025 to 2049 | 17, 6 | 7, 2 | 67, 41 | 36, 23 | 8, 2 | 49, 23 |
+| | 2050 to 2074 | 14, 5 | 7, 2 | 67, 40 | 43, 29 | 8, 2 | 52, 27 |
+| | 2075 to 2100 | 9, 3 | 6, 1 | 66, 41 | 46, 31 | 10, 3 | 52, 27 |
+| Fourth model | 1950 to 1974 | 43, 11 | 31, 5 | 74, 25 | 2, 0 | 1, 0 | 11, 1 |
+| | 1975 to 1999 | 50, 22 | 26, 4 | 59, 28 | 8, 3 | 2, 1 | 19, 6 |
+| | 2000 to 2024 | 42, 20 | 27, 8 | 58, 34 | 15, 8 | 5, 2 | 21, 8 |
+| | 2025 to 2049 | 40, 22 | 26, 10 | 53, 34 | 20, 12 | 8, 3 | 25, 12 |
+| | 2050 to 2074 | 39, 22 | 28, 11 | 49, 33 | 21, 14 | 9, 3 | 26, 12 |
+| | 2075 to 2100 | 38, 21 | 27, 10 | 49, 33 | 24, 16 | 11, 4 | 25, 11 |
+
+- The drift of the third model is real: com and eco rise and soc and chr fall in every quarter century.
+- **The fourth model removes the drift of com and chr in Austria and nearly that of eco.** nat stays high in both, but the record of Austria itself has a strong third camp from the start.
+- The six campaigns had shown eco above the 90 percent quantile in 60 percent of the late elections. 300 seeds give 31 percent: the direction was right, the size came from six runs.
+
+### 22.3 Why the camps drift
+
+Austria, mean share from 2075 on, percent, one cause taken out at a time:
+
+| | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|
+| Third model | 22.4 | 25.8 | 14.7 | 6.9 | 7.6 | 12.3 |
+| chance with its mean kept | 35.3 | 38.9 | 11.8 | 4.0 | 3.7 | 6.0 |
+| no wear of office | 24.8 | 27.0 | 13.9 | 6.7 | 8.1 | 11.4 |
+| families abroad stand still after the record | 22.3 | 25.5 | 15.1 | 7.2 | 7.6 | 11.8 |
+| no entries | 29.8 | 33.6 | 14.8 | 0.0 | 0.0 | 9.3 |
+| no exits | 20.6 | 23.9 | 14.8 | 7.9 | 9.9 | 13.5 |
+| no pull to the own mean | 17.5 | 19.4 | 15.4 | 10.2 | 11.1 | 13.5 |
+| Fourth model | 33.2 | 36.7 | 13.0 | 3.8 | 6.6 | 6.4 |
+| no pull to the own mean | 23.6 | 28.5 | 17.3 | 7.7 | 9.8 | 12.1 |
+
+1. **The main cause is the form of the chance**, which keeps the median of a share and so raises its mean (section 19). With its mean kept, the third model ends almost where the fourth does.
+2. **The pull is what holds the camps**, and it is weak: 15 to 16 percent of the distance at an election, and only to the camp's own mean, which wanders with the camp.
+3. Entries feed eco and lib, which start at zero in Austria. Wear of office adds little. The random walk of the families abroad after the record adds next to nothing, against what was expected.
+4. No term in the model is a trend of time that runs on for 150 years, except the deviation, which grows by 9 percent per decade.
+
+**A pull that both models lack.** In the record the change of a standing camp follows the distance to its own mean with 0.08 and, beside it, the distance to the usual level of its family in all countries with 0.09 (5 to 95 percent of samples of countries: 0.07 to 0.12). Least squares on `test.csv`, made after the results above.
+
+### 22.4 A weakness of K6, found after the measurement
+
+The mean of the last result of the 37 countries is soc 20.9, chr 29.7, nat 14.4, eco 5.3, lib 13.6, com 6.0. **Four of the six lie outside the band of K6 already.** The band is the mean of 1945 to 2026, while the runs start from today. A model in which nothing drifts would fail K6; a model passes only if the camps return to the level of the whole period. Against today's results the fourth model moves by +1.3, -1.2, -3.6, +0.8, -0.4 and +2.6 points, the third by -3.6, -10.7, -2.5, +4.3, -0.4 and +5.1.
+
+K6 was fixed before the measurement and stays as it is. Whether the future should look like the whole record or like today is a question about the world and not about the model, so it is put to the owner. A band around the last results would be the other choice; it is not adopted here, because it was thought of with the results in view.
+
+### 22.5 Time out of government against the record
+
+Record: `view_cabinet.csv` of ParlGov 2024, June 1945 to June 2023, parties with a mean of 25 to 50 percent of the votes; CDU, the British Conservatives and Fidesz are joined with the entries of their alliances. Game: 300 seeds from 1950, windows of 75 years in which the camp has such a mean, so that length and strength are alike. In the rows "by the rules" the player leads a small new party, and both large camps form governments by the rules of the game. In the row "player" the player holds the camp chr and answers no offer, as the passive strategy does, so the camp never joins a government.
+
+| | Parties or windows | Share of time out of government: quartiles, median, 90 percent quantile | Finished spells, years: quartiles, median, 90 percent quantile |
+|---|---|---|---|
+| Record, all countries | 49 | 32, **44**, 57, 66 % | 2.6, **4.3**, 8.0, 12.0 |
+| Record, Austria (SPÖ, ÖVP) | 2 | 21 and 22 % | 0.6, 4.0, 6.9, 16.8 (all four) |
+| Third model by the rules, chr | 405 | 14, **29**, 45, 57 % | 4.0, **5.0**, 12.0, 20.0 |
+| Third model by the rules, soc | 342 | 22, **36**, 52, 66 % | 4.0, **8.0**, 12.0, 20.0 |
+| Fourth model by the rules, chr | 475 | 18, **34**, 50, 64 % | 4.0, **5.0**, 10.0, 20.0 |
+| Fourth model by the rules, soc | 443 | 24, **42**, 57, 72 % | 4.0, **8.0**, 13.0, 20.0 |
+| Third model, player, chr | 463 | 31, **46**, 61, 72 % | 4.0, **5.0**, 12.0, 20.0 |
+
+- **By the rules of the game a large party is out of government for a realistic share of the time**: 29 to 42 percent, between Austria (21 and 22) and the median of all countries (44).
+- **A player who refuses every offer** is out for 46 percent of the time. That is the median of the record, but it comes from the refusal and not from the voters.
+- **Single spells are too long.** The game has no change of government between elections, so hardly a spell is shorter than a term, and one in four lasts longer than 10 to 13 years, against 8 in the record.
+- **SPÖ and ÖVP govern together too seldom**: after 22 to 25 percent of the elections, in the record after 12 of the 22 from 1949 to 2019.
+- The 18 campaigns with the switch on have 84 to 468 of 603 seasons in opposition, median 335 (55 percent). The 360 seasons (60 percent) of one of them lie above the upper quartile of the record and below its 90 percent quantile; the 468 seasons (78 percent), a passive run, lie above that quantile. The scripted runs, which accept offers, have a median of 333. These runs span 150 years, in which the camp also falls below 25 percent, and they share three seeds, so the 300 seeds count for more.
+
+### 22.6 The switch on against off
+
+References of `modes.md`, 18 campaigns to 2100 each (`campaign_cache.sh set references`, tables with the switch on and off, the same program). **Off equals the current references in every value**, so no reference and no target of a scenario changes.
+
+| Seeds 1, 2, 3 | Elections lost, off | on | Seasons in opposition, off | on | Points to 2100, off | on |
+|---|---|---|---|---|---|---|
+| Austria, passive | 3, 3, 3 | 26, 19, 14 | 48, 52, 56 | 468, 352, 256 | 50.3, 50.3, 50.4 | 52.3, 51.3, 51.0 |
+| Austria, scripted | 10, 10, 7 | 27, 12, 21 | 72, 72, 36 | 336, 152, 352 | 57.4, 57.8, 58.2 | 55.9, 54.9, 55.3 |
+| Greimpersdorf, passive | 1, 2, 1 | 22, 13, 13 | 16, 36, 20 | 404, 252, 240 | 63.0, 63.0, 63.0 | 66.8, 66.4, 65.8 |
+| Greimpersdorf, scripted | 3, 5, 1 | 26, 8, 19 | 0, 40, 20 | 360, 140, 333 | 73.7, 74.1, 72.6 | 71.7, 72.9, 71.7 |
+| Opponitz, passive | 1, 2, 1 | 21, 18, 13 | 16, 36, 20 | 384, 336, 240 | 68.7, 68.8, 68.8 | 69.8, 70.0, 69.1 |
+| Opponitz, scripted | 4, 5, 2 | 26, 5, 12 | 0, 40, 20 | 376, 84, 132 | 78.4, 78.5, 78.1 | 75.9, 78.3, 78.0 |
+
+**The gap between passive and scripted play shrinks** to 2100 from 7.5 to 3.8 points on Austria, from 10.5 to 5.8 on Greimpersdorf and from 9.6 to 7.8 on Opponitz. A government without the player builds and passes laws, which lifts the passive run, and the script loses the office for half of the time, which lowers the other.
+
+**Proposals, second to accuracy and not built.** None of them touches the voter model:
+
+1. **Water in the states.** The state elections are simulated already. Where the party of the player governs a state, the player could run works and permits there. That is how water is governed in Austria, so it adds accuracy as well.
+2. **Motions that build up.** A motion that failed could come back with evidence from stations and floods, so that measuring in opposition pays.
+3. **Control.** Questions in parliament and reports of the court of audit could show the works and the debt of the government and speed up enforcement.
+4. **A record of what the player caused.** The debrief could show points in office and out of it, and the laws of the government that came from a motion of the player.
+5. **Governments that fall between elections**, by rates from the record. It shortens the spells of section 22.5 and is a matter of accuracy first.
+
+## 23. Fifth round: protocol (2026-12-29, committed before any fit)
+
+**Aim.** A model that passes K6 and is not worse at the next election than the fourth.
+
+**Fitting set.** `test.csv` (hash `5a6becbfcbc39616`), as in section 15.9. All of it is spent. Section 22.3 was in view when the candidates were chosen, so no number on this set is evidence for them.
+
+**Start:** the fourth model, chance with its mean kept. **New term:** a pull of a standing camp to the usual level of its family, `b (level - last)` in points, beside the pull to its own mean. The level is the mean share of the camp over all elections of the fitting countries at which it stood.
+
+**Candidates**, a closed list:
+
+| Candidate | `b` |
+|---|---|
+| F0 | 0 (the fourth model) |
+| F1 | fitted with the other effects, prior 0 with deviation 0.1 |
+| F2 | fixed at 0.05, 0.10, 0.15, 0.20, 0.25 or 0.30, the other effects fitted |
+
+**K6 is a constraint of the fit.** The entry and exit rule and the range are fitted again for each candidate as in section 15. Among the candidates that pass K6 the one with the smallest error with each country left out is taken. It is frozen only if that error is at most that of F0 plus 0.3 percent of the error of the last result. If no candidate passes K6 within that limit, nothing is frozen, and the result is reported.
+
+**What K6 then proves:** nothing more, since the choice uses it. Reported in its place: K6 for each half of the countries (by alphabet, every second one) with level and effects from the other half. K7 and the share above the quantiles are reported too.
+
+**Evidence:** K1 to K4 of section 15, unchanged, 0.97 included, **once**, on elections that no table of the project contains, judged with the first 20 elections of 15 countries and 80 values:
+
+1. The seven without a usable source so far: Romania 2024, Canada and Australia 2025, Cyprus, Malta, New Zealand and Spain 2026.
+2. Every election to the national parliament of the 37 countries after 2026-12-28, in the order of their dates. By the usual terms 13 or more are needed; the list below is by term, not looked up.
+
+| Expected by the usual term | Countries |
+|---|---|
+| 2027 | Estonia, Finland, Greece, Italy, Poland, Slovakia, Switzerland |
+| 2028 | Croatia, Iceland, Lithuania, Luxembourg, Romania, Türkiye, Australia |
+
+With the seven above these are 21 elections of 19 countries, so the test falls into 2028 unless parliaments are dissolved early. Poland, Slovakia and New Zealand need their elections of 2023 as last results; these are not in the table.
+
+The fourth model is not tested on them: it fails K6, so a pass could not switch it on, and two models on one test would be two tries. K1 is passed with a chance of about 60 percent by a model as good as the older ones (section 15.8); that is accepted.
+
+**The game reads nothing of this round** until a model has passed K1 to K4 on those elections and K6.
+
+### 23.1 Result of the fit (2026-12-29): no candidate passes K6, nothing is frozen
+
+`voters_entry fifth`, 614 elections, error with each country left out; allowed at most 0.0120 points more than F0.
+
+| `b` | Error, points | Share of the last result | soc | chr | nat | eco | lib | com | K6 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 (F0, fourth model) | 3.8271 | 0.957 | **22.2** | **28.5** | **10.8** | **6.1** | 13.2 | 8.6 | failed |
+| **0.05** | **3.8220** | 0.956 | 24.9 | 30.9 | **9.6** | **5.2** | 13.4 | 7.7 | failed |
+| 0.063 (F1, fitted) | 3.8284 | 0.958 | 25.4 | 31.2 | **9.5** | **5.0** | 13.6 | 7.5 | failed |
+| 0.10 | 3.8482 | 0.963 | 26.3 | 32.1 | **9.2** | **4.7** | 14.0 | 7.3 | failed |
+| 0.15 | 3.9060 | 0.977 | 27.1 | 33.1 | **9.1** | **4.4** | 14.4 | 7.1 | failed |
+| 0.20 | 3.9884 | 0.998 | 27.7 | 34.1 | **8.9** | **4.2** | 14.6 | 6.9 | failed |
+| 0.25 | 4.0906 | 1.023 | 28.1 | 35.0 | **8.8** | **4.1** | 14.7 | 6.8 | failed |
+| 0.30 | 4.2069 | 1.052 | 28.4 | 35.8 | **8.6** | **4.0** | 14.6 | 6.7 | failed |
+| Band of K6 | | | 24.7 to 33.9 | 30.5 to 42.4 | 3.0 to 8.2 | 1.5 to 3.6 | 8.1 to 18.2 | 3.7 to 9.5 | |
+
+- **The pull to the level of the family is worth having.** At 0.05 it brings soc and chr into the band, lowers com, ends the drift between the elections 20 and 38, and costs nothing at the next election. The gain there is small (0.005 points) and below the 0.3 percent that section 15.9 asked of a new term.
+- **nat and eco stay above the band at every strength.** They end at 8.6 to 9.6 and 4.0 to 5.2 percent, below today's 14.4 and 5.3. The band is the mean of 80 years, for most of which these families hardly existed. A stronger pull only makes the next election worse.
+- By the protocol nothing is frozen, no unseen election is spent, and the switch stays off.
+
+**What would decide it.** Within K6 as fixed, nat and eco can only come into the band if both families decline from today to the mean since 1945. That is a forecast for which no evidence was found, and to build it in only to pass would not be more accurate. The next step is therefore a decision of the owner on K6 (section 22.4): keep the band of the whole record, or judge the drift against the results of today. After it a sixth protocol, with `b` near 0.05, governments that fall between elections, and more frequent grand coalitions (section 22.5).

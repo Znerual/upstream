@@ -34,7 +34,8 @@ pub(crate) fn choice(party: &str, name: &str) -> Choice {
     }
 }
 
-/// Lists of an election by seats and votes: `id`, `name`, `share` and `before` (percent), `expected`, `seats`, `own`.
+/// Lists of an election by seats and votes: `id`, `name`, `share` and `before` (percent), `expected`, `seats`, `own`, `causes` (points by
+/// `coupling::CAUSES`; empty for a state).
 fn lists(v: &Voters, s: &State, h: &Held) -> Array<VarDictionary> {
     coupling::by_size(&h.result, &h.seats)
         .into_iter()
@@ -48,6 +49,8 @@ fn lists(v: &Voters, s: &State, h: &Held) -> Array<VarDictionary> {
             x.set("expected", 100.0 * h.expected[i]);
             x.set("seats", i64::from(h.seats[i]));
             x.set("own", i == s.party && h.area == 0);
+            let causes: PackedFloat64Array = h.causes.iter().map(|c| 100.0 * c[i]).collect();
+            x.set("causes", &causes);
             x
         })
         .collect()

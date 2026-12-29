@@ -2908,6 +2908,22 @@ msgid "Your election campaign moved {party} by {n} points. The water policy coun
 msgstr "Dein Wahlkampf hat {1} um {2} Prozentpunkte bewegt. Die Wasserpolitik zählte für die Partei, die die Wasserverwaltung führte. Das meiste an einem Ergebnis hat andere Ursachen: die Wirtschaft, die Abnützung im Amt, den Trend im Ausland und den Zufall."
 
 #: frontend/scripts/election_result.gd
+msgid "Why the votes moved"
+msgstr "Warum sich die Stimmen bewegt haben"
+
+#: frontend/scripts/election_result.gd
+msgid "In points of all votes. Office: who governs loses votes. Abroad: how the same party family does in other countries. Usual level: the way back to the long mean of the party. Chance: all that the model does not know, such as candidates, campaigns and the news of the day."
+msgstr "In Prozentpunkten aller Stimmen. Im Amt: Wer regiert, verliert Stimmen. Ausland: wie es derselben Parteienfamilie in anderen Ländern geht. Übliches Maß: der Weg zurück zum langen Mittel der Partei. Zufall: alles, was das Modell nicht kennt, etwa Kandidaten, Wahlkämpfe und die Nachrichten des Tages."
+
+#: frontend/scripts/election_result.gd
+msgid "Elections follow a voter model. On 25 elections it had never seen, its ranges held, and so did the number of parties that came and went. Its forecast was not better than a simple rule by the margin asked for. So it failed its test and is off by default. Over many decades it lets small parties grow too large."
+msgstr "Die Wahlen folgen einem Wählermodell. Bei 25 Wahlen, die es nie gesehen hatte, hielten seine Spannen, ebenso die Zahl der Parteien, die kamen und gingen. Seine Vorhersage war nicht um den verlangten Abstand besser als eine einfache Regel. Es hat seinen Test also nicht bestanden und ist im Normalfall ausgeschaltet. Über viele Jahrzehnte lässt es kleine Parteien zu groß werden."
+
+#: frontend/scripts/election_result.gd
+msgid "A party stands for its whole family with all offshoots. Except for a party of your own, no new party can overtake one of the same family."
+msgstr "Eine Partei steht für ihre ganze Familie mit allen Abspaltungen. Außer deiner eigenen kann keine neue Partei eine derselben Familie überholen."
+
+#: frontend/scripts/election_result.gd
 msgid "The next election"
 msgstr "Die nächste Wahl"
 
@@ -2944,8 +2960,32 @@ msgid "The next election is in {year}."
 msgstr "Die nächste Wahl ist {1}."
 
 #: frontend/scripts/election_result.gd
+msgid "How far to trust the elections"
+msgstr "Wie weit man den Wahlen trauen kann"
+
+#: frontend/scripts/election_result.gd
 msgid "This part of the model could not be judged: the record has only four second rounds."
 msgstr "Dieser Teil des Modells ließ sich nicht beurteilen: Die Aufzeichnung enthält nur vier Stichwahlen."
+
+#: frontend/scripts/election_result.gd
+msgid "In office"
+msgstr "Im Amt"
+
+#: frontend/scripts/election_result.gd
+msgid "Abroad"
+msgstr "Ausland"
+
+#: frontend/scripts/election_result.gd
+msgid "Usual level"
+msgstr "Übliches Maß"
+
+#: frontend/scripts/election_result.gd
+msgid "Water policy"
+msgstr "Wasserpolitik"
+
+#: frontend/scripts/election_result.gd
+msgid "Chance"
+msgstr "Zufall"
 
 #: frontend/scripts/energy.gd
 msgid "Power plants emitted %.2f Mt CO2"
@@ -5386,6 +5426,10 @@ msgstr "Zu den Gesetzen"
 #: frontend/scripts/news.gd
 msgid "To the food supply"
 msgstr "Zur Lebensmittelversorgung"
+
+#: frontend/scripts/news.gd
+msgid "To the politics window"
+msgstr "Zum Fenster Politik"
 
 #: frontend/scripts/news.gd
 msgid "What its industry lost"
