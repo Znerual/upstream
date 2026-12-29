@@ -390,7 +390,7 @@ impl LandCover {
         let mut total = Fluxes::default();
         let mut sealed = 0.0;
         let skip = self.skip_empty_tiles && !self.step_all.get(unit).copied().unwrap_or(false);
-        for k in 0..self.classes.len() {
+        for (k, factors) in factors.iter_mut().enumerate() {
             let share = self.shares[unit][k];
             if skip && share == 0.0 {
                 self.last_class_et[unit][k] = 0.0;
@@ -398,8 +398,8 @@ impl LandCover {
             }
             let class = &self.classes[k];
             self.set_tile_params(&mut params, base, class);
-            factors[k].take_drainage(&drainage);
-            factors[k].set_layers(&params);
+            factors.take_drainage(&drainage);
+            factors.set_layers(&params);
             let day = TileDay {
                 forcing: *forcing,
                 phenology,
@@ -418,7 +418,7 @@ impl LandCover {
             };
             let (f, sealed_mm) = tile::step_with_sealed(
                 &params,
-                &factors[k],
+                factors,
                 class,
                 &mut self.tiles[unit][k],
                 &day,
