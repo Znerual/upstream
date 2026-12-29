@@ -11,15 +11,15 @@ const Language := preload("res://scripts/language.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
 
-const SKILL := "The level matches the official bulletins of past winters on about 56 % of days. It does not predict single avalanches."
-## The blind test, beside the figure of the winters that were also used to find the faults of the law.
-const UNSEEN := "In a winter that was never used before, January to April 2024, the level was the same on about 55 % of the days of the regions, and only 24 of the 81 days at level 4 were found."
-## The second winter that was never used before, and the limit that it showed.
-const UNSEEN_LATER := "In the winter 2024/25, also never used before, the level was the same on about 58 % of the days of the regions, and 41 of the 87 days at level 4 were found. Level 3 or 4 came about twice as often as in the official bulletins, on 21.0 % of the days of the regions against 10.7 %. This is a known limit of the simulation."
-## The third, on which the display "2 to 3" had its only test (research, section 27).
-const UNSEEN_LAST := "In the winter 2025/26, also never used before, the level was the same on about 58 % of the days of the regions. Level 3 or 4 came on 23.7 % of them, against 25.0 % in the official bulletins, and only 158 of the 529 days at level 4 were found."
+const SKILL := "The level matches the official bulletins of past winters on about 62 % of days. It does not predict single avalanches."
+## How that figure was found, and the days at level 4.
+const UNSEEN := "That figure is from the winters 2021/22 to 2025/26. Each of them was judged by a law that was fitted without it. Of the 1,760 days at level 4 in the official bulletins 1,071 were found."
+## The unseen test of the law in Austria (research, section 38), and the limit that it showed.
+const UNSEEN_LATER := "From 1 November to 22 December 2026, on days that were never used before, the level was the same on about 62 % of the days of the regions. Level 3 or 4 came on 37.8 % of them, against 33.3 % in the official bulletins, and only 27 of the 106 days at level 4 were found."
+## The unseen test in Norway (the same section).
+const UNSEEN_LAST := "The same law was compared with the bulletins of Norway in six winters that were never used before. The level was the same on about 62 % of the days of the regions there."
 ## A level 2 or 3 near the limit between them (`avalanche_between`). The figures say which of the two came more often in the bulletins.
-const BETWEEN := "2 to 3 stands where the simulation lies close to the limit between the levels 2 and 3 and cannot tell them apart well. In the winter 2025/26 the official bulletins had level 2 on 54 % of these days, level 3 on 32 % and another level on 14 %. The days without this mark can be wrong as well."
+const BETWEEN := "2 to 3 stands where the simulation lies close to the limit between the levels 2 and 3 and cannot tell them apart well. In the winters 2021/22 to 2025/26 the official bulletins had level 2 on 61.6 % of these days, level 3 on 28.7 % and another level on 9.7 %. The days without this mark can be wrong as well."
 const BETWEEN_NAME := "Moderate to considerable danger"
 const BETWEEN_KEY := "2 to 3, near the limit"
 ## A save does not hold the marks.
@@ -27,16 +27,16 @@ const NO_MARKS := "This season comes from a saved game, which does not keep the 
 const NO_EFFECT := "For information only: the level closes no road or railway and causes no damage. Closures and avalanche damage in the game follow rules of their own."
 ## With the switch `release` of the snow model (off by default) its avalanches close lines; the level itself still does nothing.
 const NO_EFFECT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close roads and railways below avalanche paths. Avalanche damage in the game follows rules of its own."
-const IN_SHORT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 56 % of days."
-## With the switch `damage` (off by default) avalanches damage works by the level, alone or beside `release`.
-const NO_EFFECT_DAMAGE := "The level closes no road or railway; closures in the game follow a rule of their own. From level 3 on, an avalanche after heavy snowfall can damage works."
-const IN_SHORT_DAMAGE := "The level closes no line. From level 3 on, avalanches can damage works. The level matches the official bulletins on about 56 % of days."
-const NO_EFFECT_BOTH := "Avalanches of the same snow model can close roads and railways below avalanche paths. From level 3 on, an avalanche after heavy snowfall can damage works."
-const IN_SHORT_BOTH := "Avalanches of the same snow model can close lines and, from level 3 on, damage works. The level matches the official bulletins on about 56 % of days."
+const IN_SHORT_RELEASE := "The level itself closes nothing, but avalanches of the same snow model can close lines. It matches the official bulletins on about 62 % of days."
+## With the switch `damage` (on by default) avalanches of the snow model damage works, alone or beside `release`.
+const NO_EFFECT_DAMAGE := "The level itself closes and damages nothing, but avalanches of the same snow model can damage works. Closures in the game follow a rule of their own."
+const IN_SHORT_DAMAGE := "The level itself does nothing, but avalanches of the same snow model can damage works. It matches the official bulletins on about 62 % of days."
+const NO_EFFECT_BOTH := "The level itself closes and damages nothing, but avalanches of the same snow model can close roads and railways below avalanche paths and damage works."
+const IN_SHORT_BOTH := "The level itself does nothing, but avalanches of the same snow model can close lines and damage works. It matches the official bulletins on about 62 % of days."
 ## Both in one line, while the details are folded.
-const IN_SHORT := "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 56 % of days."
+const IN_SHORT := "For information only: the level closes no line and causes no damage. It matches the official bulletins on about 62 % of days."
 ## Figures of all texts: docs/modules/avalanche.md, "Figures the views may quote"; danger_window_checks.gd holds the texts to that table.
-const HIGH_SHARE := "From November 2021 to December 2023 level 4 came too often, on 3.1 % of the days of the regions against 2.5 % in the official bulletins, and most of all in Lower and Upper Austria. In the winter 2024/25 it came about as often as there, on 0.6 % against 0.5 %, and in the winter 2025/26 too rarely, on 1.5 % against 2.8 %."
+const HIGH_SHARE := "In the winters 2021/22 to 2025/26 level 4 came about as often as in the official bulletins, on 2.0 % of the days of the regions against 1.9 %, but in Lower Austria too often, on 2.1 % against 0.5 %. Level 3 or 4 came a little too often, on 23.2 % against 20.4 %."
 ## The model names the problem and the slope direction, and both are weak against the official bulletins: they stay below the inputs.
 const PROBLEM_SKILL := "The problem and the slope direction are uncertain. The problem is among those of the official bulletins on about 69 % of days, and always naming wind slab would reach 83 %; the direction is hardly better than chance."
 ## Avalanches of the switch `events`: on the day, in the season, days with any. The test behind the note: research, section 31.

@@ -191,34 +191,30 @@ func _figures() -> void:
 		var cells := line.replace("*", "").split("|")
 		if cells.size() == 5:
 			table[cells[1].strip_edges()] = [cells[2].strip_edges(), cells[3].strip_edges()]
-	var same: Array = table.get("Region days with the same level", ["", ""])
-	var high: Array = table.get("Region days at level 4", ["", ""])
-	var unseen: Array = table.get("January to April 2024, never used before: region days with the same level", ["", ""])
-	var found: Array = table.get("January to April 2024: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
-	var later: Array = table.get("Winter 2024/25, never used before: region days with the same level", ["", ""])
-	var later_high: Array = table.get("Winter 2024/25: region days at level 3 or 4", ["", ""])
-	var later_found: Array = table.get("Winter 2024/25: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
-	var later_four: Array = table.get("Winter 2024/25: region days at level 4", ["", ""])
-	var last: Array = table.get("Winter 2025/26, never used before: region days with the same level", ["", ""])
-	var last_high: Array = table.get("Winter 2025/26: region days at level 3 or 4", ["", ""])
-	var last_four: Array = table.get("Winter 2025/26: region days at level 4", ["", ""])
-	var last_found: Array = table.get("Winter 2025/26: days at level 4 of the bulletins, and those of them that the model finds", ["", ""])
-	var near: Array = table.get("Winter 2025/26: days shown as 2 to 3, and level 2; level 3; another level in the bulletins on them", ["", ""])
-	if "" in [same[0], unseen[0], later[0], last[0], near[0], near[1]] or [high, found, later_high, later_found, later_four, last_high, last_four, last_found].any(func(row): return "" in row):
+	var row := func(name: String) -> Array: return table.get(name, ["", ""])
+	var same: Array = row.call("Region days with the same level")
+	var three: Array = row.call("Region days at level 3 or 4")
+	var four: Array = row.call("Region days at level 4")
+	var east: Array = row.call("Region days at level 4, Lower Austria")
+	var found: Array = row.call("Days at level 4 that the model finds, and all of the bulletins")
+	var near: Array = row.call("Days shown as 2 to 3, and level 2; level 3; another level in the bulletins on them")
+	var unseen: Array = row.call("November and December 2026, never used before: region days with the same level")
+	var unseen_three: Array = row.call("November and December 2026: region days at level 3 or 4")
+	var unseen_found: Array = row.call("November and December 2026: days at level 4 that the model finds, and all of the bulletins")
+	var abroad: Array = row.call("Norway, six winters never used before: region days with the same level")
+	if "" in [same[0], unseen[0], abroad[0], near[0]] or [three, four, east, found, near, unseen_three, unseen_found].any(func(r): return "" in r):
 		_check(false, "danger: the table of the figures has other rows: %s" % [table.keys()])
 		return
 	var share := "about %.0f %% of days" % float(same[0])
 	for text in [DangerPanel.SKILL, DangerPanel.IN_SHORT, DangerPanel.IN_SHORT_RELEASE, DangerPanel.IN_SHORT_DAMAGE, DangerPanel.IN_SHORT_BOTH]:
 		_check(text.contains(share), "danger: \"%s\" does not say %s" % [text, share])
-	for part in ["about %.0f %% of the days" % float(unseen[0]), "only %s of the %s days at level 4" % found]:
-		_check(DangerPanel.UNSEEN.contains(part), "danger: the details do not say \"%s\"" % part)
-	for part in ["about %.0f %% of the days" % float(later[0]), "%s of the %s days at level 4" % later_found, "on %s of the days of the regions against %s." % later_high]:
+	_check(DangerPanel.UNSEEN.contains("Of the %s days at level 4 in the official bulletins %s were found" % [found[1], found[0]]), "danger: the details do not say how many days at level 4 were found")
+	for part in ["about %.0f %% of the days" % float(unseen[0]), "on %s of them, against %s in" % unseen_three, "only %s of the %s days at level 4" % unseen_found]:
 		_check(DangerPanel.UNSEEN_LATER.contains(part), "danger: the details do not say \"%s\"" % part)
+	_check(DangerPanel.UNSEEN_LAST.contains("about %.0f %% of the days" % float(abroad[0])), "danger: the details do not say the figure of Norway")
 	var rules := FileAccess.get_file_as_string(DataPaths.root_dir().path_join("regions/common/explain.toml"))
 	_check(rules.count(share) == 4, "danger: the page Why does not say %s" % share)
-	for part in ["about %.0f %% of the days" % float(last[0]), "on %s of them, against %s in" % last_high, "%s of the %s days at level 4" % last_found]:
-		_check(DangerPanel.UNSEEN_LAST.contains(part), "danger: the details do not say \"%s\"" % part)
-	for part in ["on %s of the days of the regions against %s in" % high, "on %s against %s, and" % later_four, "on %s against %s." % last_four]:
+	for part in ["on %s of the days of the regions against %s, but" % four, "on %s against %s. Level 3" % east, "on %s against %s." % three]:
 		_check(DangerPanel.HIGH_SHARE.contains(part), "danger: the details do not say \"%s\"" % part)
 	var great: Array = table.get("Avalanches in South Tyrol, never used before: winters compared; greatest winters with less than half of the recorded number", ["", ""])
 	var north: Array = table.get("Avalanches in Norway, never used before: winters compared; greatest winters with less than half of the recorded number", ["", ""])
