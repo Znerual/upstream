@@ -156,21 +156,7 @@ pub fn step_with_sealed(
         None => {
             let p = f.precipitation.max(0.0);
             let t = f.temperature;
-            let rain_fraction = if t >= params.t_rain {
-                1.0
-            } else if t <= params.t_snow {
-                0.0
-            } else {
-                (t - params.t_snow) / (params.t_rain - params.t_snow)
-            };
-            out.rain = p * rain_fraction * params.rain_correction;
-            out.snowfall = p * (1.0 - rain_fraction) * params.snow_correction;
-            state.snow += out.snowfall;
-            if t > params.t_melt {
-                out.melt = (params.degree_day_factor * day.melt_factor_scale * (t - params.t_melt))
-                    .min(state.snow);
-                state.snow -= out.melt;
-            }
+            land::snow_day(params, state, &mut out, p, t, day.melt_factor_scale);
             out.rain + out.melt
         }
         Some(s) => {
