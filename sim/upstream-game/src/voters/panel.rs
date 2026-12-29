@@ -123,7 +123,7 @@ pub struct Case {
     pub since: f64,
 }
 
-fn year(date: &str) -> Result<f64, String> {
+pub(super) fn year(date: &str) -> Result<f64, String> {
     let p: Vec<f64> = date.split('-').filter_map(|x| x.parse().ok()).collect();
     match p[..] {
         [y, m, d] => Ok(y + (m - 1.0) / 12.0 + (d - 1.0) / 365.0),
