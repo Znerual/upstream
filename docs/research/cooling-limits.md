@@ -54,3 +54,23 @@ law passes together with L1 in at least 80 % of the readable seasons. The test d
 - **L0 fails**: as before, off; the next summer can be read with the same constants.
 
 One test, no change of a constant or a criterion afterwards. Expected effect in Austria: small. The river is at most 24.8 degrees up to 2023 and 27.2 by 2100, so mainly the low flow of the Mur at Mellach can matter.
+
+## 5. Fit and freeze (development data only)
+
+Constants: `regions/austria/cooling_limits.json`. Margin 0.6 K (17.3 TWh for 17.2). Error of the river temperature on years left out: Bugey 1.33 K, Saint-Alban 2.69, Tricastin 1.02, Golfech 0.91.
+
+Weak points, written down before the test and left as they are, because the protocol names no rule for them:
+
+- The single years fit badly: correlation 0.68, 0.40 without 2003. The law gives 2.4 TWh for the 5.4 of 2003 and 2.4 for the 0.5 of 2022, when the exceptions of the authority were in force.
+- The gauge below Saint-Alban (06104000) is probably faulty from August to October 2013: October has 9.9 degrees, the other years 15 to 19. The period was not taken out, and it explains most of the error of 2.69 K. The law therefore
+  smears the losses of this station over too many days.
+
+| Law, on the weather of the summers 2015 to 2025 (40 draws each) | L1 | L2 | L3 | all |
+|---|---|---|---|---|
+| true | 0.98 | 0.92 | 0.90 | **0.86** |
+| river 2 K colder than the law thinks | 0.76 | 0.85 | 0.52 | 0.45 |
+| river 2 K warmer | 0.05 | 0.08 | 0.60 | 0.01 |
+| a quarter of the loss | 0.12 | 0.91 | 0.89 | 0.07 |
+| four times the loss | 0.28 | 0.90 | 0.86 | 0.23 |
+
+The rule of section 3 gives the limits **0.90 for L2 and 0.05 for L3**, and the test may run. The power assumes that the form of the law and the published limits are right.
