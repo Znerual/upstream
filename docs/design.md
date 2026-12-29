@@ -587,6 +587,10 @@ then 19-22):
     11 real avalanche projects pays by the guideline. The rules on closures hold in British Columbia once the messages of one form are used alone, but on years already seen. Needed: the closure log of a state road department and the benefit-cost sheets of real projects; only the owner can ask for them.
     Fifth try with another question, renewal works on the lines in use (section 26, validation 2026-12-28-10): **failed, not built** (3 of 14 rows). On unseen contracts of 2022 to 2026 the number, the size, the order of size, the days and the place of the motorway works held; the railway works by state did not
     (overlap 0.793, 0.80 required), nor did the payer (79.2 % of 653 tender notices, 66 % for railways, 58 % for state roads, 80 % required). Galleries and dams against closures stay failed. Next: a railway law with more than km on records not yet read, and a payer test by line.
+    Sixth try, motorways and railways judged apart on the records not yet read (section 27, validation 2026-12-28-16): **both failed one rule of eight, not built**. Place, number, size, order of size and days held for both, the railway now by train kilometres. Motorways had 14 usable
+    tender notices for the payer (all right, 20 required); on the railway one framework contract of 2.4 billion EUR made the money a year 2.6 times that of the model. Next: a payer test for motorways on the older notices, with a protocol of its own; the railway waits for records of 2027.
+    Seventh try, the payer rule for motorways alone on calls for tender of 2017 to 2023 (section 28, validation 2026-12-28-17): **not run, not built**. Only 15 families had not been read in an earlier round, 20 were required. Next: at least five more from calls of 2027;
+    section 28 also fixes how contracts over several years count on the railway in that round.
     Next step after the corridor graph: the real network. Data: the GIP main network (115,885 nodes, CC BY 4.0, attribution "Datenquelle: gip.gv.at"), which
     ends at the border; roads abroad would need OpenStreetMap (ODbL, a file of its own) or stay corridors. Also needed: origins and destinations below
     the states, lorry counts by section (no open source found). Cost: 182 ms per routing of 60 origins on one core, about 3 s per set of closures with 16 cost draws, so
@@ -647,3 +651,20 @@ layer, quality module, front end) are done; section 9 holds their results. What 
 **Research gaps (section 8)**: data licences still to confirm (see `docs/verification.md` and `CREDITS.md`), constants without a
 primary source (`docs/verification.md` section 7.3), springs without a global database, benchmarks of Rust land columns
 against MODFLOW 6.
+
+## 11. Feature classes and design rounds (2026-12-28)
+
+The owner allows three classes of features since 2026-12-28. Class A is a mechanism that passed a test on unseen data; it acts on the game.
+Class B is a record that is shown without a model. Class C is a range from comparable documented cases, labelled in the game as untested and
+acting only inside that range; it is open only where class A failed for lack of data, and never without the label. The proposed rule stands in
+[design/feature-classes.md](design/feature-classes.md).
+
+Before such a feature is built, a design document sets out the options and the owner picks one. Nothing in these documents is built or decided
+until then; each ends with numbered questions and a recommended answer.
+
+| Topic | Document | Recommended |
+|---|---|---|
+| Tickets for public transport | [design/tickets.md](design/tickets.md) | record and holders, with the recorded payments of the federation as text |
+| Electricity by state | [design/power-states.md](design/power-states.md) | no model of the states; cooling water limits as the next question |
+| Closures by avalanche danger | [design/avalanche-closures.md](design/avalanche-closures.md) | a risk by valley and winter, class C |
+| World food price spikes | [design/food-price-spikes.md](design/food-price-spikes.md) | a labelled scenario card with the recorded frequency |
