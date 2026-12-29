@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested, fails K6**), fifth round (23: **nothing frozen**), sixth round (24: **K8, K9 and K10 failed, nothing frozen or built**), elections of the game by the model (16) and the player's party (17). **Off by default; by decision of the owner of 2026-12-28 until a model passes the long-run criterion K6** (sections 21 and 22). **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested, fails K6**), fifth round (23: **nothing frozen**), sixth round (24: **K8, K9 and K10 failed, nothing frozen or built**), seventh round (25: protocol), elections of the game by the model (16) and the player's party (17). **Off by default; by decision of the owner of 2026-12-28 until a model passes the long-run criterion K6** (sections 21 and 22). **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -1267,3 +1267,95 @@ Early elections shorten the long spells and leave the time out of government as 
 **What is missing for the switch:** a model that passes K7 and K8 and then K1 to K4 on 20 unseen elections, of which seven exist (about 2028).
 
 **Open for the coordinator, before a seventh protocol:** (1) K8 on the same countries at each horizon; (2) a level of the family that moves with recent elections abroad; (3) for K9 a band by the length of the term, or the record of Austria; (4) for K10 whether 0.6 points above a 90 percent limit should keep out a rule that is far better by likelihood and nearer to Austria than the present one. All four were thought of with these results in view.
+
+## 25. Seventh round: protocol (2026-12-29, committed before any fit)
+
+**Every change of this round arose after the results of round six had been seen** (section 24.7): the pairing of K8, the moving level of the families, the band of K9 by the length of the term, and the change of the coalition rule. The coordinator decided them on 2026-12-29. The failed results of round six stand. All data are the development data of section 24 and are spent. The elections named in section 25.7 are not looked at.
+
+Computed before this protocol and in view: the levels of the families in the record, the early elections by legal term, the limits below, and the chosen model of round six under the new pairing of K8 (mean change 5.4 in the group from 15 to 30 percent: still failed). No model of this round has been fitted.
+
+### 25.1 Candidates for the voter model
+
+Fixed from round six: the causes, the lognormal chance with its mean kept, constants by family for entry, size and exit. **New: the level of a family moves.** For an election at time `t` the level of camp `i` is the weighted mean of its shares at all elections before `t` in the other countries, weight `0.5^(age / h)`. It holds only what was known then. Without an earlier election there is no pull.
+
+| Part | Values |
+|---|---|
+| Half-life `h` | 10, 20 or 40 years |
+| Elections that count | **S**: those at which the camp stood. **A**: all, a missing camp counts as zero |
+| Pull `b` | 0.05, 0.10 or 0.15 |
+
+18 candidates. The choice is that of section 24.1: smallest mean CRPS, each country left out, 400 draws. Only the choice is judged. The model of round six (constant level, `b` = 0.10) is reported beside them and cannot be chosen.
+
+**After the record the level stands still at its last value.** 75 and 150 years ahead it is that of the end of the record:
+
+| Level, percent | soc | chr | nat | eco | lib | com |
+|---|---|---|---|---|---|---|
+| S, `h` = 10, 1960 | 33.3 | 40.7 | 5.6 | 0 | 16.1 | 9.2 |
+| S, `h` = 10, now | 24.5 | 32.5 | 14.8 | 7.0 | 16.8 | 9.4 |
+| S, `h` = 40, now | 28.0 | 35.4 | 12.0 | 6.3 | 17.0 | 9.1 |
+| A, `h` = 10, now | 24.3 | 32.3 | 10.5 | 4.2 | 13.3 | 6.2 |
+
+The recorded trends are not extended. The levels of soc, chr and nat are at the edge of what the panel has shown (soc and chr lowest, nat highest), so a bound by the panel would stop a further trend at once; the form with a trend and that bound is the same as the one that stands still. **Consequence, stated beforehand:** the level no longer lifts soc and chr as far, but it does not make them fall either. K8 asks for a loss of 5 to 7 points in the group from 15 to 30 percent after 50 and 75 years, so a failure there is likely.
+
+### 25.2 K8, corrected
+
+Statistic, groups and horizons of section 24.2. **New:** at each horizon only those countries run that the record has there (37, 23 and 21). Limits and power were computed again with `pipeline/politics_change.py`. The pairing changes the runs and not the record, so they come out as before: **2.389** for the mean change and **3.184** for the deviation; the process of the panel passes in 90.8 percent; a doubled mean change fails in 100, 100, 86, 100 and 100 percent of the samples by group, a doubled deviation in 100, 86, 100, 100 and 100.
+
+The old K8 (all countries at every horizon) is reported and decides nothing. So is K6. K7 stays.
+
+### 25.3 K9 by the length of the term
+
+Terms of the record, 90 percent of 20,000 samples of countries:
+
+| Legal term | Countries | Terms | Early, mean of the countries | Alone | 4 and 5 years together |
+|---|---|---|---|---|---|
+| 3 years | 5 | 68 | 13.0 % | 1.6 to 24.4 | too few countries, reported |
+| 4 years | 27 | 399 | 32.8 % | 26.3 to 39.4 | 25.0 to 40.6 |
+| 5 years | 11 | 157 | 47.4 % | **32.9 to 61.9** | 30.2 to 64.6 |
+
+The assumed legal terms agree with the longest recorded ones in every country (single terms run longer by law or by war-time rules, among them Malta before 1966).
+
+**The rule of round six (R1, section 24.7) is judged again, unchanged and once:** (a) over the 37 countries, each by the rule fitted without it, the shares for 4 and for 5 years lie in the last column; (b) for Austria in the engine from 2025 to 2100, 300 seeds, player outside, one stream of random numbers, with the voter model chosen in this round, the share lies within **32.9 to 61.9 percent**. Half the rate fails (b) in 85 percent of the samples and double in 100; in (a) half the rate for 5 years fails in 77 and for 4 years in 98 percent. In round six the rule gave 43.5 and 44.0 percent in Austria, so **the outcome of (b) is foreseeable**: it corrects the yardstick and is no new evidence.
+
+### 25.4 K10 for a changed rule
+
+**What the panel shows:** the two largest camps govern together after 25.7 percent of the elections (mean of 37 countries), sampling error 3.7 points, 90 percent range of this number alone 19.6 to 31.7. **Limits**, 1.93 sampling errors for each of the three numbers, 90 percent for all three: 18.8 to 32.6 percent (two largest together), 29.0 to 50.2 (one camp alone), 1.71 to 2.15 (camps). They are those of section 24.4 and are not widened. Half or double of a value fails in at least 96 percent of the samples. The recorded share of Austria must lie in the 5 to 95 percent range of the runs, as before; that part is weak.
+
+**The changed rule G4** has the effects of G3 with two changes:
+
+1. **Memory fades.** In G3 two camps that once governed together count as partners for ever. In a long run nearly all pairs become partners. In G4 only governments formed in the last 20 years count.
+2. **Rivals.** New effect: both of the two largest camps are in. They compete for the head of the government, which the size of the partners alone does not express.
+
+G3 is not judged again. G4 is one candidate: it is judged by K10 if its likelihood with each country left out is better than that of G3; otherwise the round has no coalition rule.
+
+### 25.5 What follows
+
+- The chosen model passes K7 and K8: it is frozen in `regions/common/voters_seventh.toml`, and the rules that pass are built into the coupling, which stays off.
+- It fails: nothing is frozen and no rule is built; a rule that passed is recorded as ready.
+- In both cases the switch stays off until the test of section 25.7 has been run and passed, and no unseen election is used now.
+
+### 25.6 Reported
+
+K6, the old K8, time out of government and spells, share of soc and chr together, all as in section 24.5.
+
+### 25.7 Short-range test
+
+K1 to K4 of section 15 (0.97 included), once, on the first 20 unseen elections of at least 15 countries with 80 values, in the order of their dates. Held and not looked at: Romania 2024, Canada and Australia 2025, Cyprus, Malta, New Zealand and Spain 2026. Due, from the lists of Wikipedia (elections in 2027; next general elections) and the CRS report R46858, read on 2026-12-29:
+
+| | Date or latest date | Fixed |
+|---|---|---|
+| 8 Estonia | 7 March 2027 | yes |
+| 9 Finland | 18 April 2027 | yes |
+| 10 Greece | by 25 July 2027 | no |
+| 11 Slovakia | 25 September 2027 | one source |
+| 12 Switzerland | 24 October 2027 | yes |
+| 13 Poland | by 11 November 2027 | no |
+| 14 Italy | by 22 December 2027 | no |
+| 15 Croatia | by 30 April 2028 | no |
+| 16 Türkiye | 7 May 2028 | by term |
+| 17 Australia | by 20 May 2028 with half of the Senate, House alone by 23 September | no |
+| 18, 19 Lithuania, Luxembourg | 8 October 2028 | by term |
+| **20 Romania** | **by 30 November 2028** | no |
+| 21 Iceland | by 2 December 2028 | no |
+
+So the test can be run in December 2028, earlier only if parliaments are dissolved early. Poland, Slovakia, New Zealand and the others need their last results as past values; those of 2023 are missing in the table for Poland, Slovakia and New Zealand.
