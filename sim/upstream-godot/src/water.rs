@@ -1417,6 +1417,11 @@ impl WaterModel {
         });
     }
 
+    /// The sources of the small supplies.
+    pub fn own_sources(&self) -> Vec<usize> {
+        self.small_source.iter().flatten().copied().collect()
+    }
+
     /// Whether the people with a supply of their own have sources of their own.
     pub fn has_small(&self) -> bool {
         !self.small_source.is_empty()
@@ -1507,9 +1512,22 @@ pub struct UnitSupply {
     pub delivered_m3: f64,
     /// Main cause of the shortage of the unit, empty without shortage.
     pub why: String,
+    /// Water that the people with a supply of their own miss, m3: works of the town do not bring it.
+    #[serde(default)]
+    pub own_short_m3: f64,
 }
 
 impl UnitSupply {
+    /// Delivered share of what the works of the unit have to serve, without the house wells and springs of hamlets.
+    pub fn works_reliability(&self) -> f64 {
+        let asked = self.requested_m3 - self.own_short_m3;
+        if asked > 0.0 {
+            (self.delivered_m3 / asked).clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
+    }
+
     pub fn reliability(&self) -> f64 {
         if self.requested_m3 > 0.0 {
             (self.delivered_m3 / self.requested_m3).clamp(0.0, 1.0)
@@ -1535,7 +1553,7 @@ fn reason_text(model: &WaterModel, allocation: &Allocation, r: &ShortageReason) 
             .map_or_else(|| format!("source {s}"), |k| model.source_label(*k))
     };
     if let ShortageReason::SourceDry { source } | ShortageReason::SourceShared { source } = r
-        && let Some(u) = model.small_source.iter().position(|x| *x == Some(*source))
+        && let Some(u) = (model.small_source.iter()).position(|x| *x == Some(*source))
     {
         return format!("house wells and small springs of unit {u} run short");
     }
@@ -1574,8 +1592,14 @@ impl SupplyReport {
     pub fn from_allocations(allocations: &[Allocation], model: &WaterModel) -> Self {
         let mut sectors: BTreeMap<usize, (f64, f64, BTreeMap<String, f64>)> = BTreeMap::new();
         let mut units: BTreeMap<usize, (f64, f64, BTreeMap<String, f64>)> = BTreeMap::new();
+        let mut own_short: BTreeMap<usize, f64> = BTreeMap::new();
+        let own = model.own_sources();
         for a in allocations {
             for c in &a.claims {
+                let of_own = |r: &&ShortageReason| matches!(r, ShortageReason::SourceDry { source } | ShortageReason::SourceShared { source } if own.contains(source));
+                if c.shortage_m3d > 0.0 && c.reasons.iter().any(|r| of_own(&r)) {
+                    *own_short.entry(c.node).or_default() += c.shortage_m3d;
+                }
                 add_claim(&mut sectors, c.sector as usize, c, a, model);
                 add_claim(&mut units, c.node, c, a, model);
             }
@@ -1609,6 +1633,7 @@ impl SupplyReport {
                         .first()
                         .map(|r| r.text.clone())
                         .unwrap_or_default(),
+                    own_short_m3: own_short.get(&unit).copied().unwrap_or(0.0),
                 })
                 .collect(),
         }
@@ -1905,6 +1930,48 @@ mod tests {
         m.follow_demand(&mut w, &rows, &params(), (&[5000.0], &[]));
         assert_eq!(m.baseline_well_m3d[0], town);
         assert!(m.farm_source[0].is_some());
+    }
+
+    /// Dry house wells leave their people short and nobody else; the report says that works do not help.
+    #[test]
+    fn dry_house_wells_are_no_shortage_of_the_works() {
+        let rows = vec![DemandRow {
+            household_self: 200.0,
+            ..row(1000.0)
+        }];
+        let (mut m, mut w) = WaterModel::build(&rows, &[0.0], &params(), (0.1, 1.0));
+        let small = crate::small_supply::SmallRow {
+            people_share: 0.2,
+            half_life_days: 30.0,
+            reference_mm: 1.0,
+        };
+        m.add_small(
+            &mut w,
+            &crate::small_supply::SmallTable {
+                units: vec![Some(small)],
+                reserve: 0.5,
+                ..Default::default()
+            },
+        );
+        m.relink(&mut w, &Infrastructure::empty(1), &[]);
+        let setup = SeasonSetup {
+            rows: &rows,
+            season: Season::Winter,
+            multipliers: [1.0; 5],
+            permit_scale: 1.0,
+            law: w.law.clone(),
+        };
+        m.set_season(&mut w, &setup, &params());
+        w.sources.iter_mut().for_each(|s| s.available_m3d = 1e6);
+        let system = w.small.as_mut().unwrap();
+        system.units[0].as_mut().unwrap().store_mm = 5.0;
+        system.day(&[0.0], &mut w.sources, &w.nodes, &[]);
+        let a = upstream_sim::water_use::allocate::allocate(&w.sources, &w.nodes, &w.law);
+        let report = SupplyReport::from_allocations(&[a], &m);
+        let unit = report.unit(0).unwrap();
+        assert!(unit.reliability() < 0.95, "{unit:?}");
+        assert!(unit.works_reliability() > 0.999, "{unit:?}");
+        assert!(unit.why.starts_with("house wells"), "{unit:?}");
     }
 
     /// The municipal works follow the demand: intakes grow to the baseline factors of the new demand

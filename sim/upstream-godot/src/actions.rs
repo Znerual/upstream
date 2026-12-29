@@ -3099,6 +3099,7 @@ impl Campaign {
                     (report.year, report.season),
                     w,
                     &report.allocations,
+                    &self.model.own_sources(),
                 ));
         }
         // The sectors (national supply) count the player's units, the per-unit lines every unit.

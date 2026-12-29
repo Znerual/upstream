@@ -32,7 +32,7 @@ pub struct SmallTable {
     pub units: Vec<Option<SmallRow>>,
     pub reserve: f64,
     /// Share of the people on a supply of their own in the demand table in the reference year, by unit.
-    own_share: Vec<f64>,
+    pub(crate) own_share: Vec<f64>,
 }
 
 /// Column `name` of a table by unit.
