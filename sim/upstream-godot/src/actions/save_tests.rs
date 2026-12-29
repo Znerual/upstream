@@ -574,6 +574,58 @@ fn travellers_on_a_closed_road_and_the_save_goes_on() {
     std::fs::remove_dir_all(&package).unwrap();
 }
 
+/// The tickets as they ship, without the travel: a save from before them gets their laws, no ticket can be passed before its record, and a save
+/// goes on bit for bit.
+#[test]
+fn the_tickets_join_an_older_save_and_wait_for_their_record() {
+    use upstream_game::economy2::passengers;
+    let package = transport_package("tickets");
+    let own = package.join("transport/passengers");
+    std::fs::create_dir_all(&own).unwrap();
+    let region = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../regions/austria/passengers"
+    );
+    for file in [
+        "tickets.csv",
+        "state_tickets.csv",
+        "state_passes.csv",
+        "holders.csv",
+        "history.csv",
+    ] {
+        std::fs::copy(std::path::Path::new(region).join(file), own.join(file)).unwrap();
+    }
+    let play = || {
+        let (mut c, g) = with_transport(&package);
+        let e = c.cfg.economy2.as_mut().unwrap();
+        let text = include_str!("../../../../regions/common/passengers.toml");
+        e.holders = Some(passengers::rules::parse(text).unwrap());
+        e.attach(&package).unwrap();
+        c.cfg.offer_tickets();
+        (c, g)
+    };
+    let (mut c, mut g) = play();
+    assert!(
+        c.cfg.policy("national_ticket").is_some() && c.state().policy("national_ticket").is_none()
+    );
+    c.advance(&mut g).unwrap();
+    assert!(c.state().year() < 2012, "{}", c.state().year());
+    assert!(c.state().policy("national_ticket").is_some());
+    let r = c.last().unwrap().turn.economy2.clone().unwrap();
+    assert!(r.passengers.is_none() && r.holders.unwrap().tickets.is_none());
+    let error = c.plan_policy("national_ticket", 400.0, None).unwrap_err();
+    assert!(error.contains("nobody has counted"), "{error}");
+    let (_, saved) = save::decode(&pack(&c, &g).encode().unwrap()).unwrap();
+    let (mut c2, mut g2) = play();
+    saved.restore(&mut c2, &mut g2).unwrap();
+    for _ in 0..3 {
+        c.advance(&mut g).unwrap();
+        c2.advance(&mut g2).unwrap();
+    }
+    assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
+    std::fs::remove_dir_all(&package).unwrap();
+}
+
 /// A large loss of time has a line in the season report, and a new line of the plans its story in the season it opens.
 fn travel_in_the_report_and_the_newspaper(c: &Campaign, g: &Game) {
     use crate::calendar::Date;

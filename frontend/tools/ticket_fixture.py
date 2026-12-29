@@ -6,8 +6,8 @@
 
 `states` also turns on the tickets of the nine states, with their prices and passes of `regions/austria/passengers/`, and adds journeys inside each
 state: without them such a ticket has nothing to act on.
-`history` leaves every switch off, as in the game that is shipped, and adds only the recorded tables and the scenario `ticket-history`, which begins
-in 2021, before the national ticket.
+`history` leaves every switch as in the game that is shipped (the tickets without the travel of persons), and adds only the recorded tables and the
+scenario `ticket-history`, which begins in 2021, before the national ticket.
 
 The prices of the ticket are those of `regions/austria/passengers/tickets.csv`. The journeys are invented like the rest of the package, with so
 many by railway that some trains are crowded.
@@ -49,6 +49,8 @@ def record(out: Path) -> None:
 def main() -> int:
     if sys.argv[2:] == ["history"]:
         record(Path(sys.argv[1]))
+        for package in Path(sys.argv[1]).glob("*/transport/passengers"):
+            shutil.copy(ROOT / "regions/austria/passengers/state_passes.csv", package)
         scenario(Path(sys.argv[1]), "ticket-history", 2021)
         print("ticket fixture")
         return 0

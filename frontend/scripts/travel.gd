@@ -33,6 +33,7 @@ const BASE_YEAR := 2024.0
 static func fill(economy, body: Control) -> void:
 	if not economy.api.economy_travel_on():
 		Style.text(body, TravelMap.OFF, "body", true)
+		Tickets.fill(economy, body)
 		TicketHistory.fill(economy, body)
 		return
 	var data: Dictionary = economy._read("travel")

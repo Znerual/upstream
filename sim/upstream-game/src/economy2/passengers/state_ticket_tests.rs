@@ -289,6 +289,29 @@ fn every_state_has_a_law_and_only_with_the_switch() {
     assert!(test_config().with_state_tickets(&bad).is_err());
 }
 
+/// No budget of the game pays a ticket, so a free one pleases nobody and the water fund has no staff for it; the groups still take sides when the law is made.
+#[test]
+fn a_ticket_moves_neither_the_approval_nor_the_water_fund() {
+    let cfg = config(true);
+    let mut st = crate::state::CountryState::new(&cfg, 1);
+    let before = crate::policy::stances(&cfg, &st);
+    let staffed = crate::mandatory::laws_in_force(&cfg, &st);
+    let mut free = 0;
+    for ps in &mut st.policies {
+        let def = cfg.policy(&ps.id).unwrap();
+        if def.kind.is_ticket() {
+            ps.level = 0.0;
+            free += 1;
+            assert!(!crate::policy::stance_points(def, 0.0, None).is_empty());
+        } else {
+            assert!(def.approval, "{}", def.id);
+        }
+    }
+    assert_eq!(free, 10);
+    assert_eq!(crate::policy::stances(&cfg, &st), before);
+    assert_eq!(crate::mandatory::laws_in_force(&cfg, &st), staffed);
+}
+
 #[test]
 fn every_law_comes_with_its_record() {
     let cfg = config(true);
