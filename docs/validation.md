@@ -44,6 +44,7 @@ From `regions/common/feature_classes.toml`.
 ## Results against observations
 
 - 2026-12-29: [World events: recorded price rises replace the invented rise of the running costs](validation/2026-12-29-05-world-events-recorded-price-rises-replace-the-invented-rise.md)
+- 2026-12-29: [Voter model, seventh round: the corrected K8 fails, the rules for early elections and coalitions pass, nothing is built and the switch stays off](validation/2026-12-29-03-voter-model-seventh-round-the-corrected-k8-fails-the-rules-f.md)
 - 2026-12-29: [Voter model, sixth round: the model fails K8, the rules for early elections and coalitions fail K9 and K10, the switch stays off](validation/2026-12-29-02-voter-model-sixth-round-the-model-fails-k8-the-rules-for-ear.md)
 - 2026-12-29: [Voter model in long campaigns: both models fail the long-run criterion K6, a fifth round freezes nothing, the switch stays off](validation/2026-12-29-01-voter-model-in-long-campaigns-both-models-fail-k6-switch-off.md)
 - 2026-12-28: [Avalanches: days with damages and the danger level passed on unseen data and are on, closures failed again](validation/2026-12-28-19-avalanches-days-with-damages-and-the-danger-level-passed-on.md)

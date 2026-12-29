@@ -49,14 +49,28 @@ fn forecast(form: &Form, a: &[f64], level: &[f64; SIX], usual: f64, c: &Case) ->
 
 impl Fifth {
     pub fn predict(&self, form: &Form, c: &Case) -> Shares {
+        self.predict_at(form, c, &self.level)
+    }
+
+    /// The forecast with another level of the families.
+    pub fn predict_at(&self, form: &Form, c: &Case, level: &[f64; SIX]) -> Shares {
         let mut a = self.effects.to_vec();
         a.push(self.back);
-        forecast(form, &a, &self.level, self.volatility, c)
+        forecast(form, &a, level, self.volatility, c)
     }
 
     /// As [`panel::fit`], with the pull to the level.
     pub fn fit(form: &Form, back: Back, cases: &[&Case]) -> Self {
-        let (volatility, level) = (panel::volatility(cases), level(cases));
+        let level = level(cases);
+        Self {
+            level,
+            ..Self::fit_at(form, back, cases, &vec![level; cases.len()])
+        }
+    }
+
+    /// The fit with a level for every case; the field `level` stays zero.
+    pub fn fit_at(form: &Form, back: Back, cases: &[&Case], levels: &[[f64; SIX]]) -> Self {
+        let volatility = panel::volatility(cases);
         let mut prior = [[0.0; 2]; EFFECTS + 1];
         for (on, (_, members)) in form.groups.iter().zip(GROUPS) {
             if *on {
@@ -71,8 +85,9 @@ impl Fifth {
         let f = |a: &[f64]| {
             cases
                 .iter()
-                .flat_map(|c| {
-                    let now = forecast(form, a, &level, volatility, c);
+                .zip(levels)
+                .flat_map(|(c, level)| {
+                    let now = forecast(form, a, level, volatility, c);
                     (0..N).map(move |i| {
                         let r = 100.0 * (now[i] - c.result[i]);
                         let bent = 2.0 * BEND * BEND * ((1.0 + (r / BEND).powi(2)).sqrt() - 1.0);
@@ -86,7 +101,7 @@ impl Fifth {
             volatility,
             effects: std::array::from_fn(|k| a[k]),
             back: a[EFFECTS],
-            level,
+            level: [0.0; SIX],
         }
     }
 }

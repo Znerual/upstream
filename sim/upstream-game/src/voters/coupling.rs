@@ -13,7 +13,6 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::entry::{self, Camp, Rule};
-use super::fifth::Fifth;
 use super::founding::{self, Choice, Own, Split, SplitRule};
 use super::model::{self, CAMPS, FLOOR, Government, JUDGED, N, Shares};
 use super::names::{self, Name};
@@ -21,6 +20,7 @@ use super::panel::{self, Case, Frozen, HALVES, SIX, Spread};
 use super::persons::{self, Person};
 use super::president::{self, President};
 use super::rules::{Election, Voters};
+use super::seventh::Moving;
 use super::{PER, Range, STREAM, date, normal, quarter, regions};
 use crate::data::Config;
 use crate::economy2::csv::Csv;
@@ -99,7 +99,7 @@ pub struct Tables {
     /// Seats of the national parliament by election of the record.
     pub seats: Vec<((i32, u32), [u32; N])>,
     /// Forecast of a candidate under test in place of `model`; never read from a table, so the game has none.
-    pub candidate: Option<Fifth>,
+    pub candidate: Option<Moving>,
 }
 
 impl Tables {

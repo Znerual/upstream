@@ -1,8 +1,7 @@
-"""Rules for governments that fall between elections and for coalitions (docs/modules/politics-voters.md, sections 24.3 and 24.4).
+"""Rules for governments that fall between elections and for coalitions (docs/modules/politics-voters.md, sections 24.3, 24.4, 25.3 and 25.4).
 
 Reads data/politics/release-2024 (ParlGov 2024, CC0, not in the repository) and the list of countries of data/politics/panel/test.csv. Fits the
-candidates R0, R1 and G1 to G3 with each country left out, prints the choice, the criteria K9 (a) and K10, and the tables [early] and
-[formation] for regions/common/voters_coupling.toml.
+candidates R0, R1 and G1 to G4 with each country left out and prints the criteria K9 (a) and K10 of the sixth and the seventh round.
 
 Legal terms are recalled, not read.
 
@@ -37,8 +36,10 @@ TERMS = {  # country: (from year, years); four years where nothing is given
     **{c: [(1945, 5)] for c in ("CAN", "CYP", "FRA", "GBR", "IRL", "ITA", "LUX", "MLT")},
 }
 EARLY = ["constant", "no_majority", "camps", "passed"]
-FORMATION = ["majority", "camps", "surplus", "largest", "span", "nat", "com", "before", "same"]
-CANDIDATES = {"G1": 4, "G2": 7, "G3": 9}
+FORMATION = ["majority", "camps", "surplus", "largest", "span", "nat", "com", "before", "same", "rivals"]
+CANDIDATES = {"G1": 4, "G2": 7, "G3": 9, "G4": 10}
+MEMORY = 20.0  # years in which G4 remembers that two camps governed together; the others never forget
+BY_TERM = {4: (0.328, 0.078), 5: (0.474, 0.172)}  # section 25.3
 BANDS = {"together": (0.257, 0.069), "alone": (0.396, 0.106), "camps": (1.93, 0.223)}
 
 
@@ -131,17 +132,23 @@ def early(data: dict) -> None:
     table = {k: early_rows(v) for k, v in data.items()}
     total, shares = {}, {}
     for name, use in (("R0", 1), ("R1", 4)):
-        loss, by = 0.0, []
+        loss, by, terms = 0.0, [], {}
         for k, (x, y) in table.items():
             others = [t for j, t in table.items() if j != k]
             a = logistic(np.concatenate([t[0] for t in others]), np.concatenate([t[1] for t in others]), use)
             p = 1 / (1 + np.exp(-x @ a))
             loss -= float(np.log(np.where(y > 0, p, 1 - p)).sum())
             ended = [e for e in data[k] if e["length"] is not None and e["camps"]]
+            for e in ended:
+                of = 1 - np.prod(1 - 1 / (1 + np.exp(-quarters(e) @ a)))
+                terms.setdefault(e["term"], {}).setdefault(k, []).append(of)
             by.append(np.mean([1 - np.prod(1 - 1 / (1 + np.exp(-quarters(e) @ a))) for e in ended]))
         total[name], shares[name] = loss, float(np.mean(by))
         a = logistic(*(np.concatenate(t) for t in zip(*table.values(), strict=True)), use)
         print(f"{name}: minus log likelihood {loss:.2f}, share of early elections {shares[name]:.3f}, " + ", ".join(f"{n} {v:.4f}" for n, v in zip(EARLY, a, strict=True)))
+        means = {t: float(np.mean([np.mean(x) for x in v.values()])) for t, v in sorted(terms.items())}
+        fine = all(abs(means[t] - m) <= w for t, (m, w) in BY_TERM.items())
+        print(f"  by the legal term {({t: round(m, 3) for t, m in means.items()})}: K9 (a) of section 25.3 {'PASSED' if fine else 'FAILED'}")
     best = min(total, key=total.get)
     print(f"choice {best}; K9 (a) {'PASSED' if abs(shares[best] - 0.353) <= 0.063 else 'FAILED'}: {shares[best]:.3f}, band 0.353 +/- 0.063")
 
@@ -154,8 +161,10 @@ def sets(seats: np.ndarray, head: int) -> list[frozenset]:
     return [frozenset({head, *c}) for n in range(len(others) + 1) for c in itertools.combinations(others, n)]
 
 
-def causes(seats: np.ndarray, all_: list[frozenset], place: list[float], pairs: set, last: frozenset | None) -> np.ndarray:
+def causes(seats: np.ndarray, all_: list[frozenset], place: list[float], pairs: dict, last: frozenset | None, now: float) -> np.ndarray:
+    """Causes of G4; `pairs` has the year of the last common government, `now` the oldest year that counts."""
     nat, com, big = CAMPS.index("nat"), CAMPS.index("com"), int(np.argmax(seats))
+    first = set(np.argsort(-seats, kind="stable")[:2].tolist())
     out = []
     for s in all_:
         have = sum(seats[i] for i in s)
@@ -169,27 +178,36 @@ def causes(seats: np.ndarray, all_: list[frozenset], place: list[float], pairs: 
                 max(place[i] for i in s) - min(place[i] for i in s),
                 nat in s,
                 com in s,
-                sum(p in pairs for p in two) / len(two) if two else 0,
+                sum(pairs.get(p, -1.0) >= now for p in two) / len(two) if two else 0,
                 s == last,
+                first <= s,
             ]
         )
     return np.array(out, dtype=float)
 
 
-def remember(pairs: set, s: frozenset) -> None:
-    pairs.update(itertools.combinations(sorted(s), 2))
+def remember(pairs: dict, s: frozenset, date: str) -> None:
+    pairs.update(dict.fromkeys(itertools.combinations(sorted(s), 2), year(date)))
 
 
-def formation_rows(elections: list[dict], place: list[float]) -> list[tuple[np.ndarray, int]]:
-    out, pairs, last = [], set(), None
+def year(date: str) -> float:
+    return int(date[:4]) + (int(date[5:7]) - 1) / 12
+
+
+def oldest(date: str, name: str) -> float:
+    return year(date) - MEMORY if name == "G4" else 0.0
+
+
+def formation_rows(elections: list[dict], place: list[float], name: str) -> list[tuple[np.ndarray, int]]:
+    out, pairs, last = [], {}, None
     for e in elections:
         if not e["camps"]:
             continue
         s = e["camps"]
         if e["head"] is not None and all(e["seats"][i] > 0 for i in s):
             all_ = sets(e["seats"], e["head"])
-            out.append((causes(e["seats"], all_, place, pairs, last), all_.index(s)))
-        remember(pairs, s)
+            out.append((causes(e["seats"], all_, place, pairs, last, oldest(e["date"], name)), all_.index(s)))
+        remember(pairs, s, e["date"])
         last = s
     return out
 
@@ -219,9 +237,9 @@ def heads(elections: list[dict]) -> list[bool]:
     return [e["head"] == int(np.argmax(e["seats"])) for e in elections if e["head"] is not None]
 
 
-def closed(elections: list[dict], a: np.ndarray, lead: float, place: list[float], rng: np.random.Generator) -> tuple:
+def closed(name: str, elections: list[dict], a: np.ndarray, lead: float, place: list[float], rng: np.random.Generator) -> tuple:
     """A run through the elections in which the governments follow from those of the rule; the first is that of the record."""
-    pairs, last, seen = set(), None, []
+    pairs, last, seen = {}, None, []
     grand = {CAMPS.index("soc"), CAMPS.index("chr")}
     for e in elections:
         if not e["camps"]:
@@ -231,10 +249,10 @@ def closed(elections: list[dict], a: np.ndarray, lead: float, place: list[float]
             s = e["camps"]
         else:
             all_ = sets(e["seats"], int(order[0] if rng.random() < lead or e["seats"][order[1]] <= 0 else order[1]))
-            z = causes(e["seats"], all_, place, pairs, last) @ a
+            z = causes(e["seats"], all_, place, pairs, last, oldest(e["date"], name)) @ a
             w = np.exp(z - z.max())
             s = all_[rng.choice(len(all_), p=w / w.sum())]
-        remember(pairs, s)
+        remember(pairs, s, e["date"])
         last = s
         seen.append((set(order[:2].tolist()) <= s, len(s) == 1, len(s), grand <= s))
     return tuple(np.mean(seen, 0))
@@ -248,10 +266,9 @@ def known_shares(elections: list[dict]) -> np.ndarray:
 def coalitions(data: dict, places: dict[str, float]) -> None:
     place = [places[c] for c in CAMPS]
     print("places from left to right:", {c: round(p, 2) for c, p in places.items()})
-    table = {k: formation_rows(v, place) for k, v in data.items()}
-    print(sum(map(len, table.values())), "governments")
     total, fitted = dict.fromkeys(CANDIDATES, 0.0), {}
     for name, use in CANDIDATES.items():
+        table = {k: formation_rows(v, place, name) for k, v in data.items()}
         for k, mine in table.items():
             a = conditional([c for j, t in table.items() if j != k for c in t], use)
             fitted[name, k] = a
@@ -267,7 +284,7 @@ def coalitions(data: dict, places: dict[str, float]) -> None:
         mean, austria = [], None
         for k, mine in data.items():
             lead = float(np.mean([x for j in data if j != k for x in heads(data[j])]))
-            runs = np.array([closed(mine, fitted[name, k], lead, place, rng) for _ in range(DRAWS)])
+            runs = np.array([closed(name, mine, fitted[name, k], lead, place, rng) for _ in range(DRAWS)])
             mean.append(runs.mean(0))
             if k == "AUT":
                 austria = runs[:, 3]
