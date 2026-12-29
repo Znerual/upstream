@@ -13,6 +13,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::entry::{self, Camp, Rule};
+use super::fifth::Fifth;
 use super::founding::{self, Choice, Own, Split, SplitRule};
 use super::model::{self, CAMPS, FLOOR, Government, JUDGED, N, Shares};
 use super::names::{self, Name};
@@ -97,6 +98,8 @@ pub struct Tables {
     pub parties: Vec<CampDef>,
     /// Seats of the national parliament by election of the record.
     pub seats: Vec<((i32, u32), [u32; N])>,
+    /// Forecast of a candidate under test in place of `model`; never read from a table, so the game has none.
+    pub candidate: Option<Fifth>,
 }
 
 impl Tables {
@@ -135,6 +138,7 @@ impl Tables {
             names: names::parse(&text(folder.join("names.csv"))?)?,
             parties: positions.party,
             seats,
+            candidate: None,
         }))
     }
 }
@@ -567,8 +571,10 @@ impl Engine<'_> {
             government: g,
         };
         let c = k.case(&now);
-        let plain = panel::predict(&m.form, &m.effects, m.volatility, &c);
-        let mut p = plain;
+        let mut p = match &t.candidate {
+            Some(f) => f.predict(&m.form, &c),
+            None => panel::predict(&m.form, &m.effects, m.volatility, &c),
+        };
         if s.party < N {
             p[s.party] *= water.exp();
         }
