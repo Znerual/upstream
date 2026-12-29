@@ -29,4 +29,16 @@ Commands: `uv run --project pipeline python -I pipeline/avalanche_roads.py test 
 
 **In the game.** The switches `level` and `damage` are on, `release` stays off. The Rust model gives the frozen levels on all 7,280 region days of the Austrian test. The limit of the damages gives as many days as the snowfall rule from 1961/62 to 2022/23 (25,565 against 25,562 unit days).
 
-@@EFFECTS@@
+**Effects, switches `level` and `damage` on against off** (`scripts/campaign_cache.sh`, program and package the same in each pair, package `53bbad6c…`, processor path):
+
+| Run, Austria | Points off | Points on |
+|---|---|---|
+| to 2100, passive, seeds 1; 2; 3 | 50.3; 50.3; no change | 50.3; 50.0; no change |
+| to 2100, scripted, seeds 1; 2; 3 | 57.4; 57.8; 58.2 | 58.0; 57.8; 58.1 |
+| to 2050, passive; steady | 51.2; 56.6 | 51.2; 56.7 |
+| to 2000, passive; steady | 48.7; 52.5 | 48.7; 52.5 |
+
+- **Scenarios:** 78 runs of all packages. No objective changes between met and not met; the points move by at most 0.2 (`last-ice` and `recovery`, scripted). The packages of the Ybbs have no avalanche tables and stay the same. No target or reference was changed.
+- **Damages, passive campaign 1950 to 2100, seed 1:** 292 damages for 116.8 million EUR against 279 for 111.6. Trigger days 52,596 against 57,001: more before 2000, fewer after.
+- **Time, model alone, winter season, 3 threads, load below 9, means of three runs:** 0.29 s; without the forests of the level 0.24 s; without forests and events 0.17 s. **The budget of 0.2 s is exceeded.**
+- **Old saves:** two saves written by main 77dd5310, before a winter and before a summer, load and play on; in the one before the winter the river flow and the points of the fourth season after it equal those of main (the only one that main prints).

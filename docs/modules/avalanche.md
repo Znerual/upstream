@@ -289,7 +289,7 @@ The entries on the danger level against bulletins up to 2025/26 speak of the ord
 
 ## 8. Cost
 
-**With the forests of the level and the law of the damages**, 2026-12-28, model alone at load 30, winter season on one thread, two runs each: 0.72 s, without the forests 0.61 s, without forests and events 0.51 s. That is about a sixth more than before on the same machine at the same load; with 3 threads on a quieter machine about 0.03 s more than the 0.19 s below, so **the budget of 0.2 s is slightly exceeded**. It was not measured on a quiet machine.
+**With the forests of the level and the law of the damages**, 2026-12-29, model alone, winter season with 3 threads at load below 9, three runs each: 0.27, 0.30 and 0.30 s, without the forests 0.19, 0.24 and 0.27 s, without forests and events 0.13, 0.20 and 0.18 s. **The budget of 0.2 s is exceeded by about 0.09 s.** The walks through the trees are the place to save time.
 
 **With the events**, 2026-12-27, model alone, winter season with 3 threads at load 15, three runs: 0.189 s against 0.146 s without them. The budget of 0.2 s is kept with little to spare; under more load it is exceeded.
 
