@@ -1596,10 +1596,6 @@ msgid "Smaller suppliers together: {n} million EUR."
 msgstr "Kleinere Lieferanten zusammen: {1} Mio. EUR."
 
 #: regions/common/explain.toml
-msgid "Closed by floods"
-msgstr "Durch Überflutung stillgelegt"
-
-#: regions/common/explain.toml
 msgid "Closed by a shortage of water"
 msgstr "Durch Wassermangel stillgelegt"
 
@@ -1750,6 +1746,10 @@ msgstr "an Zügen in Finnland und der Schweiz gemessen"
 #: regions/common/explain.toml
 msgid "from the literature"
 msgstr "aus der Literatur"
+
+#: regions/common/explain.toml
+msgid "untested range"
+msgstr "ungeprüfte Spanne"
 
 #: regions/common/explain.toml
 msgid "set for the game"
@@ -2352,8 +2352,8 @@ msgid "Own water of industry and power stations"
 msgstr "Eigenes Wasser von Industrie und Kraftwerken"
 
 #: regions/common/feature_classes.toml
-msgid "The volumes are those of the national statistics, and the game takes this water from rivers and wells. After the record the last year stays. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
-msgstr "Die Mengen stammen aus der österreichischen Statistik, und das Spiel entnimmt dieses Wasser aus Flüssen und Brunnen. Nach der Aufzeichnung gilt das letzte Jahr weiter. Vor 1980 und von 2003 bis 2017 sind die meisten Jahre geschätzt, und das Kühlwasser nach 2019 ist eine Untergrenze."
+msgid "The volumes are those of the national statistics, and the game takes this water from rivers and wells. For years after the record the last recorded volumes are carried on, which is an assumption. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
+msgstr "Die Mengen stammen aus der österreichischen Statistik, und das Spiel entnimmt dieses Wasser aus Flüssen und Brunnen. Für Jahre nach der Aufzeichnung gelten die letzten erfassten Mengen weiter; das ist eine Annahme. Vor 1980 und von 2003 bis 2017 sind die meisten Jahre geschätzt, und das Kühlwasser nach 2019 ist eine Untergrenze."
 
 #: regions/common/feature_classes.toml
 msgid "Statistik Austria, water use in industry; Eurostat, water abstraction; environmental statements of single works"
@@ -2402,6 +2402,194 @@ msgstr "% pro Jahr"
 #: regions/common/feature_classes.toml
 msgid "The chance is drawn once for a campaign, the year and the size of a spike for each spike."
 msgstr "Die Wahrscheinlichkeit wird einmal je Kampagne gezogen, Jahr und Größe für jeden Sprung einzeln."
+
+#: regions/common/feature_classes.toml
+msgid "Lines closed by debris flows"
+msgstr "Sperren durch Muren"
+
+#: regions/common/feature_classes.toml
+msgid "Heavy rain in steep catchments closes roads and railways below the slopes. The number of closures follows the record of the railways. Which line is hit on which day is not known: at none of five dated places had the rule been met."
+msgstr "Starker Regen in steilen Einzugsgebieten sperrt Straßen und Bahnstrecken unter den Hängen. Die Zahl der Sperren folgt den Aufzeichnungen der Bahn. Welche Strecke an welchem Tag getroffen wird, ist nicht bekannt: An keinem von fünf datierten Orten war die Regel erfüllt."
+
+#: regions/common/feature_classes.toml
+msgid "Press reports on Austrian railways; road closures of British Columbia (DriveBC) and Norway (National Road Database)"
+msgstr "Medienberichte über österreichische Bahnstrecken; Straßensperren in British Columbia (DriveBC) und Norwegen (nationale Straßendatenbank)"
+
+#: regions/common/feature_classes.toml
+msgid "events that closed Austrian railways between 2012 and 2023"
+msgstr "Ereignisse, die zwischen 2012 und 2023 österreichische Bahnstrecken gesperrt haben"
+
+#: regions/common/feature_classes.toml
+msgid "closed railway lines a year"
+msgstr "gesperrten Bahnstrecken pro Jahr"
+
+#: regions/common/feature_classes.toml
+msgid "The rate is drawn once for a campaign. A road stays closed as long as in one of 80 recorded events, a railway as long as in one of five."
+msgstr "Die Häufigkeit wird einmal pro Kampagne gezogen. Eine Straße bleibt so lange gesperrt wie bei einem von 80 erfassten Ereignissen, eine Bahnstrecke so lange wie bei einem von fünf."
+
+#: regions/common/feature_classes.toml
+msgid "Lines blocked by deep snow"
+msgstr "Strecken, die tiefer Schnee blockiert"
+
+#: regions/common/feature_classes.toml
+msgid "On days with deep snow, stuck lorries block a road and fallen trees a railway for some hours. The number follows the cases below, which come from press reports and are not complete. Which line is blocked on which day is not known."
+msgstr "An Tagen mit tiefem Schnee blockieren hängen gebliebene Lkw eine Straße und umgestürzte Bäume eine Bahnstrecke für einige Stunden. Die Zahl folgt den Fällen unten, die aus Medienberichten stammen und nicht vollständig sind. Welche Strecke an welchem Tag blockiert ist, ist nicht bekannt."
+
+#: regions/common/feature_classes.toml
+msgid "Press reports on Austrian main roads; road closures of British Columbia (DriveBC); trains of Switzerland"
+msgstr "Medienberichte über österreichische Hauptstraßen; Straßensperren in British Columbia (DriveBC); Züge in der Schweiz"
+
+#: regions/common/feature_classes.toml
+msgid "events on Austrian main roads between 2012 and 2026"
+msgstr "Ereignisse auf österreichischen Hauptstraßen zwischen 2012 und 2026"
+
+#: regions/common/feature_classes.toml
+msgid "events on main roads a year"
+msgstr "Ereignissen auf Hauptstraßen pro Jahr"
+
+#: regions/common/feature_classes.toml
+msgid "The rate is drawn once for a campaign, for roads and railways apart. A road is blocked as long as in one of 82 recorded events, a railway for 3 to 16 hours."
+msgstr "Die Häufigkeit wird einmal pro Kampagne gezogen, für Straßen und Bahnstrecken getrennt. Eine Straße ist so lange blockiert wie bei einem von 82 erfassten Ereignissen, eine Bahnstrecke 3 bis 16 Stunden."
+
+#: regions/common/feature_classes.toml
+msgid "Works on motorways"
+msgstr "Arbeiten an Autobahnen"
+
+#: regions/common/feature_classes.toml
+msgid "Simulated contracts for works on motorways in use, not the real ones: their place, number, value and days follow the contracts of ASFINAG from 2019 to 2021. They slow no line, and no budget of yours pays for them."
+msgstr "Simulierte Aufträge für Arbeiten an bestehenden Autobahnen, nicht die wirklichen: Ort, Zahl, Wert und Dauer folgen den Aufträgen der ASFINAG von 2019 bis 2021. Sie bremsen keine Strecke, und keines deiner Budgets bezahlt sie."
+
+#: regions/common/feature_classes.toml
+msgid "Core data of public procurement (data.gv.at, CC BY 4.0)"
+msgstr "Kerndaten der öffentlichen Beschaffung (data.gv.at, CC BY 4.0)"
+
+#: regions/common/feature_classes.toml
+msgid "contracts of 2019 to 2021 (range: 10 to 90 % of them)"
+msgstr "Aufträge von 2019 bis 2021 (Spanne: 10 bis 90 % davon)"
+
+#: regions/common/feature_classes.toml
+msgid "million EUR a contract"
+msgstr "Mio. EUR pro Auftrag"
+
+#: regions/common/feature_classes.toml
+msgid "The place, the value and the days of each contract are drawn by chance."
+msgstr "Ort, Wert und Dauer jedes Auftrags werden zufällig gezogen."
+
+#: regions/common/feature_classes.toml
+msgid "Every tested rule on place, number, value and days held on two unseen parts of the record. The payer was right in 14 of 14 tender families, but 20 families were required."
+msgstr "Alle geprüften Regeln zu Ort, Zahl, Wert und Dauer hielten an zwei ungesehenen Teilen der Aufzeichnung. Der Zahler stimmte bei 14 von 14 Ausschreibungen, verlangt waren aber 20."
+
+#: regions/common/feature_classes.toml
+msgid "Lines closed by floods"
+msgstr "Sperren durch Hochwasser"
+
+#: regions/common/feature_classes.toml
+msgid "A flood closes a line when it is rarer than the line is built for and puts more than 200 m of it under water. Roads stay closed as long as in one of 51 recorded floods of British Columbia."
+msgstr "Ein Hochwasser sperrt eine Strecke, wenn es seltener ist als jenes, für das sie gebaut ist, und mehr als 200 m davon unter Wasser setzt. Straßen bleiben so lange gesperrt wie bei einem von 51 erfassten Hochwassern in British Columbia."
+
+#: regions/common/feature_classes.toml
+msgid "Press reports on Austrian railways; closed sections of the Danube (DORIS, Danube Commission); road closures of British Columbia (DriveBC)"
+msgstr "Medienberichte über österreichische Bahnstrecken; gesperrte Abschnitte der Donau (DORIS, Donaukommission); Straßensperren in British Columbia (DriveBC)"
+
+#: regions/common/feature_classes.toml
+msgid "The time that railways stay closed rests on four floods (2005, 2013, 2021 and 2024), that of the Danube on four (2013, 2020 and two in 2024). The floods that roads and railways withstand are a judgement."
+msgstr "Wie lange Bahnstrecken gesperrt bleiben, beruht auf vier Hochwassern (2005, 2013, 2021 und 2024), bei der Donau ebenfalls auf vier (2013, 2020 und zwei im Jahr 2024). Welche Hochwasser Straßen und Bahnstrecken aushalten, ist eine Einschätzung."
+
+#: regions/common/feature_classes.toml
+msgid "Links between large firms"
+msgstr "Verbindungen zwischen großen Firmen"
+
+#: regions/common/feature_classes.toml
+msgid "The game knows which industries supply each other, but not which firm supplies which. It guesses the links between the large firms from their industry, size and place. A failed firm harms its guessed customers."
+msgstr "Das Spiel weiß, welche Branchen einander beliefern, aber nicht, welche Firma welche beliefert. Es schätzt die Verbindungen der großen Firmen aus Branche, Größe und Ort. Fällt eine Firma aus, schadet das ihren vermuteten Kunden."
+
+#: regions/common/feature_classes.toml
+msgid "Business registers and annual reports for the firms; no open source for their links"
+msgstr "Firmenregister und Geschäftsberichte für die Firmen; keine offene Quelle für ihre Verbindungen"
+
+#: regions/common/feature_classes.toml
+msgid "No open source names the suppliers of Austrian firms, so there is no case to compare with. In six campaigns the links changed the output of a season by at most -0.37 to +0.20 %."
+msgstr "Keine offene Quelle nennt die Lieferanten österreichischer Firmen, daher gibt es keinen Fall zum Vergleich. In sechs Kampagnen änderten die Verbindungen die Wirtschaftsleistung einer Jahreszeit höchstens um -0,37 bis +0,20 %."
+
+#: regions/common/feature_classes.toml
+msgid "Damage to waterworks"
+msgstr "Schäden an Wasserwerken"
+
+#: regions/common/feature_classes.toml
+msgid "Ice jams, debris flows and avalanches can damage intakes, springs, wells and mains. The days with such a danger come from the simulation. Whether a waterworks is hit, and what the repair costs, is an estimate."
+msgstr "Eisstöße, Muren und Lawinen können Entnahmen, Quellen, Brunnen und Leitungen beschädigen. Die Tage mit einer solchen Gefahr kommen aus der Simulation. Ob ein Wasserwerk getroffen wird und was die Reparatur kostet, ist eine Schätzung."
+
+#: regions/common/feature_classes.toml
+msgid "No register of damaged waterworks is open"
+msgstr "Kein Verzeichnis beschädigter Wasserwerke ist öffentlich"
+
+#: regions/common/feature_classes.toml
+msgid "Reports give only sums for a flood year, such as 10 million EUR for the waterworks in 2002, and no single case with its cause, its cost and the number of waterworks at risk."
+msgstr "Berichte nennen nur Summen für ein Hochwasserjahr, etwa 10 Mio. EUR für die Wasserwerke im Jahr 2002, aber keinen einzelnen Fall mit Ursache, Kosten und Zahl der gefährdeten Wasserwerke."
+
+#: regions/common/feature_classes.toml
+msgid "Electricity for cooling"
+msgstr "Strom für Kühlung"
+
+#: regions/common/feature_classes.toml
+msgid "On hot days the consumption rises with the heat above 21 °C. The part is small: 0.1 % of the consumption of a normal year follows the hot days."
+msgstr "An heißen Tagen steigt der Verbrauch mit der Hitze über 21 °C. Der Anteil ist klein: 0,1 % des Verbrauchs eines normalen Jahres folgt den heißen Tagen."
+
+#: regions/common/feature_classes.toml
+msgid "Töglhofer and others 2012, Graz University of Technology"
+msgstr "Töglhofer und andere 2012, Technische Universität Graz"
+
+#: regions/common/feature_classes.toml
+msgid "It rests on one study of the Austrian load. The record of air conditioners was too poor for a test."
+msgstr "Sie beruht auf einer einzigen Studie zum österreichischen Stromverbrauch. Die Aufzeichnung der Klimageräte war für eine Prüfung zu dürftig."
+
+#: regions/common/feature_classes.toml
+msgid "Effects of world events"
+msgstr "Wirkungen von Weltereignissen"
+
+#: regions/common/feature_classes.toml
+msgid "The dates and facts of the events are recorded, and so is the rise of prices that makes works dearer. How much an event moves approval, output, laws and research is set for the game."
+msgstr "Datum und Inhalt der Ereignisse sind belegt, ebenso der Anstieg der Preise, der den Betrieb verteuert. Wie stark ein Ereignis Zustimmung, Wirtschaftsleistung, Gesetze und Forschung bewegt, ist für das Spiel festgelegt."
+
+#: regions/common/feature_classes.toml
+msgid "Named with every event; prices: WIFO, Statistics Austria, World Bank"
+msgstr "Bei jedem Ereignis genannt; Preise: WIFO, Statistik Austria, Weltbank"
+
+#: regions/common/feature_classes.toml
+msgid "No survey or count from the time of the events gives the size of these effects."
+msgstr "Keine Umfrage oder Zählung aus der Zeit der Ereignisse nennt die Größe dieser Wirkungen."
+
+#: regions/common/feature_classes.toml
+msgid "Damage by floods"
+msgstr "Schäden durch Hochwasser"
+
+#: regions/common/feature_classes.toml
+msgid "The damage grows with the rarity of the flood and with the people and buildings in the catchment. The amount for a single flood can be far too high or too low."
+msgstr "Der Schaden wächst mit der Seltenheit des Hochwassers und mit den Menschen und Gebäuden im Einzugsgebiet. Der Betrag für ein einzelnes Hochwasser kann viel zu hoch oder zu niedrig sein."
+
+#: regions/common/feature_classes.toml
+msgid "Recorded damage of Austrian floods since 1965 (HANZE, EU Solidarity Fund, Federal Ministry of Agriculture)"
+msgstr "Erfasste Schäden österreichischer Hochwasser seit 1965 (HANZE, Solidaritätsfonds der EU, Landwirtschaftsministerium)"
+
+#: regions/common/feature_classes.toml
+msgid "Test of 28 December 2026: of ten floods that the rule had not seen, two came within a factor of 2 of the recorded damage. A second rule failed as well."
+msgstr "Prüfung vom 28. Dezember 2026: Von zehn Hochwassern, die die Regel nicht kannte, lagen zwei innerhalb des Faktors 2 um den erfassten Schaden. Auch eine zweite Regel bestand nicht."
+
+#: regions/common/feature_classes.toml
+msgid "Path of the economy"
+msgstr "Verlauf der Wirtschaft"
+
+#: regions/common/feature_classes.toml
+msgid "After the record the game plays one possible path of output, prices and jobs. The path is no forecast; the fan shows how far apart such paths lie."
+msgstr "Nach der Aufzeichnung spielt das Spiel einen möglichen Verlauf von Wirtschaftsleistung, Preisen und Arbeitsplätzen. Er ist keine Prognose; der Fächer zeigt, wie weit solche Verläufe auseinanderliegen."
+
+#: regions/common/feature_classes.toml
+msgid "National accounts of Statistics Austria and Eurostat"
+msgstr "Volkswirtschaftliche Gesamtrechnungen von Statistik Austria und Eurostat"
+
+#: regions/common/feature_classes.toml
+msgid "Test of 23 December 2026: on past years the model forecast no better than a simple continuation of the past values."
+msgstr "Prüfung vom 23. Dezember 2026: Für vergangene Jahre war das Modell nicht besser als eine einfache Fortschreibung der bisherigen Werte."
 
 #: regions/common/food.toml
 msgid "Cereals"
@@ -4972,8 +5160,8 @@ msgid "North Korean troops crossed the 38th parallel this morning. Traders expec
 msgstr "Nordkoreanische Truppen haben heute Morgen den 38. Breitengrad überschritten. Händler erwarten einen Ansturm auf Rohstoffe, weil die Großmächte aufrüsten. Ökonomen warnen vor steigenden Preisen für Stahl, Zement und Treibstoff, während Europas Fabriken eine Flut neuer Exportaufträge melden."
 
 #: regions/common/world_events.toml
-msgid "The Korean War boom raised commodity prices sharply in 1950 and 1951 and lifted European exports; running cost +8 % for 6 seasons and industry approval +3 are game values for a modest price and order effect."
-msgstr "Der Koreaboom trieb 1950 und 1951 die Rohstoffpreise stark hinauf und steigerte Europas Exporte; Betriebskosten +8 % für 6 Jahreszeiten und Zustimmung der Industrie +3 sind Spielwerte für eine mäßige Wirkung auf Preise und Aufträge."
+msgid "The Korean War boom raised commodity prices sharply in 1950 and 1951 and lifted European exports. Running cost +1.3 % until the end of 1951: wholesale prices in Austria rose by 5.1 % more than the cost of living (WIFO), and materials are a quarter of the running cost of a water supplier. Industry approval +3 is a game value."
+msgstr "Der Koreaboom trieb 1950 und 1951 die Rohstoffpreise stark hinauf und steigerte Europas Exporte. Betriebskosten +1,3 % bis Ende 1951: Die Großhandelspreise in Österreich stiegen um 5,1 % stärker als die Lebenshaltungskosten (WIFO), und Material macht ein Viertel der Betriebskosten eines Wasserversorgers aus. Zustimmung der Industrie +3 ist ein Spielwert."
 
 #: regions/common/world_events.toml
 msgid "Geophysical Year"
@@ -5152,8 +5340,8 @@ msgid "Arab oil producers have announced an embargo and production cuts against 
 msgstr "Arabische Ölproduzenten haben ein Embargo und Kürzungen gegen Länder angekündigt, die Israel unterstützen. Der Rohölpreis dürfte auf ein Mehrfaches steigen. Regierungen bereiten Rationierungen und autofreie Tage vor, und die Industrie fürchtet eine Rezession."
 
 #: regions/common/world_events.toml
-msgid "The 1973 oil shock quadrupled the oil price (about 3 to 12 USD per barrel) and ended the post-war boom; running cost +15 % for 2 years (pumping and treatment energy), output -2 % for 6 seasons."
-msgstr "Der Ölschock von 1973 vervierfachte den Ölpreis (von etwa 3 auf 12 USD pro Fass) und beendete den Nachkriegsboom; Betriebskosten +15 % für 2 Jahre (Energie für Pumpen und Aufbereitung), Wirtschaftsleistung -2 % für 6 Jahreszeiten."
+msgid "The 1973 oil shock quadrupled the oil price (about 3 to 12 USD per barrel) and ended the post-war boom. Running cost +1 % for 2 years: wholesale prices in Austria rose by up to 5.1 % more than consumer prices (WIFO, World Bank), and materials are a quarter of the running cost of a water supplier. Output -2 % for 6 seasons is a game value."
+msgstr "Der Ölschock von 1973 vervierfachte den Ölpreis (von etwa 3 auf 12 USD pro Fass) und beendete den Nachkriegsboom. Betriebskosten +1 % für 2 Jahre: Die Großhandelspreise in Österreich stiegen um bis zu 5,1 % stärker als die Verbraucherpreise (WIFO, Weltbank), und Material macht ein Viertel der Betriebskosten eines Wasserversorgers aus. Wirtschaftsleistung -2 % für 6 Jahreszeiten ist ein Spielwert."
 
 #: regions/common/world_events.toml
 msgid "UN Water Conference"
@@ -5192,8 +5380,8 @@ msgid "The Shah of Iran has left the country after months of strikes and protest
 msgstr "Der Schah hat den Iran nach Monaten voller Streiks und Proteste verlassen. Die iranischen Ölexporte sind fast zum Erliegen gekommen, und Händler treiben den Rohölpreis hinauf. Ökonomen fürchten nur fünf Jahre nach dem ersten einen zweiten Ölschock."
 
 #: regions/common/world_events.toml
-msgid "The 1979 oil crisis roughly doubled the oil price; running cost +10 % for 2 years, output -1 % for 6 seasons."
-msgstr "Die Ölkrise von 1979 verdoppelte den Ölpreis ungefähr; Betriebskosten +10 % für 2 Jahre, Wirtschaftsleistung -1 % für 6 Jahreszeiten."
+msgid "The 1979 oil crisis roughly doubled the oil price. Running cost +0.6 % for 3 years: wholesale prices in Austria rose by up to 4.1 % more than consumer prices (WIFO, World Bank), and materials are a quarter of the running cost of a water supplier. Output -1 % for 6 seasons is a game value."
+msgstr "Die Ölkrise von 1979 verdoppelte den Ölpreis ungefähr. Betriebskosten +0,6 % für 3 Jahre: Die Großhandelspreise in Österreich stiegen um bis zu 4,1 % stärker als die Verbraucherpreise (WIFO, Weltbank), und Material macht ein Viertel der Betriebskosten eines Wasserversorgers aus. Wirtschaftsleistung -1 % für 6 Jahreszeiten ist ein Spielwert."
 
 #: regions/common/world_events.toml
 msgid "Climate conference"
@@ -5512,8 +5700,8 @@ msgid "Russian troops have invaded Ukraine. Gas and power prices on European exc
 msgstr "Russische Truppen sind in die Ukraine einmarschiert. Die Preise für Gas und Strom an Europas Börsen sprangen binnen Tagen auf Rekordwerte, und Regierungen suchen andere Lieferanten. Versorger warnen, dass Pumpen und Aufbereitung von Wasser heuer viel mehr kosten werden."
 
 #: regions/common/world_events.toml
-msgid "The 2022 energy crisis raised gas and power prices several times over; running cost +20 % for 2 years (energy share of utility costs), output -1 % for 4 seasons."
-msgstr "Die Energiekrise von 2022 hob die Preise für Gas und Strom auf ein Mehrfaches; Betriebskosten +20 % für 2 Jahre (Energieanteil an den Kosten der Versorger), Wirtschaftsleistung -1 % für 4 Jahreszeiten."
+msgid "The 2022 energy crisis raised gas and power prices several times over. Running cost +1.6 % for 2 years: wholesale prices in Austria rose by up to 11.4 % more than consumer prices (Statistics Austria, World Bank), and materials are a quarter of the running cost of a water supplier; the electricity of the network has its own price. Output -1 % for 4 seasons is a game value."
+msgstr "Die Energiekrise von 2022 hob die Preise für Gas und Strom auf ein Mehrfaches. Betriebskosten +1,6 % für 2 Jahre: Die Großhandelspreise in Österreich stiegen um bis zu 11,4 % stärker als die Verbraucherpreise (Statistik Austria, Weltbank), und Material macht ein Viertel der Betriebskosten eines Wasserversorgers aus; der Strom des Netzes hat einen eigenen Preis. Wirtschaftsleistung -1 % für 4 Jahreszeiten ist ein Spielwert."
 
 #: regions/common/world_events.toml
 msgid "SWOT"

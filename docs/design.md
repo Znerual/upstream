@@ -660,8 +660,8 @@ Class B is a record that is shown without a model. Class C is a range from compa
 acting only inside that range; it is open only where class A failed for lack of data, and never without the label. The rule, decided 2026-12-28 by the
 coordinator on the owner's mandate, stands in [design/feature-classes.md](design/feature-classes.md).
 
-Every feature of class B and C has a row in `regions/common/feature_classes.toml` and a mark in the game ("From the record", "Untested range"; `frontend/scripts/class_mark.gd`). Section 13 of the
-rule lists them, and the untested rules that act on fewer than five cases and wait for a decision.
+Every feature of class B and C has a row in `regions/common/feature_classes.toml` and a mark in the game ("From the record", "Untested range"; `frontend/scripts/class_mark.gd`). Rules that were in the game before
+and rest on fewer than five cases or failed a test keep acting, with marks of their own ("Estimate, fewer than five cases", "Failed its test"); no new feature may enter that way. Sections 13 and 15 of the rule list them.
 
 Before such a feature is built, a design document sets out the options. The owner left the open questions of these documents to the coordinator; each document
 now lists its decisions with the reasons.
@@ -672,4 +672,4 @@ now lists its decisions with the reasons.
 | Electricity by state | [design/power-states.md](design/power-states.md) | no model of the states; the Salzburg line and congestion as quoted text (built); cooling water limits next, as class A |
 | Closures by avalanche danger | [design/avalanche-closures.md](design/avalanche-closures.md) | a risk by valley and winter, class C, not built; the present 95 mm rule is labelled (built) |
 | World food price spikes | [design/food-price-spikes.md](design/food-price-spikes.md) | a labelled scenario card with the recorded frequency, in `game/water-demand-links-2` |
-| Works on motorways | [design/feature-classes.md](design/feature-classes.md), section 14 | shown as class C, acting on nothing; a later branch |
+| Works on motorways | [design/feature-classes.md](design/feature-classes.md), section 14 | shown as class C, acting on nothing (built) |

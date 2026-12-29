@@ -1,12 +1,13 @@
 extends SceneTree
-## Check of the marks of class B and C (class_mark.gd, regions/common/feature_classes.toml) in English and German: every feature of the table
+## Check of the marks of class B and C and of the older rules without cases or with a failed test (class_mark.gd, regions/common/feature_classes.toml) in English and German: every feature of the table
 ## has its word, its tooltip and its note; a range stands in the tooltip with its number of cases; nothing stays English in German.
 ## That the views carry the marks is tested in sim/upstream-godot/src/feature_classes.rs. Prints CLASS MARKS OK or CLASS MARKS FAIL.
 ##   godot --headless --path frontend -s res://scripts/class_mark_checks.gd
 
 const ClassMark := preload("res://scripts/class_mark.gd")
 const Language := preload("res://scripts/language.gd")
-const WORDS := {"en": {"B": "From the record", "C": "Untested range"}, "de": {"B": "Aus den Aufzeichnungen", "C": "Ungeprüfte Spanne"}}
+const WORDS := {"en": {"B": "From the record", "C": "Untested range", "E": "Estimate, fewer than five cases", "F": "Failed its test"},
+	"de": {"B": "Aus den Aufzeichnungen", "C": "Ungeprüfte Spanne", "E": "Schätzung aus weniger als fünf Fällen", "F": "Prüfung nicht bestanden"}}
 
 var failures := PackedStringArray()
 
@@ -48,6 +49,8 @@ func _feature(id: String, language: String) -> void:
 		var comma := "," if language == "de" else "."
 		for part in [ClassMark.number(f["low"]).replace(".", comma), ClassMark.number(f["high"]).replace(".", comma), str(f["cases"])]:
 			_check(part in tip, "%s: no %s in \"%s\"" % [where, part, tip])
+	if f["because"] != "":
+		_check(Language.text(f["because"]) in tip, "%s: the tooltip does not say why: \"%s\"" % [where, tip])
 	mark.pressed.emit()
 	for i in 3:
 		await process_frame

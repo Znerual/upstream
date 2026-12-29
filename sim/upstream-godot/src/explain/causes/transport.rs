@@ -237,7 +237,7 @@ impl Builder<'_, '_> {
                 "evidence.danger_days",
                 kind(&c.snow_days),
             ),
-            (blocked, "evidence.blocked", kind(&w.stuck_per_km)),
+            (blocked, "evidence.blocked", kind(&c.stuck_road)),
             (snow_road, "evidence.slow_road", kind(&w.road_speed)),
             (snow_road, "evidence.slow_covered", kind(&w.covered)),
         ]
@@ -302,6 +302,7 @@ fn status_key(status: Status) -> &'static str {
         Status::Measured => "evidence.measured",
         Status::Published => "evidence.published",
         Status::Estimated => "evidence.estimated",
+        Status::Range => "evidence.range",
         Status::GameDesign => "evidence.design",
     }
 }

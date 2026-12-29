@@ -35,12 +35,12 @@ runs of the other worktrees too. A stage that somebody ended this way says "ende
 
 ## Features without a test on unseen data
 
-`regions/common/feature_classes.toml` lists every feature that the game shows from a record (class B) or draws from an untested range (class C;
-`docs/design/feature-classes.md`). Three checks hold it:
+`regions/common/feature_classes.toml` lists every feature that the game shows from a record (class B) or draws from an untested range (class C), and the older
+rules that rest on fewer than five cases (kind E) or failed a test (kind F; `docs/design/feature-classes.md`, section 15). Three checks hold it:
 
-- `feature_classes.rs` (Rust, default run): a feature of class C that acts has at least five cases, else it is shown only; every feature has its mark
+- `feature_classes.rs` (Rust, default run): a feature of class C that acts has at least five cases, else it is shown only; kinds E and F are refused for every name outside a closed list; every feature has its mark
   in the views it names, or names the branch that brings it; no script marks a feature that the table does not name; page and validation entry exist.
-- `class_mark_checks.gd` (step `class_marks` of `frontend/check.sh`, both tiers): word, tooltip with range and number of cases, and note of every feature, in English and German.
+- `class_mark_checks.gd` (step `class_marks` of `frontend/check.sh`, both tiers): word, tooltip with range and number of cases or with the reason, and note of every feature, in English and German.
 - `validation_index.py --check`: an entry of class C has its sections and does not call itself passed, validated or verified.
 
 A feature that acts without a test and has no row in the table is found by none of them: that is a matter of review.

@@ -25,7 +25,8 @@ impl UpstreamActions {
     /// (DJF ...) and `stories`, an array with the lead story first; each story has `id`, `label`,
     /// `headline`, `deck`, `story`, `date` (YYYY-MM-DD), `weight` (3 lead, 2 story, 1 short),
     /// `effects` (lines in words), `source` and `link` (what explains a simulated item of the last
-    /// season: a page of the chain of causes, `window:<name>` or `economy:<tab>`; else empty).
+    /// season: a page of the chain of causes, `window:<name>` or `economy:<tab>`; else empty) and `rule` (the entry of
+    /// `feature_classes.toml` that marks what the story rests on, else empty).
     /// Places stand as `<u12>`. Empty when there is no such page.
     #[func]
     fn news_page(&self, index: i64) -> VarDictionary {
@@ -65,6 +66,7 @@ impl UpstreamActions {
                 e.set("effects", &lines);
                 e.set("source", &g(&s.source));
                 e.set("link", &g(&s.link));
+                e.set("rule", c.story_rule(&s.id));
                 e.to_variant()
             })
             .collect();

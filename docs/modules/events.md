@@ -28,7 +28,7 @@ Rules for the tables:
 - Every event has a date, the newspaper texts (`headline`, `deck`, `story`), a short `label`, its effects, a
   `reason` (why the effect and its size), a `source` and a `status` (`verified`: the date and the fact were found
   in the named source; `derived`: from a secondary summary or partly recalled; `estimated`: recalled).
-- Effect sizes are game values; the bounds of `WorldEvents::validate` keep them modest: approval shifts at most 8
+- Effect sizes are game values, but for the running cost of the price shocks (last section); the bounds of `WorldEvents::validate` keep them modest: approval shifts at most 8
   target points, output 0.9 to 1.03, potential output 0.97 to 1.03, running cost 0.8 to 1.3, reputation 10 points,
   relations 25 points, law capital 0.6 to 1.3, research factors 0.5 to 1.3, cholera imports 0.5 to 4, durations at
   most 15 years.
@@ -113,7 +113,7 @@ UnifrakturMaguntia, SIL Open Font License (`frontend/assets/fonts/`, with the li
 | Date | Event | Table | Effects in the game | Picture |
 |---|---|---|---|---|
 | 1950-03-23 | WMO founded (`wmo_founded`) | common | research cost -15 % (lasting): `nmhs` | none |
-| 1950-06-25 | Korean boom (`korean_war_boom`) | common | running cost +8 % (6 seasons); approval Industry and energy producers +3 (6 seasons) | Public domain |
+| 1950-06-25 | Korean boom (`korean_war_boom`) | common | running cost +1.3 % (6 seasons); approval Industry and energy producers +3 (6 seasons) | Public domain |
 | 1955-05-15 | State Treaty (`state_treaty`) | austria | approval all groups +4 (4 seasons); reputation +5 | Public domain |
 | 1957-07-01 | Geophysical Year (`igy`) | common | research cost -15 % (6 seasons): `weather_stations`, `radiosonde`, `evaporation_pans`, `groundwater_wells` | none |
 | 1957-10-04 | Space race (`sputnik`) | common | research time -20 % (lasting): `surface_water_mapping`, `satellite_precipitation`, `soil_moisture_satellite`, `grace`, `swot`; research cost -10 % (lasting): `surface_water_mapping`, `satellite_precipitation`, `soil_moisture_satellite`, `grace`, `swot` | Public domain |
@@ -124,10 +124,10 @@ UnifrakturMaguntia, SIL Open Font License (`frontend/assets/fonts/`, with the li
 | 1970-04-22 | Earth Day (`earth_day`) | common | approval Environmental groups +5 (2 years); political capital of Environmental flow -15 % (2 years) | Public domain |
 | 1972-07-23 | Landsat (`landsat1`) | common | opens `surface_water_mapping` | Public domain |
 | 1973-08-29 | Cholera in Naples (`naples_cholera`) | austria | cholera imports x3 (2 seasons) | none |
-| 1973-10-17 | Oil crisis (`oil_crisis_1973`) | common | running cost +15 % (2 years); output -2 % (6 seasons) | Public domain |
+| 1973-10-17 | Oil crisis (`oil_crisis_1973`) | common | running cost +1 % (2 years); output -2 % (6 seasons) | Public domain |
 | 1977-03-14 | UN Water Conference (`un_water_conference`) | common | research cost -10 % (lasting): `water_quality_lab`, `health_surveillance` | none |
 | 1978-11-05 | Zwentendorf (`zwentendorf`) | austria | approval Environmental groups +5 (2 years); approval Water utilities -3 (4 seasons) | CC BY-SA 4.0 |
-| 1979-01-16 | Second oil crisis (`oil_crisis_1979`) | common | running cost +10 % (2 years); output -1 % (6 seasons) | Public domain |
+| 1979-01-16 | Second oil crisis (`oil_crisis_1979`) | common | running cost +0.6 % (3 years); output -1 % (6 seasons) | Public domain |
 | 1979-02-12 | Climate conference (`climate_conference_1979`) | common | research cost -10 % (lasting): `climate_downscaling`, `ghg_scenarios` | none |
 | 1979-08-01 | Medium-range forecasts (`ecmwf_forecast`) | common | opens `nwp_ensemble` | none |
 | 1984-12-19 | Hainburg (`hainburg`) | austria | approval Environmental groups +6 (3 years); approval Water utilities -3 (4 seasons); political capital of Environmental flow -15 % (5 years) | CC BY-SA 4.0 |
@@ -150,14 +150,14 @@ UnifrakturMaguntia, SIL Open Font License (`frontend/assets/fonts/`, with the li
 | 2014-04-03 | Copernicus (`copernicus`) | common | research cost -20 % (lasting): `surface_water_mapping`, `swot` | CC BY-SA 2.0 FR |
 | 2015-12-12 | Paris Agreement (`paris_agreement`) | common | reputation +3; approval Environmental groups +3 (2 years); political capital of Energy and transport transition -15 % (2 years) | Public domain |
 | 2020-03-11 | COVID-19 (`covid`) | common | output -6 % (3 seasons); research cost -20 % (lasting): `health_surveillance` | Public domain |
-| 2022-02-24 | Energy crisis (`energy_crisis_2022`) | common | running cost +20 % (2 years); output -1 % (4 seasons) | CC0 |
+| 2022-02-24 | Energy crisis (`energy_crisis_2022`) | common | running cost +1.6 % (2 years); output -1 % (4 seasons) | CC0 |
 | 2022-12-16 | SWOT (`swot`) | common | opens `swot` | Public domain |
 | 2023-11-14 | AI weather (`ai_weather`) | common | opens `ai_weather` | none |
 
 ## Reasons and sources
 
 - **1950-03-23 WMO founded** (`wmo_founded`, verified). Common standards and technical help lower the cost of building a national hydromet service; the 15 % is a game value. Source: WMO Convention in force 23 March 1950: https://en.wikipedia.org/wiki/World_Meteorological_Organization
-- **1950-06-25 Korean boom** (`korean_war_boom`, derived). The Korean War boom raised commodity prices sharply in 1950 and 1951 and lifted European exports; running cost +8 % for 6 seasons and industry approval +3 are game values for a modest price and order effect. Source: Start of the war 25 June 1950: https://en.wikipedia.org/wiki/Korean_War ; the commodity price boom of 1950 and 1951 is recalled, not checked
+- **1950-06-25 Korean boom** (`korean_war_boom`, derived). The Korean War boom raised commodity prices sharply in 1950 and 1951 and lifted European exports. Running cost +1.3 % until the end of 1951: wholesale prices in Austria rose by 5.1 % more than the cost of living (WIFO), and materials are a quarter of the running cost of a water supplier. Industry approval +3 is a game value. Source: Start of the war 25 June 1950: https://en.wikipedia.org/wiki/Korean_War ; the commodity price boom of 1950 and 1951 is recalled, not checked
 - **1955-05-15 State Treaty** (`state_treaty`, verified). The end of the occupation lifted the national mood and Austria's standing; all groups +4 for 4 seasons, reputation +5. Source: Austrian State Treaty signed 15 May 1955 in the Belvedere, Vienna: https://en.wikipedia.org/wiki/Austrian_State_Treaty ; https://www.oesterreich.gv.at (Staatsvertrag 1955)
 - **1957-07-01 Geophysical Year** (`igy`, verified). The IGY paid for and coordinated stations and upper-air soundings; observing instruments cost 15 % less while it lasts (6 seasons, July 1957 to December 1958). Source: IGY 1 July 1957 to 31 December 1958, 67 countries: https://en.wikipedia.org/wiki/International_Geophysical_Year
 - **1957-10-04 Space race** (`sputnik`, verified). The space race that followed Sputnik (NASA 1958, weather and Earth observation satellites in the 1960s) sped up satellite technology; satellite research nodes take 20 % less time and cost 10 % less, lasting. Source: Launch 4 October 1957, 58 cm, period about 96 min: https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1957-001B ; https://en.wikipedia.org/wiki/Sputnik_1
@@ -168,10 +168,10 @@ UnifrakturMaguntia, SIL Open Font License (`frontend/assets/fonts/`, with the li
 - **1970-04-22 Earth Day** (`earth_day`, verified). 1970 marks the political breakthrough of environmental protection; environmentalists +5 approval for 2 years and environmental-flow laws need 15 % less political capital for 2 years. Source: Earth Day 22 April 1970, 20 million participants: https://en.wikipedia.org/wiki/Earth_Day ; European Conservation Year 1970 of the Council of Europe (recalled, no page checked)
 - **1972-07-23 Landsat** (`landsat1`, verified). Landsat 1 is the start of satellite surface-water mapping; the node opens with it. Source: Launched 23 July 1972, 18-day repeat: https://landsat.gsfc.nasa.gov/satellites/landsat-1/ ; https://en.wikipedia.org/wiki/Landsat_1
 - **1973-08-29 Cholera in Naples** (`naples_cholera`, derived). The 1973 Naples outbreak (El Tor cholera of the seventh pandemic) raised the risk of imported cases for a neighbour of Italy; imports x3 for 2 seasons. Source: 1973 cholera epidemic in Naples (El Tor, mussels): Maurizio et al. 2025, Open Medicine 20, 20241029, doi 10.1515/med-2024-1029 (abstract read); the day is approximate (first cases late August 1973, recalled)
-- **1973-10-17 Oil crisis** (`oil_crisis_1973`, verified). The 1973 oil shock quadrupled the oil price (about 3 to 12 USD per barrel) and ended the post-war boom; running cost +15 % for 2 years (pumping and treatment energy), output -2 % for 6 seasons. Source: Embargo from 17 October 1973, price about fourfold by 1974: https://en.wikipedia.org/wiki/1973_oil_crisis ; https://history.state.gov/milestones/1969-1976/oil-embargo
+- **1973-10-17 Oil crisis** (`oil_crisis_1973`, verified). The 1973 oil shock quadrupled the oil price (about 3 to 12 USD per barrel) and ended the post-war boom. Running cost +1 % for 2 years: wholesale prices in Austria rose by up to 5.1 % more than consumer prices (WIFO, World Bank), and materials are a quarter of the running cost of a water supplier. Output -2 % for 6 seasons is a game value. Source: Embargo from 17 October 1973, price about fourfold by 1974: https://en.wikipedia.org/wiki/1973_oil_crisis ; https://history.state.gov/milestones/1969-1976/oil-embargo
 - **1977-03-14 UN Water Conference** (`un_water_conference`, verified). The Mar del Plata Action Plan led to the International Drinking Water Supply and Sanitation Decade (1981 to 1990) and to water-quality monitoring programmes; quality laboratories and health surveillance cost 10 % less, lasting. Source: UN Water Conference, Mar del Plata, from 14 March 1977, first action plan on the right to drinking water: https://en.wikipedia.org/wiki/United_Nations_Water_Conference ; International Drinking Water Supply and Sanitation Decade 1981 to 1990 (recalled)
 - **1978-11-05 Zwentendorf** (`zwentendorf`, verified). The referendum made the anti-nuclear movement a political force and turned energy policy to hydropower; environmentalists +5 for 2 years, utilities -3 for 4 seasons. Source: Referendum 5 November 1978, 50.47 % no: https://en.wikipedia.org/wiki/1978_Austrian_nuclear_power_referendum ; Zwentendorf: https://en.wikipedia.org/wiki/Zwentendorf_Nuclear_Power_Plant
-- **1979-01-16 Second oil crisis** (`oil_crisis_1979`, verified). The 1979 oil crisis roughly doubled the oil price; running cost +10 % for 2 years, output -1 % for 6 seasons. Source: Shah left Iran 16 January 1979; price roughly doubled 1979 to 1980: https://en.wikipedia.org/wiki/1979_oil_crisis
+- **1979-01-16 Second oil crisis** (`oil_crisis_1979`, verified). The 1979 oil crisis roughly doubled the oil price. Running cost +0.6 % for 3 years: wholesale prices in Austria rose by up to 4.1 % more than consumer prices (WIFO, World Bank), and materials are a quarter of the running cost of a water supplier. Output -1 % for 6 seasons is a game value. Source: Shah left Iran 16 January 1979; price roughly doubled 1979 to 1980: https://en.wikipedia.org/wiki/1979_oil_crisis
 - **1979-02-12 Climate conference** (`climate_conference_1979`, verified). The conference launched the World Climate Programme, the root of later climate assessments; climate research nodes cost 10 % less, lasting. Source: First World Climate Conference, Geneva, 12 to 23 February 1979: https://en.wikipedia.org/wiki/World_Climate_Conference
 - **1979-08-01 Medium-range forecasts** (`ecmwf_forecast`, verified). The first operational medium-range forecasts of ECMWF open the numerical prediction node. Source: First operational medium-range forecast 1 August 1979: https://www.ecmwf.int/en/about/who-we-are/history ; https://en.wikipedia.org/wiki/European_Centre_for_Medium-Range_Weather_Forecasts
 - **1984-12-19 Hainburg** (`hainburg`, verified). The Hainburg occupation stopped the dam (Christmas truce of 21 December 1984), led to the Donau-Auen National Park (1996) and made river ecology a political issue; environmentalists +6 for 3 years, utilities -3 for 4 seasons, environmental-flow laws need 15 % less political capital for 5 years. Source: Occupation from 8 December 1984, police operation 19 December, truce 21 December: https://en.wikipedia.org/wiki/Occupation_of_the_Hainburger_Au ; Donau-Auen National Park 1996: https://www.donauauen.at
@@ -194,7 +194,7 @@ UnifrakturMaguntia, SIL Open Font License (`frontend/assets/fonts/`, with the li
 - **2014-04-03 Copernicus** (`copernicus`, verified). Free and open Landsat (2008) and Copernicus (2013 data policy) data cut the cost of satellite water mapping; surface-water mapping and SWOT-class altimetry cost 20 % less, lasting. Source: Sentinel-1A launched 3 April 2014: https://www.esa.int/Applications/Observing_the_Earth/Copernicus/Sentinel-1 ; free data policy: Commission Delegated Regulation (EU) No 1159/2013 ; Landsat free since 2008: Woodcock et al. 2008, Science 320, 1011, doi 10.1126/science.320.5879.1011a
 - **2015-12-12 Paris Agreement** (`paris_agreement`, verified). Paris raised the standing of countries with climate laws; reputation +3, environmentalists +3 for 2 years, the energy-transition law needs 15 % less political capital for 2 years. Source: Adopted 12 December 2015: https://unfccc.int/process-and-meetings/the-paris-agreement ; https://en.wikipedia.org/wiki/Paris_Agreement
 - **2020-03-11 COVID-19** (`covid`, derived). The 2020 recession (Austria: real GDP -6.3 %); output -6 % for 3 seasons; the pandemic strengthened health surveillance (cost -20 %, lasting). Source: WHO pandemic declaration 11 March 2020: https://en.wikipedia.org/wiki/COVID-19_pandemic ; Austria 2020 real GDP -6.3 %: IMF data table of https://en.wikipedia.org/wiki/Economy_of_Austria (secondary)
-- **2022-02-24 Energy crisis** (`energy_crisis_2022`, derived). The 2022 energy crisis raised gas and power prices several times over; running cost +20 % for 2 years (energy share of utility costs), output -1 % for 4 seasons. Source: Invasion 24 February 2022 and the energy crisis: https://en.wikipedia.org/wiki/2022_global_energy_crisis
+- **2022-02-24 Energy crisis** (`energy_crisis_2022`, derived). The 2022 energy crisis raised gas and power prices several times over. Running cost +1.6 % for 2 years: wholesale prices in Austria rose by up to 11.4 % more than consumer prices (Statistics Austria, World Bank), and materials are a quarter of the running cost of a water supplier; the electricity of the network has its own price. Output -1 % for 4 seasons is a game value. Source: Invasion 24 February 2022 and the energy crisis: https://en.wikipedia.org/wiki/2022_global_energy_crisis
 - **2022-12-16 SWOT** (`swot`, verified). SWOT opens the altimetry node. Source: Launched 16 December 2022: https://swot.jpl.nasa.gov/ ; https://cnes.fr/en/projects/swot
 - **2023-11-14 AI weather** (`ai_weather`, verified). The GraphCast publication marks AI weather models as usable; the node opens with it. Source: Lam et al. 2023, Science 382, 1416, doi 10.1126/science.adi2336, published 14 November 2023
 
@@ -208,8 +208,27 @@ UnifrakturMaguntia, SIL Open Font License (`frontend/assets/fonts/`, with the li
   well-known dates were not read in full.
 - Dates marked `derived` rest partly on recall (the day of the World Weather Watch decision, the adoption of the
   first IPCC report, the first cholera cases in Naples) and should be checked against primary sources.
-- Effect sizes are game values; the economic ones are scaled to the order of magnitude of the cited recessions and
+- Effect sizes are game values, but for the running cost of the price shocks (last section); the economic ones are scaled to the order of magnitude of the cited recessions and
   price shocks, not fitted.
 - The Austrian table holds Naples 1973 because Italy is a neighbour; a country table for another region would
   choose its own neighbourhood events.
 - Events have no regional reach inside the country yet (all effects are national).
+
+## Running cost from recorded prices (2026-12-29)
+
+Until 2026-12-29 the rise of the running cost was a game value (+8, +15, +10 and +20 %). It now follows recorded prices of Austria: materials are 25 % of the running cost of a water supplier (`[water_costs]` of
+`economy2.toml`), and an event raises them by what wholesale prices rose more than consumer prices, in the mean of the years that the effect lasts. The general rise of prices is no part, because the game counts in real money.
+
+    factor = 1 + 0.25 * (wholesale index / consumer index - 1)
+
+| Event | Wholesale prices | Consumer prices | Real rise against the year before the event | Factor |
+|---|---|---|---|---|
+| Korea, 1950 to 1951 | index 551 (1950), 740 (1951), 822 (1952), WIFO, Statistische Übersichten 1953, table 2.2 | cost of living 547.7, 700.1, 819.0, the same, table 2.3 | 5.1 % (1951), 0 (1952) | 1.013 |
+| Oil crisis 1973 | +15.1 % (1974), +6.4 % (1975), WIFO-Monatsberichte 3/1976 | +9.5 %, +8.4 % (World Bank, `FP.CPI.TOTL`) | 5.1 %, 3.1 % | 1.010 |
+| Oil crisis 1979 | about +4.4 % (1979, from its parts), +8.6 % (1980), +8.1 % (1981), WIFO-Monatsberichte 12/1979 and 3/1982 | +3.7, +6.3, +6.8 % | 0.7, 2.8, 4.1 % | 1.006 |
+| Energy crisis 2022 | +20.9 % (2022), -1.7 % (2023), Statistik Austria through the Economic Chamber | +8.5, +7.8 % | 11.4, 1.6 % | 1.016 |
+
+- The electricity of the network has its own price in the game (`energy.rs`), so the old +20 % of 2022 counted a part of it twice. The electricity of single works is in neither figure; that is a gap.
+- The values of 1980 and 1981 were read in excerpts of the monthly report, not in the report itself.
+- The prices are those of Austria for every region, because the table is common.
+- **Still game design:** approval, output, reputation, relations, laws, cost and time of research. They carry the mark "Estimate, fewer than five cases" (`docs/design/feature-classes.md`, section 16).

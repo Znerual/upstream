@@ -6,6 +6,7 @@ extends RefCounted
 ## changes nothing: there is no lever on this tab.
 
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
 const Language := preload("res://scripts/language.gd")
 const TradeMap := preload("res://scripts/trade_map.gd")
@@ -488,6 +489,7 @@ func _firms(body: Control, losses: Dictionary, places: Dictionary) -> void:
 	Style.gap(body, Style.SPACE_1)
 	Style.text(body, "Links between firms (simulated)", "title")
 	Style.text(body, FIRM_NOTE, "small", true)
+	ClassMark.add(body, "firm_links")
 	var closed: Array = losses["closed"].duplicate()
 	closed.sort_custom(func(a, b): return a["share"] > b["share"])
 	for f in closed.slice(0, CLOSED_ROWS):

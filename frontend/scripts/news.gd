@@ -22,6 +22,7 @@ extends Node
 ##   UPSTREAM_NEWS_PAGE=N    front page N of the archive (0 = oldest, -1 = latest)
 
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const Language := preload("res://scripts/language.gd")
 const Audio := preload("res://scripts/audio.gd")
 const Words := preload("res://scripts/explain_words.gd")
@@ -430,6 +431,15 @@ func _effects(box: VBoxContainer, s: Dictionary, lead: bool) -> void:
 	_text(lines, "WHAT IT MEANS FOR YOUR TERM" if lead else "IN THE GAME", "bold", 12, ACCENT)
 	for line in s["effects"]:
 		_text(lines, "\u2022 " + line, "regular", 15 if lead else 13)
+	match s.get("rule", ""):
+		"event_effects":
+			ClassMark.add(lines, "event_effects")
+		"flood_closures":
+			ClassMark.add(lines, "flood_closures")
+		"debris_closures":
+			ClassMark.add(lines, "debris_closures")
+		"snow_closures":
+			ClassMark.add(lines, "snow_closures")
 	_link(lines, s.get("link", ""))
 	if lead:
 		var gap := Control.new()

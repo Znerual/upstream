@@ -473,6 +473,7 @@ impl UpstreamActions {
                 let mut x = VarDictionary::new();
                 x.set("cause", &g(&cause_text(&c.cause, campaign.config())));
                 x.set("points", c.points);
+                x.set("event", is_world_event(&c.cause, campaign.config()));
                 x.to_variant()
             })
             .collect();
@@ -480,6 +481,14 @@ impl UpstreamActions {
         d.set("why", &why);
         d
     }
+}
+
+/// Whether a cause of the approval is a historic world event, whose points are an estimate.
+fn is_world_event(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> bool {
+    let upstream_game::groups::Cause::Event(label) = c else {
+        return false;
+    };
+    cfg.world_events.events.iter().any(|e| &e.label == label)
 }
 
 pub(crate) fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> String {

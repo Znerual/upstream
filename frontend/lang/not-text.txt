@@ -120,6 +120,8 @@ winter: hours and service must be positive
 paths.ruggedness_factors must have one value more than the limits
 closures.snow_days must not be empty
 closures: days must be positive and rise
+closures: recorded lengths need five cases or more, all positive
+closures: a range must be positive and rise
 closures.most_sets must be at least one
 cost: load_t and eur_km must be positive
 short = [0.6, 9.5]

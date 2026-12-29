@@ -119,17 +119,23 @@ pub struct ProtectionRules {
 #[serde(deny_unknown_fields)]
 pub struct ClosureRules {
     pub flood_km: Sourced<f64>,
-    pub debris_per_km: Sourced<f64>,
+    /// Hits of a debris flow for a km in the open, weighted by the slopes above.
+    pub debris_per_km: Sourced<Drawn>,
     pub snow_3d_mm: Sourced<f64>,
     pub snow_min_elevation_m: Sourced<f64>,
     pub snow_base_mm: Sourced<f64>,
     pub least_open_km: Sourced<f64>,
     pub snow_days: Sourced<Vec<f64>>,
-    /// Hours of a short closure by stuck lorries or fallen trees, road and railway; the chances are in [`WinterRules`].
-    pub stuck_hours_road: Sourced<[f64; 2]>,
+    /// Short closures by stuck lorries or fallen trees, road and railway: factor on the chances in [`WinterRules`], and hours. The
+    /// hours of a road are recorded ones, those of a railway lie between two limits.
+    pub stuck_road: Sourced<Drawn>,
+    pub stuck_rail: Sourced<Drawn>,
+    pub stuck_hours_road: Sourced<Vec<f64>>,
     pub stuck_hours_rail: Sourced<[f64; 2]>,
-    pub debris_days: Sourced<Days>,
-    pub flood_days_road: Sourced<Days>,
+    /// Recorded durations, each with the same chance.
+    pub debris_days_road: Sourced<Vec<f64>>,
+    pub debris_days_rail: Sourced<Vec<f64>>,
+    pub flood_days_road: Sourced<Vec<f64>>,
     pub flood_days_rail: Sourced<Days>,
     pub flood_days_water: Sourced<Days>,
     pub most_sets: Sourced<usize>,
@@ -199,6 +205,44 @@ pub struct EffectRules {
     pub shown_kt: Sourced<f64>,
 }
 
+/// A value of a range of class C (`docs/design/feature-classes.md`): drawn once for a campaign, every value between the ends with the same
+/// chance.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Drawn {
+    pub range: [f64; 2],
+    pub draw: Draw,
+}
+
+/// How a campaign takes its value of a range. All but `Campaign` are switches: the middle case without a draw, and the ends for the
+/// comparison of campaigns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Draw {
+    Campaign,
+    Low,
+    Middle,
+    High,
+}
+
+impl Drawn {
+    /// The value for the random number `u` of the campaign, 0 to 1.
+    pub fn at(&self, u: f64) -> f64 {
+        let [low, high] = self.range;
+        let share = match self.draw {
+            Draw::Campaign => u,
+            Draw::Low => 0.0,
+            Draw::Middle => 0.5,
+            Draw::High => 1.0,
+        };
+        low + share * (high - low)
+    }
+
+    pub fn middle(&self) -> f64 {
+        (self.range[0] + self.range[1]) / 2.0
+    }
+}
+
 /// Duration of a closure: log-uniform between the limits of `short`, or with the chance `long` between those of `long_days`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -212,12 +256,15 @@ pub struct Days {
 pub fn parse(text: &str) -> Result<TransportRules, String> {
     let r: TransportRules = toml::from_str(text).map_err(|e| format!("transport.toml: {e}"))?;
     let c = &r.closures;
-    let limits = [
-        &c.debris_days,
+    let limits = [&c.flood_days_rail, &c.flood_days_water];
+    let recorded = [
+        &c.snow_days,
+        &c.stuck_hours_road,
+        &c.debris_days_road,
+        &c.debris_days_rail,
         &c.flood_days_road,
-        &c.flood_days_rail,
-        &c.flood_days_water,
     ];
+    let drawn = [&c.debris_per_km, &c.stuck_road, &c.stuck_rail];
     let w = &r.winter;
     let share = |v: &[f64]| v.iter().all(|x| 0.0 < *x && *x <= 1.0);
     let rises = |v: &[f64]| v.windows(2).all(|x| x[0] < x[1]);
@@ -247,9 +294,8 @@ pub fn parse(text: &str) -> Result<TransportRules, String> {
             "winter: classes must go to more extreme days, with shares between 0 and 1",
         ),
         (
-            [&c.stuck_hours_road.value, &c.stuck_hours_rail.value]
-                .iter()
-                .all(|h| 0.0 < h[0] && h[0] <= h[1]),
+            0.0 < c.stuck_hours_rail.value[0]
+                && c.stuck_hours_rail.value[0] <= c.stuck_hours_rail.value[1],
             "closures: hours must be positive and rise",
         ),
         (
@@ -270,8 +316,17 @@ pub fn parse(text: &str) -> Result<TransportRules, String> {
             "paths.ruggedness_factors must have one value more than the limits",
         ),
         (
-            !c.snow_days.value.is_empty(),
-            "closures.snow_days must not be empty",
+            recorded
+                .iter()
+                .all(|d| d.value.len() >= 5 && d.value.iter().all(|x| *x > 0.0)),
+            "closures: recorded lengths need five cases or more, all positive",
+        ),
+        (
+            drawn.iter().all(|d| {
+                let [low, high] = d.value.range;
+                0.0 < low && low < high
+            }),
+            "closures: a range must be positive and rise",
         ),
         (
             limits.iter().all(|d| {
@@ -316,6 +371,15 @@ pub(crate) mod tests {
         );
         let bad = TEXT.replace("short = [0.6, 9.5]", "short = [9.9, 9.5]");
         assert!(parse(&bad).unwrap_err().contains("days"));
+        let short = TEXT.replace("[0.6, 1.1, 2.0, 2.5, 3.2, 4.5, 4.5, 5.0]", "[0.6, 1.1]");
+        assert!(parse(&short).unwrap_err().contains("five cases"));
+        let d = &r.closures.debris_per_km.value;
+        assert_eq!(d.draw, Draw::Campaign);
+        assert_eq!([d.at(0.0), d.at(1.0)], d.range);
+        assert!((d.at(0.5) - d.middle()).abs() < 1e-15);
+        let fixed = |draw| Drawn { draw, ..*d }.at(0.9);
+        assert_eq!([fixed(Draw::Low), fixed(Draw::High)], d.range);
+        assert!((fixed(Draw::Middle) - d.middle()).abs() < 1e-15);
         assert!(parse(&TEXT.replace("most_sets", "most_set")).is_err());
     }
 }

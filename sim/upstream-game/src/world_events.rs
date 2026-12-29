@@ -134,6 +134,14 @@ impl WorldEvent {
     pub fn year(&self) -> i32 {
         self.ymd().0
     }
+
+    /// Whether the size of an effect is an estimate of the game: all but the opening of a technology, which is a date, and the running
+    /// cost, whose size follows recorded prices (`docs/modules/events.md`).
+    pub fn assumes(&self) -> bool {
+        let recorded =
+            |e: &Effect| matches!(e, Effect::ResearchOpen { .. } | Effect::RunningCost { .. });
+        !self.effect.iter().all(recorded)
+    }
 }
 
 #[derive(Deserialize)]
@@ -570,13 +578,12 @@ fn duration(seasons: u32) -> String {
     }
 }
 
+/// Change in whole percent; a small one that is no whole number with a decimal.
 fn percent(factor: f64) -> String {
-    let p = ((factor - 1.0) * 100.0).round();
-    if p >= 0.0 {
-        format!("+{p:.0} %")
-    } else {
-        format!("-{:.0} %", -p)
-    }
+    let p = (factor - 1.0) * 100.0;
+    let digits = usize::from(p.abs() < 3.0 && (p - p.round()).abs() > 0.05);
+    let sign = if p >= 0.0 { '+' } else { '-' };
+    format!("{sign}{:.digits$} %", p.abs())
 }
 
 fn signed(points: f64) -> String {
@@ -933,7 +940,7 @@ mod tests {
         let st = CountryState::new(&cfg, 1);
         let base = run_with(&cfg, &st, &[]).budget.network_opex;
         let r = run_with(&cfg, &st, &["oil_crisis_1973"]);
-        assert!((r.budget.network_opex / base - 1.15).abs() < 1e-9);
+        assert!((r.budget.network_opex / base - 1.01).abs() < 1e-9);
         let mut s = r.state;
         for _ in 0..7 {
             s = run_with(&cfg, &s, &[]).state;
@@ -998,6 +1005,12 @@ mod tests {
     }
 
     #[test]
+    fn small_changes_show_a_decimal() {
+        let texts = [1.013, 1.01, 0.98, 1.2, 1.006].map(percent);
+        assert_eq!(texts, ["+1.3 %", "+1 %", "-2 %", "+20 %", "+0.6 %"]);
+    }
+
+    #[test]
     fn effect_lines_are_player_facing() {
         let mut cfg = test_config();
         // With a historic series the output lines say so instead of promising a cut.
@@ -1016,7 +1029,7 @@ mod tests {
         assert_eq!(
             lines,
             vec![
-                "Running cost of the water network +15 % (for 2 years)",
+                "Running cost of the water network +1 % (for 2 years)",
                 "Economic output -2 % (for 6 seasons)"
             ]
         );

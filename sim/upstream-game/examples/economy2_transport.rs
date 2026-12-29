@@ -32,6 +32,8 @@ use upstream_game::summary::{FloodFrequency, SeasonSummary, gev_shape_from_t3, l
 type Result<T> = std::result::Result<T, String>;
 
 const LORRY_T: f64 = 12.0;
+/// Years from which the closures are counted by event: the reports that they are compared with begin with them.
+const COUNTED_FROM: [i32; 2] = [2002, 2012];
 
 fn read(path: &Path) -> Result<String> {
     std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
@@ -640,6 +642,7 @@ fn closures(args: &[String]) -> Result<()> {
         .position(|d| *d == (1960, 12, 1) || d.0 >= 1961)
         .ok_or("no days from 1961 on")?;
     let years = (dates.len() - first) as f64 / 365.25;
+    let mut counted: BTreeMap<(i32, Cause, String), Vec<(u64, i32)>> = BTreeMap::new();
     let (mut snow, mut rain) = (SnowSum::default(), vec![[0.0; 3]; n]);
     let mut all = Triggers::default();
     let lines_open = Lines::new(&t);
@@ -767,7 +770,7 @@ fn closures(args: &[String]) -> Result<()> {
                 let (y, m, _) = dates[x.0 as usize];
                 (from..=to).contains(&y) && (y, m) != (2013, 6)
             })
-            .map(|x| 1.0 - (-r.debris_per_km.value * x.1).exp())
+            .map(|x| 1.0 - (-r.debris_per_km.value.middle() * x.1).exp())
             .sum()
     };
     println!(
@@ -864,6 +867,14 @@ fn closures(args: &[String]) -> Result<()> {
                 }
             }
             for c in &s.closures[old..] {
+                let mode = t.graph.links[usize::from(c.link)].mode;
+                let year = dates[(c.from as usize).min(dates.len() - 1)].0;
+                for from in COUNTED_FROM.into_iter().filter(|y| year >= *y) {
+                    let key = (from, c.cause, format!("{mode:?}"));
+                    counted.entry(key).or_default().push((seed, c.from as i32));
+                }
+            }
+            for c in &s.closures[old..] {
                 let l = usize::from(c.link);
                 if t.graph.links[l].mode == Mode::Water {
                     danube += 1.0;
@@ -906,6 +917,16 @@ fn closures(args: &[String]) -> Result<()> {
             count / part / links.len() as f64,
             count / part,
             days / count
+        );
+    }
+    for ((from, cause, mode), list) in &mut counted {
+        let since = dates[first..].iter().filter(|d| d.0 >= *from).count() as f64 / 365.25;
+        list.sort_unstable();
+        let next = |w: &&[(_, i32)]| w[0].0 != w[1].0 || w[1].1 - w[0].1 > 3;
+        println!(
+            "  {mode} closed by {cause:?} since {from}: {:.2} closures and {:.2} events a year (closures within 3 days: one event)",
+            list.len() as f64 / seeds as f64 / since,
+            (1 + list.windows(2).filter(next).count()) as f64 / seeds as f64 / since
         );
     }
     println!(

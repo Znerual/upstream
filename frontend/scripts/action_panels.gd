@@ -837,6 +837,10 @@ func _budget_rows(rows: Array) -> void:
 		if entry[2] != "":
 			name.tooltip_text = entry[2]
 			name.mouse_filter = Control.MOUSE_FILTER_STOP
+		if entry[0] == "Flood repairs":
+			ClassMark.add(row, "flood_damage")
+		elif entry[0].begins_with("Repairs after ice jams"):
+			ClassMark.add(row, "works_damage")
 
 
 func _signed(v: float) -> String:
@@ -1443,6 +1447,8 @@ func _fill_budget() -> void:
 		var row := _row(_window_body)
 		_cell(row, String(c["cause"]).substr(0, 1).to_upper() + String(c["cause"]).substr(1), 300)
 		_cell(row, "%+.2f points" % c["points"], 120, GOOD if c["points"] >= 0.0 else BAD)
+		if c.get("event", false):
+			ClassMark.add(row, "event_effects")
 	if causes.is_empty():
 		_label(_window_body, "Nothing moved the approval this season.", 12, DIM_TEXT)
 	else:

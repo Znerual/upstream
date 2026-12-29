@@ -180,6 +180,16 @@ impl Campaign {
         })
     }
 
+    /// The entry of `feature_classes.toml` that marks what a story rests on: the sizes of the effects of a world event, or the rule that
+    /// closed a line; "" where there is nothing to mark.
+    pub fn story_rule(&self, id: &str) -> &'static str {
+        match self.cfg.world_events.get(id) {
+            Some(e) if e.assumes() => "event_effects",
+            Some(_) => "",
+            None => super::transport_news::closure_rule(id),
+        }
+    }
+
     /// Ids of the events dated in the season that starts on `date` and have not happened yet.
     pub(super) fn news_due(&self, date: Date) -> Vec<String> {
         let (start, end) = season_window(date);
