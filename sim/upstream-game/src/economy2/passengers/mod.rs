@@ -15,6 +15,9 @@
 pub mod condition;
 pub mod demand;
 pub mod holders;
+pub mod holders_only;
+#[cfg(test)]
+mod holders_only_tests;
 pub mod network;
 pub mod rules;
 #[cfg(test)]

@@ -14,6 +14,11 @@ const NONE := "The record holds no flat-rate ticket up to now."
 const NO_NATIONAL := "There is no national ticket up to now."
 const NATIONAL := "National ticket"
 const EXPENSE := "The national ticket cost %s million EUR in %d. Its holders paid %s million of it, the federal budget %s million. Source: %s."
+## Quoted figures (docs/design/tickets.md, sections 3 and 5), shown from the year of the last of them on, so that the player reads nothing from the future.
+const QUOTES_FROM := "2026"
+const TRAVEL_RANGE := "In Austria the national ticket changed travel by railway by anything between 9 % less and 18 % more. The best estimates lie between 1 % less and 7 % more."
+const PAYMENTS := "The federal budget paid 627 million EUR for flat-rate tickets in 2024 by its provisional accounts: 413 million for the national ticket and 214 million to the states for theirs. The sale of the national ticket brought in 260 million. The drafts of the budget hold 780 million for 2025 and 815 million for 2026. Source: Budgetdienst of the Austrian parliament."
+const TWO_SOURCES := "For the national ticket in 2024 the Court of Audit has other figures: a cost of 426 million EUR, of which the holders paid 244 million. Why the two sources differ was not checked."
 const PRICES_END := "The record of the prices ends in %d."
 const NO_COUNT := "no count yet"
 const LAST_COUNT := "no later count"
@@ -69,6 +74,9 @@ static func fill(economy, body: Control) -> void:
 	ClassMark.add(title, "ticket_history")
 	economy._why(title, "ticket_history")
 	Style.text(body, NO_EFFECT, "body", true)
+	var quotes: bool = data["date"] >= QUOTES_FROM
+	if quotes:
+		Style.text(body, TRAVEL_RANGE, "body", true)
 	if list.is_empty():
 		Style.text(body, NONE, "body", true)
 		return
@@ -80,6 +88,9 @@ static func fill(economy, body: Control) -> void:
 		_ticket(economy, body, t, marks)
 	for x in data["expense"]:
 		Style.text(body, EXPENSE % [_meur(x["meur"]), x["year"], _meur(x["sales_meur"]), _meur(x["budget_meur"]), x["source"]], "body", true).name = "TicketExpense"
+	if quotes:
+		Style.text(body, PAYMENTS, "body", true)
+		Style.text(body, TWO_SOURCES, "body", true)
 	var notes := PackedStringArray()
 	for mark in MARKS:
 		if marks.has(mark):

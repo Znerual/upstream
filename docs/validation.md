@@ -26,6 +26,7 @@ From `regions/common/feature_classes.toml`.
 
 ## Results against observations
 
+- 2026-12-28: [Tickets, ninth round: holders pass four unseen passes and are on, no law for the travel](validation/2026-12-28-18-tickets-ninth-round-holders-pass-four-unseen-passes-and-are.md)
 - 2026-12-28: [Motorway works, seventh try: 15 unseen tender families of 20 required, the payer test is not run](validation/2026-12-28-17-motorway-works-seventh-try-15-unseen-tender-families-of-20-r.md)
 - 2026-12-28: [Renewal works by part, sixth try: motorways miss the number of payer notices, railways the money a year](validation/2026-12-28-16-renewal-works-by-part-sixth-try-motorways-miss-the-number-of.md)
 - 2026-12-28: [Irrigation, third round: area by the weather, passes, sub-regions, permits that bind, wells of the towns; scenarios and references](validation/2026-12-28-15-irrigation-third-round-area-by-the-weather-passes-sub-region.md)
