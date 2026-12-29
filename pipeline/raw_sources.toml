@@ -57,7 +57,7 @@ licence = "CC BY 4.0 (DWD)"
 [[source]]
 folder = "ehyd"
 how = "step"
-by = "build_region.py --steps gauges (eHYD bundles owf, qu, gw of https://ehyd.gv.at/services/AreaSelection/download)"
+by = "build_region.py --steps gauges (eHYD bundles owf, qu, gw, and nlv for the rain gauges of [peaks], of https://ehyd.gv.at/services/AreaSelection/download)"
 group = "game"
 licence = "CC BY 4.0"
 

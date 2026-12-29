@@ -66,7 +66,9 @@ def rain(country, table: dict) -> None:
         return
     stations = ROOT / table["rain"]["stations"]
     if not stations.exists():
-        raise SystemExit(f"{stations} is missing: download it from {table['rain']['url']}")
+        part = stations.with_suffix(".part")
+        br.run("curl", "-sSLf", "-m", "1800", "-o", part, br.EHYD_URL.format(cat="nlv"))
+        part.rename(stations)
     fresh = units / "forcing-new"
     br.python("rain_from_gauges.py", units, country.dir / "spartacus-raw", stations, source, fresh,
               "--correlation-km", table["rain"]["correlation_km"], "--error-share", table["rain"]["error_share"])

@@ -643,10 +643,9 @@ layer, quality module, front end) are done; section 9 holds their results. What 
    crop-specific cover, bank erosion; a drainage map for field drains.
 7. Floods and hazards: storm cells across units and hourly routing between units, hourly rain for torrents, hazard zone
    plans, ice jams beyond the supply works; glaciers, sediment and ecology are being worked on in separate branches. Flood
-   peaks: rain corrected by gauges, faster local stores and one rule for the parameter sets raise the hit rate at the ten-year flood
-   from 0.43 to 0.53 on held-out gauges, but missed one limit (median KGE 1963-1992 by 0.0015), so they are off
-   (`docs/research/flood-peaks.md`, 2026-12-28). A second round with the sets fitted again went from 0.38 to 0.48 on 93 unseen, mostly
-   small gauges against a limit of 0.50 and missed the low flow of 1993-2023 as well; it stays off too. Better rain between the stations comes first.
+   peaks: since 2026-12-29 rain corrected by gauges, height bands for snow and rain, faster local stores and sets chosen by floods and low flow
+   (`docs/modules/country.md`, "Flood form") find 0.50 of the ten-year floods on unseen gauges (before 0.37) with 0.52 false alarms (before 0.64), low flow
+   no worse. Open: floods in catchments below 50 km2 are still too low, half of the alarms are false, and better rain between the stations has not helped yet.
 8. Managed recharge: a groundwater mound under basins (one cell per unit) and the effluent load of injected wastewater.
 
 **Research gaps (section 8)**: data licences still to confirm (see `docs/verification.md` and `CREDITS.md`), constants without a

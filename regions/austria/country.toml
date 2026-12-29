@@ -612,10 +612,9 @@ pool = [
 ]
 
 # Residuals of the station rain against the grid, interpolated to the units. The bundle holds rain, snow and temperature of
-# eHYD (540 MB, terms as for the discharge, CREDITS.md); it is not committed.
+# eHYD (540 MB, terms as for the discharge, CREDITS.md); the step homogenise downloads it when it is missing.
 [peaks.rain]
 stations = "data/raw/ehyd/nlv.zip"
-url = "https://ehyd.gv.at/services/AreaSelection/download?cat=nlv&reg=10"
 correlation_km = 25
 error_share = 0.15
 
