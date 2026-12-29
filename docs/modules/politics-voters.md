@@ -1,6 +1,6 @@
 # Voters and elections (shadow)
 
-Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested, fails K6**), fifth round (23: **nothing frozen**), elections of the game by the model (16) and the player's party (17). **Off by default; by decision of the owner of 2026-12-28 until a model passes the long-run criterion K6** (sections 21 and 22). **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
+Status 2026-12-28: design (sections 1 to 6), first protocol and test (7 and 8), interface (9), limits (10), second round (11 to 13), rule on persons (14), third round (15: camps that enter and vanish; **tested once on 25 elections, failed K1 by 0.0009, sections 15.5 to 15.8**), fourth model round (15.9 and 15.10: **frozen, not tested, fails K6**), fifth round (23: **nothing frozen**), sixth round (24: **K8, K9 and K10 failed, nothing frozen or built**), elections of the game by the model (16) and the player's party (17). **Off by default; by decision of the owner of 2026-12-28 until a model passes the long-run criterion K6** (sections 21 and 22). **Three models were tested. The first one lost against the last result. The second one, chosen and tested on other countries, beats the last result by 5 percent on countries never seen, but its range is too narrow: one of the five criteria failed (section 13).** The third one adds a rule for camps that enter and vanish; its range holds, but its gain of 2.9 percent was below the 3 percent asked for. By the protocol the switch `[coupling] elections` in `regions/<region>/voters.toml` stays off until a model passes. The switch `enabled` of the older shadow is off as well. Evidence and sources: `docs/research/politics.md`.
 
 ## 1. Decisions
 
@@ -1100,3 +1100,170 @@ The fourth model is not tested on them: it fails K6, so a pass could not switch 
 - By the protocol nothing is frozen, no unseen election is spent, and the switch stays off.
 
 **What would decide it.** Within K6 as fixed, nat and eco can only come into the band if both families decline from today to the mean since 1945. That is a forecast for which no evidence was found, and to build it in only to pass would not be more accurate. The next step is therefore a decision of the owner on K6 (section 22.4): keep the band of the whole record, or judge the drift against the results of today. After it a sixth protocol, with `b` near 0.05, governments that fall between elections, and more frequent grand coalitions (section 22.5).
+
+## 24. Sixth round: protocol (2026-12-29, committed before any fit)
+
+**Aim.** Repair the causes of the drift (section 22.3), let governments fall between elections, and bring the coalitions to the frequencies of the record. The failures of K6 in sections 22.2 and 23.1 stand and are not read again.
+
+**The idea of K8 arose after the results of K6 had been seen.** It is therefore no independent evidence that the older models are better than K6 says. It judges only models of this round and later ones.
+
+**Data.** `test.csv` (hash `5a6becbfcbc39616`, 688 elections, 37 countries) and the cabinets of ParlGov 2024 to June 2023 (`view_cabinet.csv`). Both are spent, so everything below is development. The numbers of the record in this section were computed before the protocol; no model of this round has been fitted. The mean changes, the shares and rates of the record were in view when the candidates were listed.
+
+### 24.1 Candidates for the voter model
+
+The form of the causes is that of the fourth model. Twelve candidates, a closed list:
+
+| Part | Values |
+|---|---|
+| Chance | **L**: as in the fourth model, `share x exp(d z - d^2/2)`, then scaled to one. **P**: on the scale of shares, a Dirichlet draw whose mean is the forecast and whose deviation is `d sqrt(p (1 - p))`, with the same factor for heavy tails; a camp that survives is first divided by its chance to survive, so exits do not lower the expected share |
+| Entry, size and exit | **C**: one constant for all camps, as before. **F**: a constant for each family beside the common one, prior 0 with deviation 1 (logit) or 0.5 (logarithm of the size) |
+| Pull to the usual level of the family | `b` = 0, 0.05 or 0.10 |
+
+Weight, half-life and degrees of freedom of the range stay those of the fourth model; its deviation, growth per decade and addition for young democracies are fitted for each candidate.
+
+**Choice.** The smallest mean CRPS (continuous ranked probability score, points) over the six camps of all elections, each country left out in turn, 400 draws an election. The CRPS judges the whole range with entries and exits, so it needs no second rule. K6, K7 and K8 are not used for the choice. The pull is kept only if the chosen candidate has it.
+
+**Only the chosen candidate is judged by K7 and K8.** If it fails one of them, nothing is frozen, no unseen election is spent, and the results of the other candidates are reported as a finding, not as a second try.
+
+### 24.2 K8: change over long times
+
+`pipeline/politics_change.py` computes the record, the limits, their power and the verdict.
+
+**Record.** All pairs of an election and the one nearest to 25, 50 or 75 years later, at most 2.5 years off. Every country weighs the same at a horizon. 25 years are covered by 37 countries, 50 by 23, 75 by 21. **No country covers 100 years**, because the panel starts in 1945. 75 years is the longest of the asked horizons that at least 15 countries cover, and it replaces 100. The pairs of one country overlap; independent are only the countries.
+
+Mean change of a camp, percentage points, and its deviation, by share at the start:
+
+| Horizon | none | below 5 % | 5 to 15 % | 15 to 30 % | above 30 % |
+|---|---|---|---|---|---|
+| 25 years | +3.1, 6.0 | +4.7, 11.2 | +3.1, 10.8 | +0.2, 14.4 | -9.4, 13.0 |
+| 50 years | +5.5, 6.8 | +4.5, 6.5 | +3.5, 9.8 | -5.0, 10.5 | -10.6, 11.6 |
+| 75 years | +8.3, 7.8 | +6.7, 10.2 | +2.1, 9.2 | -7.0, 9.0 | -15.4, 13.1 |
+
+**Runs.** From the last result of each of the 37 countries, 200 draws, as many elections as the mean interval of the country puts into the horizon, the largest camp governing alone, no change of the economy or abroad.
+
+**Statistic.** For each of the five groups: (1) mean over the horizons of (mean change of the model - record) / sampling error; (2) mean over the horizons of the logarithm of the ratio of the deviations. Each is divided by its deviation over 20,000 samples of whole countries. **Passed** when all five values of (1) are within 2.389 and all five of (2) within 3.184.
+
+| Power, share of the samples | none | below 5 % | 5 to 15 % | 15 to 30 % | above 30 % |
+|---|---|---|---|---|---|
+| Mean change doubled: fails | 1.00 | 1.00 | 0.86 | 1.00 | 1.00 |
+| Deviation doubled: fails | 1.00 | 0.86 | 1.00 | 1.00 | 1.00 |
+
+The change process of the panel itself passes in 90.8 percent. Both conditions of the task (90 and 80 percent) are met.
+
+**Limits of K8.** It compares camps of like size and not of one family; the mean change of each camp is reported. The record holds one stretch of history in which old camps shrank and new ones rose. A model that passes repeats this process from today; whether it goes on is not proven. Camps that had no votes in 1950 often had no party yet, which may be rarer today.
+
+**K6** is reported beside it with its old band and decides nothing. **K7** stays: Austria in the engine of the game, 300 seeds.
+
+### 24.3 Governments that fall: K9
+
+An election is early when it comes more than half a year before the end of the legal term. Legal terms are recalled, not read (Austria 4 years, 5 from 2008); with the 85 percent quantile of the terms of a country in their place the record gives the same share within 0.5 points.
+
+**Record.** 624 terms of 37 countries: 35.3 percent end early (mean of the countries), 0.109 a year; Austria 45 percent (10 of 22). The 242 early elections fall after 42, **61** and 78 percent of the term (quartiles). A change of the parties in government without an election is not built: in Austria it happened once between elections (1947).
+
+**Rule, two candidates:** the chance of an early election per quarter is (R0) constant; (R1) logistic in: government without a majority, number of camps in government less one, part of the term that has passed. The smaller minus logarithm of the likelihood with each country left out decides. The election follows two quarters after the fall. It holds for every government except one in which the player's party has the majority alone, because its chancellor decides that himself.
+
+**K9, two conditions.** The share of terms that end early lies within 35.3 +/- 6.3 percent (90 percent of the samples of countries) (a) over the 37 countries, each by the rule fitted without it, and (b) for Austria in the engine from 2025 to 2100, 300 seeds, player outside. Half and double the rate fail in 100 percent of the samples.
+
+### 24.4 Coalitions: K10
+
+**Record**, by camp, first regular cabinet after each election, mean of the countries: the two largest camps govern together after 25.7 percent of the elections, one camp alone after 39.6 percent, 1.93 camps on average. Austria: soc and chr together after 13 of 23 elections.
+
+**Rule.** The camp of the head of government is given (largest camp with the measured chance, else the second). The government is drawn among all sets of camps with seats that contain it, with a chance proportional to `exp(sum of effects)` (conditional logit). Three nested candidates:
+
+| Candidate | Effects |
+|---|---|
+| G1 | majority of the seats; number of camps; camps that are not needed for the majority; the largest camp is in |
+| G2 | G1 and: distance between the outermost camps from left to right (mean position of the family in ParlGov); nat is in; com is in |
+| G3 | G2 and: share of the pairs that have governed together before in this country; the same camps as in the last government |
+
+The smaller minus logarithm of the likelihood with each country left out decides. The rule replaces the agreement on laws only where the voter model holds the elections.
+
+**K10, two conditions.** In runs through the recorded elections of a country in which each government follows from the governments the rule itself formed before (200 draws, the rule fitted without the country): (a) the means of the countries lie within 25.7 +/- 6.9 percent (two largest together), 39.6 +/- 10.6 percent (alone) and 1.93 +/- 0.22 (camps), 1.93 sampling errors each, 90 percent for all three; half or double of one of them fails in at least 96 percent of the samples. (b) The recorded 13 of 23 for Austria lie within the 5 to 95 percent range of the runs. **(b) is weak:** governments repeat (correlation 0.54), so a rule with half the frequency of the record passes, one with 40 percent of it fails.
+
+A rule that passes its criterion is built into the coupling, which stays off. One that fails is not built. Neither depends on the freeze of a voter model.
+
+### 24.5 Realism checks, reported
+
+Time out of government and length of the finished spells for parties with a mean of 25 to 50 percent, as in section 22.5, with the rules that passed. Share of the elections after which soc and chr govern together in the engine.
+
+### 24.6 Evidence and switch
+
+The unseen elections, K1 to K4 and the minimum of 20 elections of 15 countries with 80 values are those of section 23, unchanged. They are used **once**, for a model that is frozen after K7 and K8. Only seven of them have been held, so the test cannot be judged before about 2028. Until then the switch stays off, whatever K7 to K10 say.
+
+### 24.7 Results (2026-12-29): K8, K9 and K10 fail, nothing is frozen or built
+
+The limits above were not altered. No unseen election was used. The switch stays off and the game reads nothing of this round.
+
+**Choice by CRPS** (`voters_entry sixth`, 614 elections, points; difference from the best with its sampling error over the countries):
+
+| Chance | Entries | `b` = 0 | `b` = 0.05 | `b` = 0.10 |
+|---|---|---|---|---|
+| L (lognormal, mean kept) | common | 2.2223, +0.045 +/- 0.011 | 2.1922, +0.015 +/- 0.006 | 2.1820, +0.005 +/- 0.003 |
+| L | by family | 2.2172, +0.040 +/- 0.010 | 2.1873, +0.010 +/- 0.004 | **2.1774, chosen** |
+| P (scale of shares) | common | 2.2163, +0.039 +/- 0.012 | 2.1951, +0.018 +/- 0.009 | 2.1928, +0.015 +/- 0.009 |
+| P | by family | 2.2185, +0.041 +/- 0.013 | 2.1896, +0.012 +/- 0.009 | 2.1836, +0.006 +/- 0.008 |
+
+- The pull to the level of the family helps the range at every form, more than any other change. Its mean absolute error is a little larger (3.8482 against 3.8271 at `b` = 0).
+- The new chance on the scale of shares is not better than the lognormal one with its mean kept; the difference is within the sampling error. Constants by family help a little.
+
+**The chosen candidate against the criteria:**
+
+| Criterion | Result |
+|---|---|
+| K7, Austria in the engine, 300 seeds | **passed**: soc 31.0, chr 36.8, nat 11.4, eco 4.6, lib 8.6, com 7.1 percent from 2025 |
+| K8, mean change (limit 2.39) | **failed**: -0.2, -0.1, -1.3, **5.4**, 0.0 (none, below 5, 5 to 15, 15 to 30, above 30 percent) |
+| K8, deviation (limit 3.18) | **failed**: **4.8**, 1.7, **4.0**, **3.4**, **5.0** |
+| K6, reported only | failed: nat 9.6 and eco 5.3 above the band, the other four inside |
+
+All twelve candidates fail K8, each in the mean change of the group from 15 to 30 percent and in the deviation.
+
+Mean change, model against record, points:
+
+| Horizon | none | below 5 % | 5 to 15 % | 15 to 30 % | above 30 % |
+|---|---|---|---|---|---|
+| 25 years | 3.8 / 3.1 | 3.8 / 4.7 | 1.4 / 3.0 | 0.2 / 0.2 | -9.3 / -9.4 |
+| 50 years | 5.4 / 5.5 | 5.2 / 4.5 | 1.9 / 3.4 | **0.0 / -5.0** | -11.8 / -10.6 |
+| 75 years | 6.2 / 8.3 | 6.1 / 6.7 | 2.4 / 2.1 | **0.0 / -7.0** | -13.4 / -15.4 |
+
+**Why it fails** (looked up after the verdict, no evidence for a new form):
+
+1. **Camps from 15 to 30 percent.** Today these are mostly soc and chr parties that have shrunk (21 and 13 countries) and nat (10). The model lifts soc by 4.6 and chr by 6.6 points in 75 years, because the level it pulls to is the mean since 1945 (29.5 and 36.7 percent). In the record soc camps of this size lost 8.3 and chr camps 1.7 points. The level of a family should be that of recent years and move, instead of the mean of all.
+2. **Deviation: partly a fault of K8 itself.** At 50 and 75 years the record holds only the 21 to 23 old democracies, but section 24.2 runs all 37 countries, the young and volatile ones included. With the countries of the record alone at each horizon the values are 2.2, 0.8, 2.5, 2.5 and 2.3, all within the limit; the mean change of the group from 15 to 30 percent stays at 5.4. K8 fails either way. A later protocol should compare the same countries.
+
+**K9, early elections** (`pipeline/politics_governments.py`):
+
+| | Result |
+|---|---|
+| Choice | R1 (minus logarithm of the likelihood 940.8 against 1013.3): -5.10, +0.36 without a majority, -0.20 for each camp after the first, +3.49 over the term |
+| (a) 37 countries, each left out | **passed**: 37.0 percent, band 29.0 to 41.6 |
+| (b) Austria in the engine, 2025 to 2100 | **failed**: 43.5 percent with the model of the game, 44.0 with the candidate |
+
+Austria has a term of 5 years since 2008 and most countries one of 4, and a longer term leaves more time to break up. The recorded share of Austria is 45 percent, so the rule is near the country and outside the band of the mean of all countries. The band did not allow for the length of the term. The rule is not built; it is kept in the report test `report_long_runs_of_the_sixth_round`. One flaw of the run: the same runs were made twice, first with the random numbers of the elections (42.4 and 44.0 percent), then with a stream of their own (43.5 and 44.0); both fail.
+
+**K10, coalitions:**
+
+| Candidate | Minus log likelihood | (a) two largest, alone, camps | (b) soc and chr, range, record 56.5 % |
+|---|---|---|---|
+| G1 | 1081.8 | 32.6 %, 38.7 %, 1.84: at the limit | 26 to 52 %, failed |
+| G2 | 1030.5 | 28.9 %, 42.0 %, 1.84: passed | 17 to 43 %, failed |
+| **G3, chosen** | **905.1** | **33.2 %**, 35.8 %, 1.89: **failed** | 22 to 61 %, mean 41 %: passed |
+
+The limit for the two largest camps is 32.6 percent. G3 misses it by 0.6 points, with two other seeds by 0.4 and 0.6. Parties that have governed together and governments that go on are by far the strongest causes, and the same causes bring the grand coalition of Austria into the range. The rule is not built.
+
+**Realism checks**, player outside, 300 seeds, camps with a mean of 25 to 50 percent in windows of 75 years:
+
+| | Time out of government: quartiles, median, 90 % | Finished spells, years: quartiles, median, 90 % |
+|---|---|---|
+| Record, 49 parties | 32, **44**, 57, 66 % | 2.6, **4.3**, 8.0, 12.0 |
+| Model of the game: chr | 14, **29**, 45, 57 % | 4.0, **5.0**, 12.0, 20.0 |
+| Model of the game: soc | 22, **36**, 52, 66 % | 4.0, **8.0**, 12.0, 20.0 |
+| with governments that break up: chr | 14, **30**, 45, 59 % | 4.0, **5.0**, 10.0, 16.0 |
+| with governments that break up: soc | 20, **36**, 51, 69 % | 4.0, **5.0**, 11.2, 17.0 |
+| Candidate, governments that break up: chr | 14, **27**, 42, 57 % | 4.0, **5.0**, 10.0, 16.0 |
+| Candidate, governments that break up: soc | 26, **41**, 55, 69 % | 4.0, **6.0**, 11.5, 18.2 |
+
+Early elections shorten the long spells and leave the time out of government as it is. The shortest quarter of the record (below 2.6 years) needs changes of government without an election. soc and chr govern together after 25 percent of the elections from 2025 with the model of the game and 35 percent with the candidate, with the present rule of coalitions.
+
+**What is missing for the switch:** a model that passes K7 and K8 and then K1 to K4 on 20 unseen elections, of which seven exist (about 2028).
+
+**Open for the coordinator, before a seventh protocol:** (1) K8 on the same countries at each horizon; (2) a level of the family that moves with recent elections abroad; (3) for K9 a band by the length of the term, or the record of Austria; (4) for K10 whether 0.6 points above a 90 percent limit should keep out a rule that is far better by likelihood and nearer to Austria than the present one. All four were thought of with these results in view.

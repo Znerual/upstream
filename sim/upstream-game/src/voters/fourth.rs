@@ -136,7 +136,7 @@ pub fn decades(cases: &[Case]) -> [[f64; 2]; SIX] {
 
 /// The case after `c` with the result `now`: the largest camp governs alone, nothing changes in the economy and abroad. `count` is the
 /// number of elections in the own mean of `c`.
-fn after(c: &Case, now: Shares, count: usize) -> Case {
+pub(super) fn after(c: &Case, now: Shares, count: usize) -> Case {
     let mut next = c.clone();
     for (m, h) in next.mean.iter_mut().zip(HALVES) {
         let keep = 0.5f64.powf(1.0 / h);

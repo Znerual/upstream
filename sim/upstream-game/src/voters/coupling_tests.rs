@@ -708,6 +708,111 @@ fn report_every_election_of_long_runs() {
     }
 }
 
+/// Governments that break up between two elections, rule R1 of section 24.3 with the values of `pipeline/politics_governments.py`. It failed
+/// K9 in the runs below, so the game does not have it.
+fn break_up(cfg: &Config, st: &mut CountryState, stream: &mut u64) {
+    const NOTICE: u32 = 2;
+    let last = st.elections.as_ref().expect("the coupling").tracks[0].last;
+    let quarter = |season: u32| coupling::at(st, season) - 1 - last;
+    let (vote, term) = (
+        quarter(st.season + NOTICE),
+        quarter(st.next_election_season),
+    );
+    if quarter(st.season) <= 0 || vote > term - 3 {
+        return;
+    }
+    let (_, majority) = chamber(cfg.politics.as_ref().expect("politics"), st);
+    let mine = st.politics.role != Role::Opposition;
+    let own = mine.then(|| PLAYER.to_string());
+    let members: Vec<String> = st.politics.camps.iter().cloned().chain(own).collect();
+    let seats: u32 = members.iter().map(|c| st.politics.seats_of(c)).sum();
+    if mine && members.len() == 1 && seats >= majority {
+        return;
+    }
+    let x = -5.0967 + 0.3624 * f64::from(u8::from(seats < majority))
+        - 0.2037 * (members.len().max(1) - 1) as f64
+        + 3.4884 * f64::from(vote) / f64::from(term);
+    if rng::next_f64(stream) < 1.0 / (1.0 + (-x).exp()) {
+        st.next_election_season = st.season + NOTICE;
+    }
+}
+
+/// Long runs of the sixth round (docs/modules/politics-voters.md, section 24.7): the candidate that the CRPS chose, fitted on
+/// `UPSTREAM_PANEL/test.csv`, and the frozen model of the game, each with and without governments that break up. Columns as above.
+#[test]
+#[ignore = "report"]
+fn report_long_runs_of_the_sixth_round() {
+    use crate::voters::sixth::{self, Candidate};
+    use std::fmt::Write;
+    let folder = std::env::var("UPSTREAM_LONG_RUNS").expect("a folder");
+    let table = std::env::var("UPSTREAM_PANEL").expect("the folder of test.csv");
+    let text = std::fs::read_to_string(format!("{table}/test.csv")).expect("test.csv");
+    let cases = panel::read(&text).expect("the table");
+    let fourth: fourth::Fourth = toml::from_str(include_str!(
+        "../../../../regions/common/voters_fourth.toml"
+    ))
+    .expect("the table");
+    let chosen = Candidate {
+        on_shares: false,
+        by_family: true,
+        back: 0.10,
+    };
+    let third = config();
+    let mut new = config();
+    let t = new.voters.as_mut().unwrap().coupling.as_mut().unwrap();
+    let (m, ..) = sixth::fit(chosen, &t.model.form, fourth.rule.spread, &cases);
+    (t.model.volatility, t.model.effects) = (m.causes.volatility, m.causes.effects);
+    // The states keep the deviation of the frozen rule.
+    t.rule = entry::Rule {
+        states_deviation: t.rule.states_deviation,
+        ..m.rule
+    };
+    t.candidate = Some(m.causes);
+    let outside = Choice::Outside {
+        name: "Klares Wasser".into(),
+    };
+    for (name, cfg, party, falls) in [
+        ("third-outside", &third, &outside, false),
+        ("third-outside-falls", &third, &outside, true),
+        ("sixth", &new, &Choice::Government, false),
+        ("sixth-outside", &new, &outside, false),
+        ("sixth-outside-falls", &new, &outside, true),
+    ] {
+        let mut out =
+            String::from("seed,quarter,soc,chr,nat,eco,lib,com,other,own,role,head,partners\n");
+        for seed in 0..300 {
+            let mut st = campaign(cfg, 1950, 50.0, seed, party);
+            let mut stream = seed ^ 0x5EA7;
+            loop {
+                let ended = st.season;
+                let mut r = coupling::step(cfg, &mut st, ended, None).expect("the coupling");
+                st.season += 1;
+                if st.season >= st.next_election_season {
+                    let x = coupling::national(cfg, &mut st, ended, 50.0, &mut r).expect("one");
+                    let h = r.held.last().expect("the result").clone();
+                    let year = h.at.div_euclid(PER);
+                    if year >= 2101 {
+                        break;
+                    }
+                    st.next_election_season =
+                        st.season + cfg.election_interval(st.year()) as u32 * SEASONS_PER_YEAR;
+                    formation::after(cfg, &mut st, &x, 0.0, &mut Vec::new());
+                    write!(out, "{seed},{}", h.at).unwrap();
+                    h.result
+                        .iter()
+                        .for_each(|v| write!(out, ",{:.3}", 100.0 * v).unwrap());
+                    let p = &st.politics;
+                    writeln!(out, ",{:?},{},{}", p.role, x.head, p.camps.join("+")).unwrap();
+                }
+                if falls {
+                    break_up(cfg, &mut st, &mut stream);
+                }
+            }
+        }
+        std::fs::write(format!("{folder}/{name}.csv"), out).expect("the file");
+    }
+}
+
 /// What the start screen offers in some years, and the fitted rule for splits.
 #[test]
 #[ignore = "report"]
