@@ -110,6 +110,9 @@ pub fn motion(cfg: &Config, st: &CountryState, id: &str, ask: Ask) -> Result<Mot
     let (level, choice, cost) = match ask {
         Ask::Change { level, choice } => {
             policy::check_change(def, ps, level, choice)?;
+            if let Some(why) = crate::economy2::passengers::tickets::refused(cfg, st, def) {
+                return Err(why.into());
+            }
             let cost = policy::enact_capital_cost(cfg, st, def, level, choice);
             if def.kind == PolicyKind::Allocation {
                 (0.0, choice.map(str::to_string), cost)

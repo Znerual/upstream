@@ -332,6 +332,59 @@ impl StateTickets {
         }
     }
 
+    /// One season of all states in a game. One that begins with the recorded laws in force has their holders already.
+    pub(super) fn advance(
+        &self,
+        stock: &mut Vec<Stock>,
+        t: &Tickets,
+        n: [f64; 2],
+        time: (i32, u32),
+        seed: u64,
+        law: &dyn Fn(u32) -> Option<f64>,
+    ) {
+        if stock.len() != self.areas.len() {
+            let known = self.areas.iter().any(|a| law(a.state).is_some());
+            *stock = if known {
+                self.until(t, time.0, time.1)
+            } else {
+                self.settled(n[0])
+            };
+        }
+        self.season(stock, &t.rules, n, time, seed, &|a| law(a.state));
+    }
+
+    /// The report of a state without everything that needs the travel; `n`: share of the adults with the national ticket, `people`: those of the
+    /// state against the base year.
+    pub(super) fn holders_report(
+        &self,
+        a: &Area,
+        stock: &Stock,
+        r: &TicketRules,
+        n: f64,
+        price: Option<f64>,
+        people: f64,
+    ) -> StateTicketReport {
+        let adults: f64 = r.adults.value.iter().sum();
+        // Mean price of the holders: a part of them pays the reduced one.
+        let paid = (r.adults.value[0] + r.reduced.get() * r.adults.value[1]) / adults;
+        let people = a.people * people * adults;
+        let holders = stock.share() * people;
+        let eur = price.or(a.before).unwrap_or(0.0);
+        StateTicketReport {
+            state: a.state,
+            price,
+            before: a.before,
+            holders,
+            national: n * people,
+            basis: stock.basis(),
+            recorded: stock.recorded() * people,
+            range: stock.range().map(|r| r.map(|x| x * people)),
+            revenue: holders * paid * eur / (1.0 + r.vat.get()) / 4.0 / 1e3,
+            beyond_evidence: price.is_some_and(|p| p < self.evidence_from()),
+            ..StateTicketReport::default()
+        }
+    }
+
     /// First season of any record, counted in seasons, at most `end`.
     fn start(&self, end: i32) -> i32 {
         let first = self.areas.iter().filter_map(|a| a.record.first());
@@ -461,22 +514,8 @@ impl Passengers {
         };
         let holders = s.tickets.as_ref();
         let n = holders.map_or([0.0; 2], |h| h.mean(&t.rules));
-        if s.state_tickets.len() != states.areas.len() {
-            // A game that begins with the recorded laws in force has their holders already.
-            let known = states
-                .areas
-                .iter()
-                .any(|a| (x.state_ticket)(a.state).is_some());
-            s.state_tickets = if known {
-                states.until(t, x.year, x.season)
-            } else {
-                states.settled(n[0])
-            };
-        }
         let (time, seed) = ((x.year, x.season), s.seed);
-        states.season(&mut s.state_tickets, &t.rules, n, time, seed, &|a| {
-            (x.state_ticket)(a.state)
-        });
+        states.advance(&mut s.state_tickets, t, n, time, seed, x.state_ticket);
         let full = s.tickets.as_ref().map_or(0.0, |h| h.share(0));
         let felt = |held: [f64; 2]| t.rules.felt(held);
         let now = self.unions(s, full).map(felt);
@@ -595,34 +634,19 @@ impl Passengers {
             .effect
             .value
             .map(|x| x / states.rules.model_effect.get());
-        let adults: f64 = r.adults.value.iter().sum();
-        // Mean price of the holders: a part of them pays the reduced one.
-        let paid = (r.adults.value[0] + r.reduced.get() * r.adults.value[1]) / adults;
         let n = s.tickets.as_ref().map_or(0.0, |h| h.mean(r)[0]);
         let rows = states.areas.iter().zip(&s.state_tickets);
         rows.zip(&f.state_tickets)
             .map(|((a, stock), e)| {
                 let price = (x.state_ticket)(a.state);
-                let people = a.people * (x.people)(a.state) * adults;
-                let holders = stock.share() * people;
-                let eur = price.or(a.before).unwrap_or(0.0);
                 let gained = e.now[TRAIN] + e.now[TRANSIT] - e.without[TRAIN] - e.without[TRANSIT];
                 StateTicketReport {
-                    state: a.state,
-                    price,
-                    before: a.before,
-                    holders,
-                    national: n * people,
-                    basis: stock.basis(),
-                    recorded: stock.recorded() * people,
-                    range: stock.range().map(|r| r.map(|x| x * people)),
                     km: e.holders.map(|km| km * bn),
-                    revenue: holders * paid * eur / (1.0 + r.vat.get()) / 4.0 / 1e3,
                     lost_fares: e.lost * bn * fare * 1e3,
                     compensation: e.holders.iter().sum::<f64>() * bn * fare * 1e3,
                     public_gained: range.map(|x| x * gained * bn),
                     car_avoided: range.map(|x| x * (e.without[CAR] - e.now[CAR]) * bn),
-                    beyond_evidence: price.is_some_and(|p| p < states.evidence_from()),
+                    ..states.holders_report(a, stock, r, n, price, (x.people)(a.state))
                 }
             })
             .collect()
@@ -645,8 +669,8 @@ pub fn in_force(cfg: &Config, st: &CountryState, state: u32) -> Option<f64> {
 /// The recorded tickets as laws of the states, as [`super::tickets::follow_record`]. Returns the laws that come into force.
 pub fn follow_record(cfg: &Config, st: &mut CountryState) -> Vec<String> {
     let states = super::super::model(cfg)
-        .and_then(|m| m.passengers.as_ref())
-        .and_then(|p| p.state_tickets.as_ref());
+        .and_then(|m| m.tickets())
+        .and_then(|t| t.states);
     let (time, start) = ((st.year(), st.season_of_year()), st.season == 0);
     let mut came = Vec::new();
     for a in states.iter().flat_map(|s| &s.areas) {
