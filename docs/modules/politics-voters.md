@@ -1000,6 +1000,49 @@ The mean of the last result of the 37 countries is soc 20.9, chr 29.7, nat 14.4,
 
 K6 was fixed before the measurement and stays as it is. Whether the future should look like the whole record or like today is a question about the world and not about the model, so it is put to the owner. A band around the last results would be the other choice; it is not adopted here, because it was thought of with the results in view.
 
+### 22.5 Time out of government against the record
+
+Record: `view_cabinet.csv` of ParlGov 2024, June 1945 to June 2023, parties with a mean of 25 to 50 percent of the votes; CDU, the British Conservatives and Fidesz are joined with the entries of their alliances. Game: 300 seeds from 1950, windows of 75 years in which the camp has such a mean, so that length and strength are alike. In the rows "by the rules" the player leads a small new party, and both large camps form governments by the rules of the game. In the row "player" the player holds the camp chr and answers no offer, as the passive strategy does, so the camp never joins a government.
+
+| | Parties or windows | Share of time out of government: quartiles, median, 90 percent quantile | Finished spells, years: quartiles, median, 90 percent quantile |
+|---|---|---|---|
+| Record, all countries | 49 | 32, **44**, 57, 66 % | 2.6, **4.3**, 8.0, 12.0 |
+| Record, Austria (SPÖ, ÖVP) | 2 | 21 and 22 % | 0.6, 4.0, 6.9, 16.8 (all four) |
+| Third model by the rules, chr | 405 | 14, **29**, 45, 57 % | 4.0, **5.0**, 12.0, 20.0 |
+| Third model by the rules, soc | 342 | 22, **36**, 52, 66 % | 4.0, **8.0**, 12.0, 20.0 |
+| Fourth model by the rules, chr | 475 | 18, **34**, 50, 64 % | 4.0, **5.0**, 10.0, 20.0 |
+| Fourth model by the rules, soc | 443 | 24, **42**, 57, 72 % | 4.0, **8.0**, 13.0, 20.0 |
+| Third model, player, chr | 463 | 31, **46**, 61, 72 % | 4.0, **5.0**, 12.0, 20.0 |
+
+- **By the rules of the game a large party is out of government for a realistic share of the time**: 29 to 42 percent, between Austria (21 and 22) and the median of all countries (44).
+- **A player who refuses every offer** is out for 46 percent of the time. That is the median of the record, but it comes from the refusal and not from the voters.
+- **Single spells are too long.** The game has no change of government between elections, so hardly a spell is shorter than a term, and one in four lasts longer than 10 to 13 years, against 8 in the record.
+- **SPÖ and ÖVP govern together too seldom**: after 22 to 25 percent of the elections, in the record after 12 of the 22 from 1949 to 2019.
+- The 18 campaigns with the switch on have 84 to 468 of 603 seasons in opposition, median 335 (55 percent). The 360 seasons (60 percent) of one of them lie above the upper quartile of the record and below its 90 percent quantile; the 468 seasons (78 percent), a passive run, lie above that quantile. The scripted runs, which accept offers, have a median of 333. These runs span 150 years, in which the camp also falls below 25 percent, and they share three seeds, so the 300 seeds count for more.
+
+### 22.6 The switch on against off
+
+References of `modes.md`, 18 campaigns to 2100 each (`campaign_cache.sh set references`, tables with the switch on and off, the same program). **Off equals the current references in every value**, so no reference and no target of a scenario changes.
+
+| Seeds 1, 2, 3 | Elections lost, off | on | Seasons in opposition, off | on | Points to 2100, off | on |
+|---|---|---|---|---|---|---|
+| Austria, passive | 3, 3, 3 | 26, 19, 14 | 48, 52, 56 | 468, 352, 256 | 50.3, 50.3, 50.4 | 52.3, 51.3, 51.0 |
+| Austria, scripted | 10, 10, 7 | 27, 12, 21 | 72, 72, 36 | 336, 152, 352 | 57.4, 57.8, 58.2 | 55.9, 54.9, 55.3 |
+| Greimpersdorf, passive | 1, 2, 1 | 22, 13, 13 | 16, 36, 20 | 404, 252, 240 | 63.0, 63.0, 63.0 | 66.8, 66.4, 65.8 |
+| Greimpersdorf, scripted | 3, 5, 1 | 26, 8, 19 | 0, 40, 20 | 360, 140, 333 | 73.7, 74.1, 72.6 | 71.7, 72.9, 71.7 |
+| Opponitz, passive | 1, 2, 1 | 21, 18, 13 | 16, 36, 20 | 384, 336, 240 | 68.7, 68.8, 68.8 | 69.8, 70.0, 69.1 |
+| Opponitz, scripted | 4, 5, 2 | 26, 5, 12 | 0, 40, 20 | 376, 84, 132 | 78.4, 78.5, 78.1 | 75.9, 78.3, 78.0 |
+
+**The gap between passive and scripted play shrinks** to 2100 from 7.5 to 3.8 points on Austria, from 10.5 to 5.8 on Greimpersdorf and from 9.6 to 7.8 on Opponitz. A government without the player builds and passes laws, which lifts the passive run, and the script loses the office for half of the time, which lowers the other.
+
+**Proposals, second to accuracy and not built.** None of them touches the voter model:
+
+1. **Water in the states.** The state elections are simulated already. Where the party of the player governs a state, the player could run works and permits there. That is how water is governed in Austria, so it adds accuracy as well.
+2. **Motions that build up.** A motion that failed could come back with evidence from stations and floods, so that measuring in opposition pays.
+3. **Control.** Questions in parliament and reports of the court of audit could show the works and the debt of the government and speed up enforcement.
+4. **A record of what the player caused.** The debrief could show points in office and out of it, and the laws of the government that came from a motion of the player.
+5. **Governments that fall between elections**, by rates from the record. It shortens the spells of section 22.5 and is a matter of accuracy first.
+
 ## 23. Fifth round: protocol (2026-12-29, committed before any fit)
 
 **Aim.** A model that passes K6 and is not worse at the next election than the fourth.
@@ -1035,3 +1078,25 @@ With the seven above these are 21 elections of 19 countries, so the test falls i
 The fourth model is not tested on them: it fails K6, so a pass could not switch it on, and two models on one test would be two tries. K1 is passed with a chance of about 60 percent by a model as good as the older ones (section 15.8); that is accepted.
 
 **The game reads nothing of this round** until a model has passed K1 to K4 on those elections and K6.
+
+### 23.1 Result of the fit (2026-12-29): no candidate passes K6, nothing is frozen
+
+`voters_entry fifth`, 614 elections, error with each country left out; allowed at most 0.0120 points more than F0.
+
+| `b` | Error, points | Share of the last result | soc | chr | nat | eco | lib | com | K6 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 (F0, fourth model) | 3.8271 | 0.957 | **22.2** | **28.5** | **10.8** | **6.1** | 13.2 | 8.6 | failed |
+| **0.05** | **3.8220** | 0.956 | 24.9 | 30.9 | **9.6** | **5.2** | 13.4 | 7.7 | failed |
+| 0.063 (F1, fitted) | 3.8284 | 0.958 | 25.4 | 31.2 | **9.5** | **5.0** | 13.6 | 7.5 | failed |
+| 0.10 | 3.8482 | 0.963 | 26.3 | 32.1 | **9.2** | **4.7** | 14.0 | 7.3 | failed |
+| 0.15 | 3.9060 | 0.977 | 27.1 | 33.1 | **9.1** | **4.4** | 14.4 | 7.1 | failed |
+| 0.20 | 3.9884 | 0.998 | 27.7 | 34.1 | **8.9** | **4.2** | 14.6 | 6.9 | failed |
+| 0.25 | 4.0906 | 1.023 | 28.1 | 35.0 | **8.8** | **4.1** | 14.7 | 6.8 | failed |
+| 0.30 | 4.2069 | 1.052 | 28.4 | 35.8 | **8.6** | **4.0** | 14.6 | 6.7 | failed |
+| Band of K6 | | | 24.7 to 33.9 | 30.5 to 42.4 | 3.0 to 8.2 | 1.5 to 3.6 | 8.1 to 18.2 | 3.7 to 9.5 | |
+
+- **The pull to the level of the family is worth having.** At 0.05 it brings soc and chr into the band, lowers com, ends the drift between the elections 20 and 38, and costs nothing at the next election. The gain there is small (0.005 points) and below the 0.3 percent that section 15.9 asked of a new term.
+- **nat and eco stay above the band at every strength.** They end at 8.8 to 9.6 and 4.1 to 5.2 percent, below today's 14.4 and 5.3. The band is the mean of 80 years, for most of which these families hardly existed. A stronger pull only makes the next election worse.
+- By the protocol nothing is frozen, no unseen election is spent, and the switch stays off.
+
+**What would decide it.** Within K6 as fixed, nat and eco can only come into the band if both families decline from today to the mean since 1945. That is a forecast for which no evidence was found, and to build it in only to pass would not be more accurate. The next step is therefore a decision of the owner on K6 (section 22.4): keep the band of the whole record, or judge the drift against the results of today. After it a sixth protocol, with `b` near 0.05, governments that fall between elections, and more frequent grand coalitions (section 22.5).

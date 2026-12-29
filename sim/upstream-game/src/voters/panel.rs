@@ -244,7 +244,7 @@ pub fn volatility(cases: &[&Case]) -> f64 {
 }
 
 /// Effect of a change of `d` points on a share.
-fn points(share: f64, d: f64) -> f64 {
+pub(super) fn points(share: f64, d: f64) -> f64 {
     let p = share.max(FLOOR);
     ((p + d).max(0.1 * p) / p).ln()
 }

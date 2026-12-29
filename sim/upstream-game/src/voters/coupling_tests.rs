@@ -671,17 +671,23 @@ fn report_every_election_of_long_runs() {
     ];
     let mut runs = Vec::new();
     for (name, cfg) in [("third", &third), ("fourth", &fourth)] {
+        // The player leads a new party from outside, so all large camps form governments by the rules of the game. In the other runs
+        // the player holds the camp chr and answers no offer, so that camp never joins a government.
+        let outside = Choice::Outside {
+            name: "Klares Wasser".into(),
+        };
+        runs.push((format!("{name}-outside"), cfg.clone(), outside));
         for (what, change) in &changes {
             let mut cfg = cfg.clone();
             change(&mut cfg);
-            runs.push((format!("{name}{what}"), cfg));
+            runs.push((format!("{name}{what}"), cfg, Choice::Government));
         }
     }
-    for (name, cfg) in &runs {
+    for (name, cfg, party) in &runs {
         let mut out =
             String::from("seed,quarter,soc,chr,nat,eco,lib,com,other,own,role,head,partners\n");
         for seed in 0..300 {
-            let mut st = campaign(cfg, 1950, 50.0, seed, &Choice::Government);
+            let mut st = campaign(cfg, 1950, 50.0, seed, party);
             loop {
                 let (x, h) = elections(cfg, &mut st, 1, 50.0).remove(0);
                 let year = h.at.div_euclid(PER);

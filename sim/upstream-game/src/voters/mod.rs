@@ -9,6 +9,7 @@ pub mod coupling;
 #[cfg(test)]
 mod coupling_tests;
 pub mod entry;
+pub mod fifth;
 pub mod fit;
 pub mod founding;
 pub mod fourth;
