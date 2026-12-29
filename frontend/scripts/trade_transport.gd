@@ -6,6 +6,7 @@ extends RefCounted
 
 const Style := preload("res://scripts/style.gd")
 const TransportMap := preload("res://scripts/transport_map.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 
 const ROWS := 6
 const SLOW_ROWS := 4
@@ -82,7 +83,14 @@ static func _table(economy, body: Control, closed: Array) -> void:
 		var row: Control = economy._line(body)
 		row.set_meta("closed_line", l["id"])
 		_link(economy, row, TransportMap.link_name(l), l["id"])
-		economy._cell(row, TransportMap.closure_text(x[1]), 0, "small").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var cause := VBoxContainer.new()
+		cause.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cause.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cause.add_theme_constant_override("separation", 0)
+		row.add_child(cause)
+		economy._cell(cause, TransportMap.closure_text(x[1]), 0, "small").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if x[1]["cause"] == TransportMap.DANGER:
+			ClassMark.add(cause, "snow_closures")
 		economy._cell(row, TransportMap.tonnes(x[1]["kt"]) if x[1]["kt"] >= 0.0 else "too uncertain", 150, "small")
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
 	if closed.size() > ROWS:

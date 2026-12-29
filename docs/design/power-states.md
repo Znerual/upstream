@@ -1,6 +1,6 @@
 # Electricity by state: options after the third round
 
-Status (2026-12-28): options for the owner, nothing built from this document. Record: `docs/modules/power.md`, sections 5 to 7, and
+Status (2026-12-28): decided 2026-12-28 by the coordinator on the owner's mandate: option (a), section 8, built. Record: `docs/modules/power.md`, sections 5 to 7, and
 `docs/research/power-grid-data.md`. Classes A, B and C: `feature-classes.md`.
 
 ## 1. What is known
@@ -99,15 +99,21 @@ be a limit on cooling water in low and warm rivers: a station below its limit ge
 water law for the temperature of returned water, and records of stations that had to reduce output, are to be compiled (permits, the
 Austrian ordinances on waste water, reports of operators). It needs a protocol of its own and is not part of this document.
 
-## 8. Questions for the owner
+## 8. Decisions
 
-1. Is the recorded table of the states to 2025 enough, without values after it? Recommended: yes, option (a).
-2. Should shares after 2025 be shown as an untested range? Recommended: no, because nothing depends on them; possible later at small cost.
-3. Is internal congestion dropped until a permitted record exists? Recommended: yes; one sentence with quoted figures instead.
-4. Does the Salzburg line appear as history and not as a build action? Recommended: yes.
-5. Will the owner register for the ENTSO-E token? Recommended: yes, if question 6 is answered with yes; otherwise not needed.
-6. Should cooling water limits (low flow and river temperature) be the next work on power? Recommended: yes, as an attempt at class A with its own protocol.
-7. Should the growth of air conditioning become a class C feature? Recommended: only after five comparable cases of countries or regions are compiled (Eurostat, electricity of households for space cooling, `nrg_d_hhq`, CC BY 4.0).
+The owner left the questions of this document to the coordinator, with one priority: accuracy of the simulation first, the game second.
+Each answer below was decided 2026-12-28 by the coordinator on the owner's mandate.
+
+1. **Option (a): the record of the states to 2025 is enough.**
+2. **No shares of the states after 2025.** Nothing depends on them, and two tests failed.
+3. **No internal congestion.** One sentence with quoted figures takes its place.
+4. **The Salzburg line is history** and not a build action.
+5. **No token is requested now.** No data requests are sent.
+6. **Cooling water limits of thermal plants are the next work on power**, as an attempt at class A with its own protocol. It is part of the branch `game/water-demand-links-2`.
+7. **Air conditioning becomes class C only after five comparable cases** of countries or regions are compiled.
+
+Built on 2026-12-28 in the section "Federal states and borders" of the Energy window: the mark "From the record" on the states, and under "Lines inside the country" the Salzburg line and the sentence on congestion.
+Both appear from 2026 on, after the last year they quote.
 
 ## 9. What would be built first
 

@@ -94,6 +94,9 @@ func _look(look: String, wanted: Array) -> void:
 	_check("travel" in economy.tabs(), look + ": no tab")
 	var body := await _open(look)
 	_check(_says(body, History.NO_EFFECT) and body.find_child("TicketPart", true, false) != null, look + ": what the game does not simulate")
+	for quote in [History.TRAVEL_RANGE, History.PAYMENTS, History.TWO_SOURCES]:
+		_check(_says(body, quote) == (wanted[0] > "2026"), "%s: the quoted figures: %s" % [look, quote])
+	_check(body.find_child("ClassMark", true, false) != null, look + ": no mark of the record")
 	_check(_says(body, "There is no national ticket up to now.") == (wanted[0] < "2021-10-26"), look + ": the national ticket")
 	var rows := _rows(body, "ticket_history")
 	_check(rows.size() == wanted[1] and data["tickets"].filter(func(t): return not t["counts"].is_empty()).size() >= wanted[2], "%s: %d tickets" % [look, rows.size()])

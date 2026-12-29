@@ -6,6 +6,7 @@ extends CanvasLayer
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const Tickets := preload("res://scripts/tickets.gd")
 const Audio := preload("res://scripts/audio.gd")
 const Native := preload("res://scripts/native.gd")
@@ -1297,6 +1298,7 @@ func _fill_works(works: Array) -> void:
 	if works.is_empty():
 		return
 	_label(_window_body, "Industry and power stations with their own water", 15)
+	ClassMark.add(_window_body, "works_water")
 	for w in works:
 		var share: float = w["delivered_m3"] / w["requested_m3"]
 		var taken: float = maxf(w["river_m3"] + w["wells_m3"], 1.0)
