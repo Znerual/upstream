@@ -301,7 +301,8 @@ views = ["v.gd"]
                 if line.trim_start().starts_with('#') {
                     continue;
                 }
-                let id = call.split('"').nth(1).unwrap_or_default().to_string();
+                // The id is the last string of the call; the label before the mark may be one too.
+                let id = call.rsplit('"').nth(1).unwrap_or_default().to_string();
                 assert!(
                     marked.contains(&(view.clone(), id.clone())),
                     "{view} marks \"{id}\", which the table does not name there"

@@ -121,7 +121,7 @@ range = [0.5, 1.5]
 unit = "closed railway lines a year"
 draw = "The rate is drawn once for a campaign. A road stays closed as long as in one of 80 recorded events, a railway as long as in one of five."
 doc = "docs/research/closure-cases.md"
-entry = "2026-12-29-02-range-untested-class-c-railways-closed-by-debris-flows-0-5-t.md"
+entry = "2026-12-29-06-range-untested-class-c-railways-closed-by-debris-flows-0-5-t.md"
 views = ["trade_transport.gd", "transport_map.gd", "news.gd"]
 
 [[feature]]
