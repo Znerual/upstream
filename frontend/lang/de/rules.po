@@ -2460,8 +2460,8 @@ msgid "Simulated contracts for works on motorways in use, not the real ones: the
 msgstr "Simulierte Aufträge für Arbeiten an bestehenden Autobahnen, nicht die wirklichen: Ort, Zahl, Wert und Dauer folgen den Aufträgen der ASFINAG von 2019 bis 2021. Sie bremsen keine Strecke, und keines deiner Budgets bezahlt sie."
 
 #: regions/common/feature_classes.toml
-msgid "Core data of public procurement (data.gv.at, CC BY 4.0)"
-msgstr "Kerndaten der öffentlichen Beschaffung (data.gv.at, CC BY 4.0)"
+msgid "Procurement records of ASFINAG, published on data.gv.at"
+msgstr "Vergabedaten der ASFINAG, veröffentlicht auf data.gv.at"
 
 #: regions/common/feature_classes.toml
 msgid "contracts of 2019 to 2021 (range: 10 to 90 % of them)"

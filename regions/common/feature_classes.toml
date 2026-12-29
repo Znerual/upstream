@@ -87,7 +87,7 @@ unit = "days"
 draw = "Each closure lasts as long as one of the recorded ones, drawn by chance."
 doc = "docs/design/avalanche-closures.md"
 entry = "2026-12-25-64-snow-slows-the-lines-and-avalanche-danger-closes-them.md"
-views = ["trade_transport.gd", "transport_map.gd"]
+views = ["trade_transport.gd", "transport_map.gd", "news.gd"]
 
 # The game still draws with the frequency of the years (6 of 64) and the mean size. The branch named below brings the scenario card with
 # this range (decision of 2026-12-28, docs/design/food-price-spikes.md) and the mark.
@@ -145,7 +145,7 @@ id = "motorway_works"
 class = "C"
 name = "Works on motorways"
 what = "Simulated contracts for works on motorways in use, not the real ones: their place, number, value and days follow the contracts of ASFINAG from 2019 to 2021. They slow no line, and no budget of yours pays for them."
-source = "Core data of public procurement (data.gv.at, CC BY 4.0)"
+source = "Procurement records of ASFINAG, published on data.gv.at"
 acts = false
 cases = 354
 cases_are = "contracts of 2019 to 2021 (range: 10 to 90 % of them)"

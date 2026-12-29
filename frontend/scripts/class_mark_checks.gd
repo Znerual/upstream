@@ -60,7 +60,8 @@ func _feature(id: String, language: String) -> void:
 		var texts := popup.find_children("*", "Label", true, false).map(func(l): return l.text)
 		_check(texts.any(func(t): return f["source"] in t), "%s: no source in %s" % [where, texts])
 		for t in texts:
-			Language.text(t)
+			var shown := Language.text(t)
+			_check(language == Language.SOURCE or f["source"] not in shown, "%s: the source stays English: \"%s\"" % [where, shown])
 		_check(popup.size.x >= ClassMark.WIDTH and popup.size.y < 400 and Rect2(Vector2.ZERO, root.size).encloses(Rect2(popup.position, popup.size)), "%s: the note is %s at %s" % [where, popup.size, popup.position])
 		popup.hide()
 		await process_frame
