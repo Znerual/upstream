@@ -77,3 +77,31 @@ The rule of section 3 gives the limits **0.90 for L2 and 0.05 for L3**, and the 
 
 The first start of the test stopped in the reader of the messages before it computed or printed anything: rows of the type "Chronique" (schedules of the least power and of the reserve) have no capacity. They are not
 unavailabilities and are now skipped. Law, constants, limits and the definition of the record are unchanged.
+
+## 6. Result: missed, and the record did not hold the summer
+
+| | Result | Limit | |
+|---|---|---|---|
+| L0 | 14 station days with a loss, all at Saint-Alban from 17 to 30 September | 10 | readable by the rule |
+| L1 | law 8.5 TWh, record 0.46 TWh, ratio 18.6 | 0.4 to 2.5 | **missed** |
+| L2 | area 0.76 | 0.90 | **missed** |
+| L3 | 0.24 below the calendar | 0.05 above | **missed** |
+
+**Decision by section 4: the link is off and not built.** The test was run once and is not repeated.
+
+What it is worth: little, in either direction. After the test the messages were counted by the month of their end. **The published file keeps only messages that ended in the last three months**: the earliest end is September 2026, so a reduction that began and ended
+in June, July or August is not in it. The record of zero at Bugey, Tricastin and Golfech in these months is a gap and not a measurement, and L0 did not catch this. A count of the months of the end, which reveals no loss, would have shown it before
+the freeze. This is an error in the preparation of the test. The question of the heat losses is therefore open and not refuted; the test has no power for it, whatever section 5 says.
+
+What the record does show, for September and October only: the losses then came with low flow and not with heat. Chooz on the Meuse lost 5.1 TWh in the season (83 station days), Saint-Alban 0.46, Cattenom 0.15, Bugey 0.10
+(there after the last day with a published flow, so outside the 112 days of the test). The law has no rule for a least flow. A next attempt needs one.
+
+Two more limits: Bugey has 112 of the 122 days, and the limits of the law hold for four stations only.
+
+## 7. What a next attempt needs
+
+1. A complete archive of the messages by reactor for the summers 2015 to 2026: RTE data portal, ENTSO-E Transparency Platform or EEX (all with registration). Or a monthly copy of EDF's file from May 2027 on, which needs no registration.
+2. The least flow in the permits, as a second rule beside temperature and warming.
+3. For Austria: the permits by station (limits of temperature, warming and flow) and any recorded reduction. The river at Austrian stations stays below 28 degrees to 2100, and the stations get at least 99.7 % of their water, so the effect in the game would be small.
+
+`regions/austria/cooling_limits.json` serves the program only; the game does not read it.

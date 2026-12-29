@@ -44,6 +44,8 @@ the value for 2016 to 2019 is 1.05 % (0.20), because its cells are cooler than t
 
 ### 2.4 Stations short of cooling water (D)
 
+Later the same day the owner asked for an attempt with its own protocol and test: `cooling-limits.md` (missed; the public record turned out not to hold the summer).
+
 The missing link: a station short of cooling water should generate less. Checked before building it (one campaign without decisions, 1998 to 2100, `works_run`):
 
 - **Quantity.** The stations get at least 99.7 % of their water in every season, because the large ones stand on the Danube.
