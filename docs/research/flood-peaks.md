@@ -1,6 +1,6 @@
 # Flood peaks of the country model: evidence, protocol and results
 
-Round 1 (sections 1 to 8) and round 2 (sections 9 to 14) both missed their test, so the game runs without the changes.
+Round 1 (sections 1 to 8) and round 2 (sections 9 to 14) both missed their test. Round 3 (sections 15 to 20) passed: the game runs with its frozen form, number 94.
 
 Branch `game/flood-peaks-1` from main e4f93f00 (2026-12-28). Sections 1 to 5 are the evidence note and the protocol. They were
 committed before any change to the model and before any peak skill of a gauge was computed in this round.
@@ -722,6 +722,47 @@ Fit on all known gauges: 0.543 / 0.454, KGE +0.052 / +0.037, Q95 error -0.084 / 
 | flow of all units, main | `8129048e8308e09f` |
 | flows at the known gauges, left out | `70640a3490e16f17` |
 | test script (`final.py`) | `be58e4355176ebb0` |
+
+## 20. Test of round 3 (once, 109 unseen gauges and the 273 known ones left out)
+
+Freeze 1bc92822, then one call of the test script (2026-12-29). **All fourteen criteria hold. Number 94 goes into the game.**
+
+| No. | Criterion | Limit | Number 94 |
+|---|---|---|---|
+| A1 | hit rate, 273 known gauges left out by river system (1,714 floods) | >= 0.530 | 0.532 |
+| A2 | false alarm ratio | <= 0.475 | 0.450 |
+| A3 | ratio of the mean annual maximum; quartiles | 0.90 to 1.10; 0.75 to 1.25 | 0.977; 0.752, 1.193 |
+| A4 | factor of the return period 2002, 2005, 2013 | <= 3 | 1.51, 1.90, 1.87 |
+| **B1** | **gain of the hit rate, 79 unseen gauges (327 floods)** | >= +0.05 | **+0.135 (0.367 to 0.502)** |
+| B2 | fall of the false alarm ratio | >= +0.04 | +0.115 (0.635 to 0.520) |
+| B3 | change of the KGE, 109 unseen gauges | >= -0.022 | +0.033 |
+| B4 | change of the low flow | <= +0.030 | -0.013 |
+| B5 | change of the Q95 error, 1993-2023 | <= +0.030 | -0.016 |
+| B6 | change of the low flow below 600 m, 47 gauges | <= +0.047 | +0.039 |
+| G1 | Q95 error at water works and irrigation, 195 known gauges left out | <= +0.023 | -0.010 |
+| G2 | the same, 1993-2023 | <= +0.024 | -0.007 |
+| G3 | summer error there | <= +0.030 | -0.012 |
+| G4 | Q95 error below 600 m, 91 known gauges left out | <= +0.035 | +0.033 |
+
+A minus is an improvement for errors, a plus for hit rate and KGE.
+
+**How far this carries.** A1, A3, G4 and B6 hold by little. A1 to A4 and G1 to G4 are not blind (section 19); B1 to B6 are. The gain in floods is five resampling errors. The low flow of the lowland
+is probably a little worse than in main (B6 +0.039, G4 +0.033, both inside the margin, and the margin of B6 has little power), better elsewhere.
+
+**Limits of rounds 1 and 2 on the unseen set** (they decide nothing). These gauges are smaller than those of rounds 1 and 2: 60 of 79 lie below 50 km2, less than a unit.
+
+| Limit of rounds 1 and 2 | Main | Number 94 | |
+|---|---|---|---|
+| hit rate >= 0.50 | 0.367 | 0.502 | holds |
+| false alarm ratio <= 0.50 | 0.635 | 0.520 | missed |
+| mean annual maximum 0.90 to 1.10; quartiles 0.75 to 1.25 | 0.75 | 0.84; 0.66, 1.03 | missed |
+| return period 2002 / 2005 / 2013 <= 3 | 1.83 / 10.4 / 2.36 | 1.56 / 3.52 / 2.02 | 2005 missed |
+| median KGE, 1963-92 / 1993-2023, 79 eHYD gauges | 0.543 / 0.541 | 0.613 / 0.610 | holds |
+| median Q95 error, 1963-92 / 1993-2023, 79 eHYD gauges | 0.512 / 0.370 | 0.315 / 0.378 | holds (+0.02 allowed) |
+| median KGE of the logarithms, both periods | 0.421 | 0.447 | holds |
+
+At the 30 Czech gauges the KGE rises in the median (0.426 to 0.452, 0.491 to 0.514) and not in the mean (+0.002); floods there stay poor (0.23 to 0.28 hits, 0.83 to 0.79 false), because their rain
+is the scaled reanalysis. At the 19 eHYD gauges of 50 km2 or more (45 floods) 0.42 to 0.60 hits and 0.64 to 0.50 false alarms. All gauges with records are known gauges now.
 
 ## Sources
 
