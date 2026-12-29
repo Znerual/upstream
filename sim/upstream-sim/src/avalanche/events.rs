@@ -1,11 +1,15 @@
-//! Avalanches by unit and day, for information (`docs/research/avalanche.md`, sections 30 and 31). They close and damage nothing.
+//! Avalanches by unit and day (`docs/research/avalanche.md`, sections 30 and 31), for information, and the days on which avalanches can damage the works
+//! of a unit (sections 35 and 36).
 //!
 //! 1. **Rate** of a unit and day: the expected number of days with an avalanche that a cadastre would record. It is the geometric mean of a log-linear
 //!    law and of boosted trees, both fitted offline to the event cadastre and read from a table of the region.
 //! 2. **Clusters**: gamma factors with mean 1 for the winter, for five days in the country and for five days in a group of warning regions.
 //! 3. **Draw**: from the seed, the unit and the day, never from a running stream.
 //!
-//! The law needs the weather of 30 days. [`Events::step`] therefore gives nothing until it has seen a bare summer day.
+//! **Damages** have a law of the same form, fitted to the avalanches that damaged roads. A unit has such a day when the rate reaches a limit; the limit
+//! gives as many days as the snowfall rule of `crate::hazards` in the same months. Nothing is drawn here: the hazards draw what is hit.
+//!
+//! The laws need the weather of 30 days. [`Events::step`] therefore gives nothing until it has seen a bare summer day.
 
 use std::collections::BTreeMap;
 
@@ -33,7 +37,7 @@ struct Node {
 
 /// The nodes of all trees one after the other, and the first node of each.
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Forest {
+pub(super) struct Forest {
     nodes: Vec<Node>,
     roots: Vec<u32>,
 }
@@ -83,6 +87,18 @@ pub struct EventParams {
     pub tree_area: f64,
 }
 
+/// `[works]` of the `avalanche.toml` of a region: the days on which avalanches can damage works.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorksParams {
+    /// File of the [`Law`] beside it.
+    pub law: String,
+    /// Rate from which a day counts.
+    pub limit: f64,
+    /// Days after such a day without another one in the unit.
+    pub quiet_days: u8,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct Unit {
     unit: usize,
@@ -96,7 +112,7 @@ struct Unit {
 
 /// What a unit remembers, the newest day last; single precision keeps the saves small.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-struct Past {
+pub(super) struct Past {
     snow: [f32; LONG],
     wet_worst: [f32; LONG],
     rain: [f32; SHORT],
@@ -106,7 +122,7 @@ struct Past {
 }
 
 impl Past {
-    fn add(&mut self, m: &RegionMeans) {
+    pub(super) fn add(&mut self, m: &RegionMeans) {
         fn push(days: &mut [f32], x: f64) {
             days.rotate_left(1);
             days[days.len() - 1] = x as f32;
@@ -130,31 +146,50 @@ fn ago(days: &[f32], n: usize) -> f64 {
     f64::from(days[days.len() - 1 - n])
 }
 
+/// The geometric mean of a log-linear law and of trees.
+#[derive(Clone, Debug)]
+struct Rate {
+    /// Constants of the two laws by unit.
+    base: Vec<[f64; 2]>,
+    /// Position in the features, mean, standard deviation and weight.
+    terms: Vec<(usize, [f64; 3])>,
+    trees: Forest,
+}
+
+/// What a day brings.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fallen {
+    /// Units with an avalanche.
+    pub units: Vec<usize>,
+    /// Units whose works an avalanche can damage, and their snowfall of three days, mm.
+    pub works: Vec<(usize, f64)>,
+}
+
 /// Law, memory and draws of the units of a country.
 #[derive(Clone, Debug)]
 pub struct Events {
     months: Vec<u32>,
     seed: u64,
     variance: Variances,
-    /// Constants of the two laws by unit.
-    base: Vec<[f64; 2]>,
-    /// Position in the features, mean, standard deviation and weight.
-    terms: Vec<(usize, [f64; 3])>,
-    trees: Forest,
+    law: Rate,
+    /// Law of the damages, its limit and its days of quiet.
+    works: Option<(Rate, f64, u8)>,
     units: Vec<Unit>,
     /// Memory by unit.
     past: Vec<Past>,
     /// A bare summer day was seen, so the memory is whole.
     ready: bool,
+    /// Days since the last damage by unit; empty: long ago everywhere.
+    since: Vec<u8>,
 }
 
 crate::snapshot! { Events {
-    saved { past: Vec<Past>, ready: bool }
-    fixed { months, seed, variance, base, terms, trees, units }
+    saved { past: Vec<Past>, ready: bool, #[serde(default)] since: Vec<u8> }
+    fixed { months, seed, variance, law, works, units }
 } }
 
 /// Names of the features, in the order of [`features`].
-const FEATURES: [&str; 43] = [
+pub(super) const FEATURES: [&str; 43] = [
     "new_snow",
     "snow_y",
     "snow_3d",
@@ -199,11 +234,13 @@ const FEATURES: [&str; 43] = [
     "mean_t30",
     "mean_snow_3d",
 ];
+/// Place of `snow_3d`.
+const SNOW_3D: usize = 2;
 /// Places of `t3`, `t15`, `t30` and `snow_3d`, and of their means over the country.
 const COUNTRY: [(usize, usize); 4] = [(27, 39), (28, 40), (29, 41), (2, 42)];
 
 /// The numbers of a unit; the means of the country are still 0.
-fn features(
+pub(super) fn features(
     day_of_year: u32,
     m: &RegionMeans,
     past: &Past,
@@ -278,7 +315,7 @@ fn features(
 
 impl Forest {
     /// Sum of the trees for a row of features.
-    fn grow(&self, x: &[f64]) -> f64 {
+    pub(super) fn grow(&self, x: &[f64]) -> f64 {
         let value = |root: &u32| {
             let mut at = *root;
             loop {
@@ -294,7 +331,7 @@ impl Forest {
     }
 
     /// Adds a tree of the table: a node is `[feature, limit, left, right]`, a leaf `[value]`. Every branch leads forward, so that a walk ends.
-    fn add(&mut self, rows: &[Vec<f64>], names: &[usize]) -> Result<(), String> {
+    pub(super) fn add(&mut self, rows: &[Vec<f64>], names: &[usize]) -> Result<(), String> {
         let bad = || "events: a tree of the law is broken".to_string();
         let first = self.nodes.len();
         if rows.is_empty() {
@@ -331,11 +368,52 @@ impl Forest {
     }
 }
 
-fn place(name: &str) -> Result<usize, String> {
+pub(super) fn place(name: &str) -> Result<usize, String> {
     FEATURES
         .iter()
         .position(|f| *f == name)
         .ok_or(format!("events: unknown feature {name}"))
+}
+
+impl Rate {
+    fn new(law: &Law, params: &EventParams, units: &[Unit]) -> Result<Self, String> {
+        let names = law.tree_features.iter().map(|n| place(n));
+        let names: Vec<usize> = names.collect::<Result<_, _>>()?;
+        let mut trees = Forest::default();
+        for t in &law.forest.trees {
+            trees.add(t, &names)?;
+        }
+        let terms = law.line.features.iter().map(|(n, t)| Ok((place(n)?, *t)));
+        let terms: Vec<(usize, [f64; 3])> = terms.collect::<Result<_, String>>()?;
+        if terms.iter().any(|(_, [_, sd, _])| *sd <= 0.0) {
+            return Err("events: a deviation must be positive".into());
+        }
+        let base = units.iter().map(|u| {
+            let area = (u.km2 / params.area_km2).ln();
+            [
+                law.line.base + law.line.area * area,
+                law.forest.base + params.tree_area * area,
+            ]
+        });
+        Ok(Self {
+            base: base.collect(),
+            terms,
+            trees,
+        })
+    }
+
+    /// Expected days of a unit from its features.
+    fn of(&self, unit: usize, x: &[f64]) -> f64 {
+        let [line, forest] = self.base[unit];
+        let terms = self.terms.iter();
+        let line = line
+            + terms
+                .map(|(k, [mean, sd, w])| w * (x[*k] - mean) / sd)
+                .sum::<f64>();
+        let forest = forest + self.trees.grow(x);
+        let cut = |e: f64| e.clamp(RANGE.0, RANGE.1);
+        fast::exp(0.5 * (cut(line) + cut(forest)))
+    }
 }
 
 impl Events {
@@ -352,20 +430,6 @@ impl Events {
         text: &str,
         seed: u64,
     ) -> Result<Self, String> {
-        let names: Vec<usize> = law
-            .tree_features
-            .iter()
-            .map(|n| place(n))
-            .collect::<Result<_, _>>()?;
-        let mut trees = Forest::default();
-        for t in &law.forest.trees {
-            trees.add(t, &names)?;
-        }
-        let terms = law.line.features.iter().map(|(n, t)| Ok((place(n)?, *t)));
-        let terms: Vec<(usize, [f64; 3])> = terms.collect::<Result<_, String>>()?;
-        if terms.iter().any(|(_, [_, sd, _])| *sd <= 0.0) {
-            return Err("events: a deviation must be positive".into());
-        }
         let mut lines = text.lines();
         if lines.next() != Some(Self::UNITS) {
             return Err(format!(
@@ -419,27 +483,42 @@ impl Events {
                 sums: sums.map(|(location, scale)| Gumbel { location, scale }),
             });
         }
-        let base = units
-            .iter()
-            .map(|u| {
-                let area = (u.km2 / params.area_km2).ln();
-                [
-                    law.line.base + law.line.area * area,
-                    law.forest.base + params.tree_area * area,
-                ]
-            })
-            .collect();
         Ok(Self {
             months: months.to_vec(),
             seed,
             variance: law.variance,
-            base,
-            terms,
-            trees,
+            law: Rate::new(law, params, &units)?,
+            works: None,
             past: vec![Past::default(); units.len()],
             units,
             ready: false,
+            since: Vec::new(),
         })
+    }
+
+    /// With the law of the damages.
+    pub fn with_works(
+        mut self,
+        params: &EventParams,
+        works: &WorksParams,
+        law: &Law,
+    ) -> Result<Self, String> {
+        if works.limit.is_nan() || works.limit <= 0.0 {
+            return Err("works: the limit must be positive".into());
+        }
+        let rate = Rate::new(law, params, &self.units)?;
+        self.works = Some((rate, works.limit, works.quiet_days));
+        Ok(self)
+    }
+
+    /// Whether the damages have a law.
+    pub fn has_works(&self) -> bool {
+        self.works.is_some()
+    }
+
+    /// Months of the laws.
+    pub fn months(&self) -> &[u32] {
+        &self.months
     }
 
     /// Units with a law, in the order of [`Events::rates`].
@@ -455,14 +534,25 @@ impl Events {
     /// The slopes are bare: the memory begins anew and is whole.
     pub fn begin(&mut self) {
         self.past.fill(Past::default());
+        self.since.clear();
         self.ready = true;
     }
 
-    /// Expected days with an avalanche in every unit, without the clusters. `means` holds the cells of the day (none in summer: 0).
-    pub fn rates(&mut self, day: DayOf, means: &[RegionMeans]) -> Vec<f64> {
+    /// Remembers the day and gives the features of every unit; none outside the winter months. `means` holds the cells of the day (none in summer).
+    /// Expected days of every unit by the law of the avalanches and by that of the damages (zero without it).
+    fn of(&self, rows: &[[f64; FEATURES.len()]]) -> Vec<[f64; 2]> {
+        let works = self.works.as_ref().map(|w| &w.0);
+        rows.par_iter()
+            .enumerate()
+            .with_min_len(64)
+            .map(|(u, x)| [self.law.of(u, x), works.map_or(0.0, |w| w.of(u, x))])
+            .collect()
+    }
+
+    fn rows(&mut self, day: DayOf, means: &[RegionMeans]) -> Vec<[f64; FEATURES.len()]> {
         if means.is_empty() {
             self.begin();
-            return vec![0.0; self.units.len()];
+            return Vec::new();
         }
         let winter = self.months.contains(&day.month);
         let mut rows = Vec::with_capacity(self.units.len());
@@ -473,36 +563,31 @@ impl Events {
                 rows.push(features(day.day_of_year, &m, past, &u.sums));
             }
         }
-        if !winter {
-            return vec![0.0; self.units.len()];
-        }
         let all: f64 = self.units.iter().map(|u| u.km2).sum();
         for (from, to) in COUNTRY {
             let sum = self.units.iter().zip(&rows).map(|(u, x)| u.km2 * x[from]);
             let mean = sum.sum::<f64>() / all.max(1e-9);
             rows.iter_mut().for_each(|x| x[to] = mean);
         }
-        rows.par_iter()
-            .zip(&self.base)
-            .with_min_len(64)
-            .map(|(x, [line, forest])| {
-                let terms = self.terms.iter();
-                let line = line
-                    + terms
-                        .map(|(k, [mean, sd, w])| w * (x[*k] - mean) / sd)
-                        .sum::<f64>();
-                let forest = forest + self.trees.grow(x);
-                let cut = |e: f64| e.clamp(RANGE.0, RANGE.1);
-                fast::exp(0.5 * (cut(line) + cut(forest)))
-            })
-            .collect()
+        rows
     }
 
-    /// The units with an avalanche on a day.
-    pub fn step(&mut self, day: DayOf, means: &[RegionMeans]) -> Vec<usize> {
-        let rates = self.rates(day, means);
-        if means.is_empty() || !self.ready || !self.months.contains(&day.month) {
-            return Vec::new();
+    /// Expected days with an avalanche and with a damage in every unit, without the clusters; 0 outside the winter months, no damages without their law.
+    pub fn rates(&mut self, day: DayOf, means: &[RegionMeans]) -> [Vec<f64>; 2] {
+        let rows = self.rows(day, means);
+        if rows.is_empty() {
+            let none = vec![0.0; self.units.len()];
+            return [none.clone(), none];
+        }
+        let (events, works) = self.of(&rows).into_iter().map(Into::into).unzip();
+        [events, works]
+    }
+
+    /// The avalanches of a day.
+    pub fn step(&mut self, day: DayOf, means: &[RegionMeans]) -> Fallen {
+        let rows = self.rows(day, means);
+        if rows.is_empty() || !self.ready {
+            return Fallen::default();
         }
         let v = self.variance;
         let winter = (day.year + i32::from(day.month >= 9)) as u64;
@@ -510,14 +595,27 @@ impl Events {
         let common =
             gamma(self.seed, &[11, winter], v.winter) * gamma(self.seed, &[12, storm], v.storm);
         let mut groups: BTreeMap<usize, f64> = BTreeMap::new();
-        let mut out = Vec::new();
-        for (u, rate) in self.units.iter().zip(rates) {
+        let mut out = Fallen::default();
+        let rates = self.of(&rows);
+        for (u, [rate, _]) in self.units.iter().zip(&rates) {
             let own = *groups
                 .entry(u.group)
                 .or_insert_with(|| gamma(self.seed, &[13, storm, u.group as u64], v.group));
             let chance = 1.0 - fast::exp(-rate * common * own);
             if uniform(self.seed, &[14, u.unit as u64, day_number(day) as u64]) < chance {
-                out.push(u.unit);
+                out.units.push(u.unit);
+            }
+        }
+        if let Some((_, limit, quiet)) = &self.works {
+            self.since.resize(self.units.len(), u8::MAX);
+            let of_unit = self.units.iter().zip(&rows).zip(&rates);
+            for (((u, x), [_, rate]), since) in of_unit.zip(&mut self.since) {
+                if *rate >= *limit && *since >= *quiet {
+                    out.works.push((u.unit, x[SNOW_3D]));
+                    *since = 0;
+                } else {
+                    *since = since.saturating_add(1);
+                }
             }
         }
         out
@@ -600,20 +698,20 @@ mod tests {
         // Too little terrain in unit 2, no group for unit 7.
         assert_eq!(e.units().collect::<Vec<_>>(), [0, 5]);
         e.rates(day(0), &[]);
-        let calm = e.rates(day(0), &snow([0.0, 0.0]));
+        let calm = e.rates(day(0), &snow([0.0, 0.0]))[0].clone();
         assert!((calm[0] - (-3f64).exp()).abs() < 1e-9);
         assert!((calm[1] / calm[0] - 3.0).abs() < 1e-9);
         // 40 mm in unit 0 alone: a mean of 10 mm over 4 and 12 km2, so the second branch stays left.
-        let one = e.rates(day(1), &snow([40.0, 0.0]));
+        let one = e.rates(day(1), &snow([40.0, 0.0]))[0].clone();
         assert!((one[0] - (-3.0 + 0.5 * (5f64.ln() + 1.0)).exp()).abs() < 1e-9);
         // 80 and 60 mm in three days: both branches right.
-        let both = e.rates(day(2), &snow([40.0, 60.0]));
+        let both = e.rates(day(2), &snow([40.0, 60.0]))[0].clone();
         assert!((both[0] - (-3.0 + 0.5 * (9f64.ln() + 2.0)).exp()).abs() < 1e-9);
         // No avalanche in other months, and summer forgets.
         let march = DayOf { month: 3, ..day(3) };
-        assert_eq!(e.rates(march, &snow([90.0, 90.0])), [0.0, 0.0]);
+        assert_eq!(e.rates(march, &snow([90.0, 90.0]))[0], [0.0, 0.0]);
         e.rates(day(4), &[]);
-        assert_eq!(e.rates(day(5), &snow([0.0, 0.0])), calm);
+        assert_eq!(e.rates(day(5), &snow([0.0, 0.0]))[0], calm);
     }
 
     #[test]
@@ -634,8 +732,8 @@ mod tests {
         for year in 1..6000 {
             for k in 0..5 {
                 let d = DayOf { year, ..day(k) };
-                expected += e.clone().rates(d, &snow([0.0, 0.0])).iter().sum::<f64>();
-                n += e.step(d, &snow([0.0, 0.0])).len() as f64;
+                expected += e.clone().rates(d, &snow([0.0, 0.0]))[0].iter().sum::<f64>();
+                n += e.step(d, &snow([0.0, 0.0])).units.len() as f64;
             }
         }
         // A little fewer: at most one a day and unit.
@@ -648,7 +746,8 @@ mod tests {
         (much.line.base, much.forest.base) = (0.0, 0.0);
         let mut a = events(&much).unwrap();
         for k in 0..20 {
-            assert!(a.step(day(k), &snow([50.0, 50.0])).is_empty() && !a.ready());
+            assert_eq!(a.step(day(k), &snow([50.0, 50.0])), Fallen::default());
+            assert!(!a.ready());
         }
         a.step(day(20), &[]);
         for k in 20..30 {
@@ -662,8 +761,58 @@ mod tests {
             let m = snow([f64::from(k % 7) * 10.0, 20.0]);
             let drawn = a.step(day(k), &m);
             assert_eq!(drawn, b.step(day(k), &m));
-            n += drawn.len();
+            n += drawn.units.len();
         }
         assert!(n > 10);
+    }
+
+    #[test]
+    fn works_are_hit_from_the_limit_on_and_then_not_for_two_days() {
+        let params = EventParams {
+            law: String::new(),
+            min_unit_km2: 1.0,
+            area_km2: 4.0,
+            tree_area: 1.0,
+        };
+        let rule = WorksParams {
+            law: String::new(),
+            limit: (-3.0 + 0.5 * (5f64.ln() + 1.0)).exp() * 0.999,
+            quiet_days: 2,
+        };
+        let plain = events(&law()).unwrap();
+        assert!(!plain.has_works());
+        let mut e = plain.clone().with_works(&params, &rule, &law()).unwrap();
+        // Nothing before a summer.
+        assert_eq!(e.step(day(0), &snow([90.0, 0.0])), Fallen::default());
+        e.step(day(0), &[]);
+        // 40 mm a day in unit 0: from the first day on, then every third.
+        let of = |e: &mut Events, k: u32| e.step(day(k), &snow([40.0, 0.0])).works;
+        let got: Vec<_> = (1..=7).map(|k| of(&mut e, k)).collect();
+        let hit = |mm: f64| vec![(0, mm)];
+        assert_eq!(got[0], hit(40.0));
+        assert_eq!((&got[3], &got[6]), (&hit(120.0), &hit(120.0)));
+        assert!([1, 2, 4, 5].iter().all(|k| got[*k].is_empty()));
+        // A restored state keeps the quiet days, an old one without them has none.
+        let bytes = rmp_serde::to_vec_named(&e.capture()).unwrap();
+        let mut b = plain.clone().with_works(&params, &rule, &law()).unwrap();
+        b.restore(rmp_serde::from_slice(&bytes).unwrap()).unwrap();
+        assert!(of(&mut b, 8).is_empty());
+        b.since.clear();
+        assert_eq!(of(&mut b, 9).len(), 1);
+        // The law of the damages changes no avalanche.
+        let mut p = plain;
+        p.step(day(0), &[]);
+        e.step(day(0), &[]);
+        for k in 1..60 {
+            let m = snow([f64::from(k % 5) * 9.0, 30.0]);
+            assert_eq!(p.step(day(k), &m).units, e.step(day(k), &m).units);
+        }
+        let wrong = WorksParams { limit: 0.0, ..rule };
+        assert!(
+            events(&law())
+                .unwrap()
+                .with_works(&params, &wrong, &law())
+                .is_err()
+        );
     }
 }

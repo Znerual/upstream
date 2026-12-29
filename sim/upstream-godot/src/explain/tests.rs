@@ -901,7 +901,7 @@ fn a_level_4_day_says_what_stands_behind_it() {
     danger.levels[21] = vec![4, 4, 4, 4, 4, 4, 4, 4, 2];
     let page = b.avalanche(&danger, &names).unwrap();
     assert!(page.text.contains("2030-12-21") && page.text.contains("8 of 9"));
-    assert!(page.text.contains("not an official") && page.text.contains("56 %"));
+    assert!(page.text.contains("not an official") && page.text.contains("62 %"));
     assert!(page.text.contains("closes no road") && !page.text.contains("snow model"));
     assert_eq!(page.figures[0].value, "3");
     // Most new snow first.
@@ -924,12 +924,10 @@ fn a_level_4_day_says_what_stands_behind_it() {
         page.text
             .contains("avalanches of the same snow model can close roads")
     );
-    assert!(page.text.contains("not an official") && page.text.contains("56 %"));
+    assert!(page.text.contains("not an official") && page.text.contains("62 %"));
     assert!(!page.text.contains("closes no road"));
-    // With the switch `damage` avalanches damage works from level 3 on, with or without closures.
-    g.avalanche_damage = Some(crate::game::tests::avalanche_damage());
-    let rule = include_str!("../../../../regions/common/avalanche.toml");
-    assert!(rule.contains("least_level = 3"));
+    // With the switch `damage` avalanches damage works, with or without closures.
+    g.avalanche_events = Some(crate::game::tests::avalanche_works());
     for release in [true, false] {
         if !release {
             g.avalanche_release = None;
@@ -940,9 +938,12 @@ fn a_level_4_day_says_what_stands_behind_it() {
             id: "avalanche",
         };
         let text = b.avalanche(&danger, &names).unwrap().text;
-        assert!(text.contains("From level 3 on") && text.contains("56 %"));
+        assert!(text.contains("damage works") && text.contains("62 %"));
         assert!(!text.contains("causes no damage") && !text.contains("rules of its own"));
-        assert_eq!(text.contains("closes no road"), !release);
+        assert_eq!(
+            text.contains("Closures in the game follow a rule"),
+            !release
+        );
         assert_eq!(text.contains("same snow model can close"), release);
     }
 }

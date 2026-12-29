@@ -17,10 +17,10 @@
 //! the day itself and writes one event for every transport link and day, with a duration if it knows one.
 
 pub mod column;
-pub mod damage;
 pub mod danger;
 pub mod events;
 mod fast;
+pub mod level;
 pub mod problem;
 pub mod release;
 pub mod sun;
@@ -30,6 +30,8 @@ use std::collections::BTreeMap;
 
 use column::{Slope, Stability, Step};
 use danger::{Extreme, Law, RegionMeans, RegionSnow};
+use events::Past;
+use level::Levels;
 use problem::{Behind, ProblemParams};
 use rayon::prelude::*;
 
@@ -92,6 +94,9 @@ pub struct RegionParams {
 pub struct Display {
     /// [`RegionParams::band_2_3`].
     pub band_2_3: f64,
+    /// The same for the law from forests: half-width of the chance of level 3 or more around its limit.
+    #[serde(default)]
+    pub band_level_3: f64,
 }
 
 impl Display {
@@ -312,8 +317,9 @@ pub struct CellDay {
 pub struct RegionDay {
     /// Danger level from 1; `None` outside the months of the table.
     pub level: Option<u8>,
-    /// Near the limit between the levels 2 and 3 ([`Law::between`]); for display.
+    /// Near the limit between the levels 2 and 3 ([`Law::between`], [`Levels::level`]); for display.
     pub between: bool,
+    /// Score of the ordered law ([`danger`]).
     pub score: f64,
     pub means: RegionMeans,
     /// Snowfall of three days, mm.
@@ -343,11 +349,15 @@ pub struct Avalanches {
     snow: Vec<[Slope; 4]>,
     memory: Vec<RegionSnow>,
     last: Option<DayOf>,
+    /// The law of the level from forests; without it, or while `past` is not whole, `law` gives the level.
+    levels: Option<Levels>,
+    /// What that law remembers of the regions; empty until a bare day was seen.
+    past: Vec<Past>,
 }
 
 crate::snapshot! { Avalanches {
-    saved { snow: Vec<[Slope; 4]>, memory: Vec<RegionSnow>, last: Option<DayOf> }
-    fixed { params, slope_wind, law, tables, units, sun, seed }
+    saved { snow: Vec<[Slope; 4]>, memory: Vec<RegionSnow>, last: Option<DayOf>, #[serde(default)] past: Vec<Past> }
+    fixed { params, slope_wind, law, tables, units, sun, seed, levels }
 } }
 
 /// Uniform number in 0 to 1 of a seed and a day (SplitMix64, Steele et al. 2014).
@@ -401,11 +411,24 @@ impl Avalanches {
             snow: vec![[Slope::default(); 4]; tables.cells.len()],
             memory: vec![RegionSnow::default(); tables.regions.len()],
             last: None,
+            levels: None,
+            past: Vec::new(),
             params,
             tables,
             units,
             seed,
         })
+    }
+
+    /// With the law of the level from forests.
+    pub fn with_levels(mut self, levels: Levels) -> Self {
+        self.levels = Some(levels);
+        self
+    }
+
+    /// Whether the forests give the level of the days to come: they have their law and the snowfall of the winter so far.
+    pub fn levels_ready(&self) -> bool {
+        self.levels.is_some() && self.past.len() == self.tables.regions.len()
     }
 
     pub fn cells(&self) -> &[Cell] {
@@ -447,6 +470,7 @@ impl Avalanches {
             snow.iter_mut().for_each(|s| s.lay_settled(swe));
         }
         self.memory.fill(RegionSnow::default());
+        self.past.clear();
         self.last = Some(day);
     }
 
@@ -547,31 +571,48 @@ impl Avalanches {
     fn regions_day(&mut self, day: DayOf, cells: Vec<CellDay>) -> Day {
         if self.is_summer(day.day_of_year) || day.day_of_year == self.first_day() {
             self.memory.fill(RegionSnow::default());
+            if self.levels.is_some() {
+                self.past.clear();
+                let regions = self.tables.regions.len();
+                self.past.resize(regions, Past::default());
+            }
         }
+        if cells.is_empty() {
+            let regions = vec![RegionDay::default(); self.tables.regions.len()];
+            return Day { regions, cells };
+        }
+        let mix = |region: &Region| {
+            let parts = region.cells.iter();
+            RegionMeans::mix(parts.map(|&(c, weight)| (weight, &cells[c].means)))
+        };
+        let means: Vec<RegionMeans> = self.tables.regions.iter().map(mix).collect();
+        let ready = self.levels_ready();
+        let forests = self.levels.as_ref().filter(|_| ready);
+        let forests = forests.map(|l| (l, l.chances(day.day_of_year, &means, &mut self.past)));
         let winter = self.params.months.contains(&day.month);
         let regions = self
             .tables
             .regions
             .iter()
             .zip(&mut self.memory)
-            .map(|(region, memory)| {
-                if cells.is_empty() {
-                    return RegionDay::default();
-                }
-                let means = RegionMeans::mix(
-                    region
-                        .cells
-                        .iter()
-                        .map(|&(c, weight)| (weight, &cells[c].means)),
-                );
+            .zip(means)
+            .enumerate()
+            .map(|(r, ((region, memory), means))| {
                 let snow_3d = means.new_snow + memory.earlier_snow();
                 let before = *memory;
                 let features = memory.features(day.day_of_year, &means);
                 let score = self.law.score(&features);
-                let level = winter.then(|| self.law.level(score, &features));
+                let of_day = winter.then(|| match &forests {
+                    Some((law, chances)) => law.level(chances[r]),
+                    None => {
+                        let level = self.law.level(score, &features);
+                        (level, self.law.between(score, level))
+                    }
+                });
+                let level = of_day.map(|l| l.0);
                 RegionDay {
                     level,
-                    between: level.is_some_and(|l| self.law.between(score, l)),
+                    between: of_day.is_some_and(|l| l.1),
                     behind: level.map_or(Behind::default(), |level| {
                         let days = (&self.tables.cells[..], &cells[..]);
                         problem::behind(&self.params.problem, &region.cells, days, &before, level)

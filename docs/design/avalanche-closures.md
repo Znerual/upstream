@@ -1,7 +1,7 @@
 # Closures of roads and railways by avalanche danger
 
 Status (2026-12-28): decided 2026-12-28 by the coordinator on the owner's mandate: option (a), section 7. Built: the mark on the present rule. Record: `docs/research/avalanche.md`, sections 28 to 33 in main;
-sections 34 to 39 (rounds 14 and 15) on the branch `game/avalanche-15`, final report pending. Closures in the transport model:
+sections 34 to 39 (rounds 14 and 15): danger level and days with damages passed, closures failed again (entry 2026-12-28-19). Closures in the transport model:
 `docs/research/transport.md`, sections 10 and 18 to 21. Classes A, B and C: `feature-classes.md`.
 
 ## 1. What is known
@@ -135,7 +135,7 @@ Each answer below was decided 2026-12-28 by the coordinator on the owner's manda
 6. **No data requests are sent.** The feature therefore stays class C until closure logs become open.
 7. **The season is November to April**, as in the records.
 
-The risk itself is not built yet: the branch `game/avalanche-15` changes the same code and comes first.
+The risk itself is not built yet. The rounds 14 and 15 of the avalanches changed the same code and came first; they are merged since 2026-12-29.
 
 ## 8. What would be built first
 

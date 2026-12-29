@@ -127,7 +127,7 @@ Results marked "branch" were reported on branches that are not in main at 1b7c31
 | Heat pumps after the record; border flows by season | A | validation entries 2026-12-28-09 and 2026-12-28-12 |
 | Release of avalanches (events) | A | `docs/research/avalanche.md`, sections 31 and 33 |
 | Holders of tickets after a change of the price | A | `klimaticket.md`, section 20; entry 2026-12-28-18 |
-| Damages of avalanches, danger level | A, pending | branch `game/avalanche-15` |
+| Days with damages of avalanches, danger level | A | `avalanche.md`, sections 34 to 39; entry 2026-12-28-19 |
 | Electricity of the states 2005 to 2025; recorded tickets | B | shown, act on nothing |
 | Food price spikes after 2024 | C, mark pending | `food-price-spikes.md`; the branch `game/water-demand-links-2` brings card and mark |
 | Closures of lines by the 95 mm snow rule | C, labelled | fitted to the frequency of one line, found none of three closures in the winter 2011/12; `avalanche-closures.md` |
