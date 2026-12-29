@@ -74,3 +74,6 @@ Weak points, written down before the test and left as they are, because the prot
 | four times the loss | 0.28 | 0.90 | 0.86 | 0.23 |
 
 The rule of section 3 gives the limits **0.90 for L2 and 0.05 for L3**, and the test may run. The power assumes that the form of the law and the published limits are right.
+
+The first start of the test stopped in the reader of the messages before it computed or printed anything: rows of the type "Chronique" (schedules of the least power and of the reserve) have no capacity. They are not
+unavailabilities and are now skipped. Law, constants, limits and the definition of the record are unchanged.

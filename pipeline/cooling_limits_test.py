@@ -312,6 +312,8 @@ def messages(work: pathlib.Path) -> tuple[dict, dict]:
     hours = collections.defaultdict(lambda: [0.0, 0.0])
     for r in last.values():
         unit = r["nom"].strip()
+        if r["type"].startswith("Chronique"):  # schedules of the least power and of the reserve, not an unavailability
+            continue
         if not r["filiere"].startswith("Nucl") or r["status"].startswith("Annul") or not r["date_de_fin"] or not r["date_de_debut"]:
             continue
         kind = 0 if ENVIRONMENT in r["information_complementaire"] else 1
