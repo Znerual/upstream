@@ -18,6 +18,14 @@ pub struct PassengerRules {
     pub productivity: ProductivityRules,
     pub tickets: TicketRules,
     pub state_tickets: StateTicketRules,
+    pub holders: HoldersRules,
+}
+
+/// The tickets without the travel ([`super::holders_only`]).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HoldersRules {
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

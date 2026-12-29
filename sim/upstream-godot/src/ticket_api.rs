@@ -1,5 +1,6 @@
 //! Accessors of the flat-rate tickets (`upstream_game::economy2::passengers::tickets`) for the tab "Travel this season", for the law window and
-//! for the page Why. All of them only read, and all are empty without `tickets.enabled`. The figures of a season stand in `economy_tickets`
+//! for the page Why. All of them only read, and all are empty without a model of the tickets: with the travel of persons
+//! (`tickets.enabled`) or, as shipped, of the holders alone (`holders.enabled`; then nothing about travel is in any of them). The figures of a season stand in `economy_tickets`
 //! (`travel_api.rs`); here are the list with one entry for each ticket, the fullest trains, and the outlook of a price.
 //!
 //! **The outlook** plays the travel alone, on a copy of its state, for [`OUTLOOK_YEARS`] years with the people, jobs and income of today, without
@@ -13,12 +14,13 @@ use godot::prelude::*;
 
 use upstream_game::data::{Config, PolicyDef, PolicyKind};
 use upstream_game::economy2::{
-    self,
+    self, TicketModel,
     passengers::{
         Input, Passengers, Report, State,
         holders::Basis,
-        state_tickets,
-        tickets::{Step, TicketRules, in_force},
+        holders_only::{self, HoldersOnly},
+        state_tickets::{self, StateTicketReport},
+        tickets::{Step, TicketReport, TicketRules, in_force},
         view::LineView,
     },
 };
@@ -161,8 +163,21 @@ pub(crate) fn outlook(
     });
     let all: Vec<Report> = seasons.collect();
     let last = &all[all.len() - YEAR..];
+    let reports: Vec<_> = last
+        .iter()
+        .map(|r| (r.tickets.as_ref(), r.state_tickets.as_slice()))
+        .collect();
+    year_of(&mut o, &reports, ticket);
+    if ticket == Which::National {
+        [o.rail_percent, o.car_percent] = shares(last, rules);
+    }
+    Some(o)
+}
+
+/// Adds the reports of a year to an outlook: means of the holders, sums of the rest.
+fn year_of(o: &mut Outlook, last: &[(Option<&TicketReport>, &[StateTicketReport])], ticket: Which) {
     if let Which::State(code) = ticket {
-        let rows = last.iter().flat_map(|r| &r.state_tickets);
+        let rows = last.iter().flat_map(|r| r.1);
         for t in rows.filter(|t| t.state == code) {
             o.holders[0] += t.holders / YEAR as f64;
             o.others += t.national / YEAR as f64;
@@ -176,11 +191,11 @@ pub(crate) fn outlook(
             o.beyond_evidence |= t.beyond_evidence;
             (o.basis, o.spread) = (t.basis, spread(t.range, t.holders));
         }
-        return Some(o);
+        return;
     }
-    let states = last.iter().flat_map(|r| &r.state_tickets);
+    let states = last.iter().flat_map(|r| r.1);
     o.others = states.map(|t| t.holders).sum::<f64>() / YEAR as f64;
-    for t in last.iter().filter_map(|r| r.tickets.as_ref()) {
+    for t in last.iter().filter_map(|r| r.0) {
         for k in 0..2 {
             o.holders[k] += t.holders[k] / YEAR as f64;
             o.rail_gained[k] += t.rail_gained[k];
@@ -193,7 +208,36 @@ pub(crate) fn outlook(
         o.beyond_evidence |= t.beyond_evidence;
         (o.basis, o.spread) = (t.basis, spread(t.range, t.holders.iter().sum()));
     }
-    [o.rail_percent, o.car_percent] = shares(last, rules);
+}
+
+/// The same outlook of the holders alone; everything about travel stays zero.
+pub(crate) fn holders_outlook(
+    m: &HoldersOnly,
+    state: &holders_only::State,
+    from: &holders_only::Input,
+    ticket: Which,
+) -> Option<Outlook> {
+    if let Which::State(code) = ticket {
+        m.states.as_ref()?.areas.iter().find(|a| a.state == code)?;
+    }
+    let mut s = state.clone();
+    let all: Vec<_> = (0..OUTLOOK_YEARS * SEASONS_PER_YEAR as i32)
+        .map(|k| {
+            let at = from.season as i32 + k;
+            let x = holders_only::Input {
+                year: from.year + at / SEASONS_PER_YEAR as i32,
+                season: (at % SEASONS_PER_YEAR as i32) as u32,
+                ..*from
+            };
+            m.season(&mut s, &x)
+        })
+        .collect();
+    let last: Vec<_> = all[all.len() - YEAR..]
+        .iter()
+        .map(|r| (r.tickets.as_ref(), r.state_tickets.as_slice()))
+        .collect();
+    let mut o = Outlook::default();
+    year_of(&mut o, &last, ticket);
     Some(o)
 }
 
@@ -202,10 +246,9 @@ pub(crate) fn outlook(
 fn outlooks(c: &Campaign, ticket: Which, price: Option<f64>) -> Option<[Outlook; 2]> {
     let (cfg, st) = (c.config(), c.state());
     let m = economy2::model(cfg)?;
-    let p = m.passengers.as_ref()?;
+    let rules = m.tickets()?.rules;
     let own = st.economy2.as_ref()?;
-    let state = own.passengers.as_ref()?;
-    let d = &p.rules.demand;
+    let d = &rules.demand;
     let base = f64::from(d.base_year.get()) + 0.5;
     let now = f64::from(st.year()) + (f64::from(st.season_of_year()) + 0.5) / 4.0;
     let nation = st.population / d.base_people.get();
@@ -213,6 +256,36 @@ fn outlooks(c: &Campaign, ticket: Which, price: Option<f64>) -> Option<[Outlook;
         let path = cfg.population.as_ref();
         nation * path.map_or(1.0, |x| x.share_index(code, base, now))
     };
+    let changed = |code: u32| match ticket == Which::State(code) {
+        true => price,
+        false => state_tickets::in_force(cfg, st, code),
+    };
+    let national = match ticket {
+        Which::National => price,
+        Which::State(_) => in_force(cfg, st),
+    };
+    if let Some(m) = &m.holders {
+        let state = own.holders.as_ref()?;
+        let from = holders_only::Input {
+            year: st.year(),
+            season: st.season_of_year(),
+            nation: st.population,
+            people: &people,
+            ticket: in_force(cfg, st),
+            state_ticket: &|code| state_tickets::in_force(cfg, st, code),
+        };
+        let then = holders_only::Input {
+            ticket: national,
+            state_ticket: &changed,
+            ..from
+        };
+        return Some([
+            holders_outlook(m, state, &from, ticket)?,
+            holders_outlook(m, state, &then, ticket)?,
+        ]);
+    }
+    let p = m.passengers.as_ref()?;
+    let state = own.passengers.as_ref()?;
     let products = m.tables.persons.len() / m.tables.states.len().max(1);
     let jobs = |code: u32| {
         let place = m.tables.states.iter().position(|s| s.code == code);
@@ -243,15 +316,8 @@ fn outlooks(c: &Campaign, ticket: Which, price: Option<f64>) -> Option<[Outlook;
         ticket: in_force(cfg, st),
         state_ticket: &|code| state_tickets::in_force(cfg, st, code),
     };
-    let changed = |code: u32| match ticket == Which::State(code) {
-        true => price,
-        false => state_tickets::in_force(cfg, st, code),
-    };
     let then = Input {
-        ticket: match ticket {
-            Which::National => price,
-            Which::State(_) => from.ticket,
-        },
+        ticket: national,
         state_ticket: &changed,
         ..from.clone()
     };
@@ -307,49 +373,60 @@ fn range(d: &mut VarDictionary, name: &str, [low, high]: [f64; 2]) {
 }
 
 /// `states`: whether the game runs the tickets of the states.
-fn outlook_dict(o: &Outlook, price: Option<f64>, ticket: Which, states: bool) -> VarDictionary {
+/// `travel`: whether it runs the travel of persons; without it nothing about travel is in the dictionary.
+fn outlook_dict(
+    o: &Outlook,
+    price: Option<f64>,
+    ticket: Which,
+    (states, travel): (bool, bool),
+) -> VarDictionary {
     let mut d = VarDictionary::new();
     d.set("price", price.unwrap_or(-1.0));
+    d.set("travel", travel);
     d.set("holders_k", o.holders[0]);
     d.set("revenue_meur", o.revenue);
-    d.set("lost_fares_meur", o.lost_fares);
-    d.set("compensation_meur", o.compensation);
-    range(&mut d, "car_avoided", o.car_avoided);
-    if ticket == Which::National {
-        d.set("reduced_k", o.holders[1]);
-        d.set("sales_meur", o.sales);
-        range(&mut d, "rail_gained", o.rail_gained);
-        range(&mut d, "rail_percent", o.rail_percent);
-        range(&mut d, "car_percent", o.car_percent);
-        if states {
-            d.set("states_k", o.others);
-        }
-    } else {
-        d.set("national_k", o.others);
-        range(&mut d, "public_gained", o.rail_gained);
-    }
-    d.set("crowded", i64::from(o.crowded));
-    d.set("full", i64::from(o.full));
     d.set("beyond_evidence", o.beyond_evidence);
     d.set("basis", o.basis.name());
     if let Some(ends) = o.spread {
         range(&mut d, "spread", ends);
     }
+    if ticket == Which::National {
+        d.set("reduced_k", o.holders[1]);
+        d.set("sales_meur", o.sales);
+        if states {
+            d.set("states_k", o.others);
+        }
+    } else {
+        d.set("national_k", o.others);
+    }
+    if !travel {
+        return d;
+    }
+    d.set("lost_fares_meur", o.lost_fares);
+    d.set("compensation_meur", o.compensation);
+    range(&mut d, "car_avoided", o.car_avoided);
+    if ticket == Which::National {
+        range(&mut d, "rail_gained", o.rail_gained);
+        range(&mut d, "rail_percent", o.rail_percent);
+        range(&mut d, "car_percent", o.car_percent);
+    } else {
+        range(&mut d, "public_gained", o.rail_gained);
+    }
+    d.set("crowded", i64::from(o.crowded));
+    d.set("full", i64::from(o.full));
     d
 }
 
 impl UpstreamActions {
-    fn ticket_model(&self) -> Option<(&Campaign, &Passengers)> {
+    fn ticket_model(&self) -> Option<(&Campaign, TicketModel<'_>)> {
         let c = self.campaign.as_ref()?;
-        let p = economy2::model(c.config())?.passengers.as_ref()?;
-        p.tickets.as_ref()?;
-        Some((c, p))
+        Some((c, economy2::model(c.config())?.tickets()?))
     }
 }
 
 #[godot_api(secondary)]
 impl UpstreamActions {
-    /// Whether the game runs the model of the flat-rate tickets (`tickets.enabled`).
+    /// Whether the game runs a model of the flat-rate tickets (`tickets.enabled`, or `holders.enabled` for the holders alone).
     #[func]
     fn economy_tickets_on(&self) -> bool {
         self.ticket_model().is_some()
@@ -358,8 +435,7 @@ impl UpstreamActions {
     /// Whether the game also runs the tickets of the states (`state_tickets.enabled`).
     #[func]
     fn economy_state_tickets_on(&self) -> bool {
-        self.ticket_model()
-            .is_some_and(|(_, p)| p.state_tickets.is_some())
+        self.ticket_model().is_some_and(|(_, m)| m.states.is_some())
     }
 
     /// The tickets that somebody holds or can buy, one entry each, the national one first: everything of `economy_tickets` for the last season, and `id` and `name` of
@@ -372,14 +448,15 @@ impl UpstreamActions {
     #[func]
     fn economy_ticket_list(&self) -> Array<VarDictionary> {
         let mut list = Array::new();
-        let Some((c, p)) = self.ticket_model() else {
+        let Some((c, m)) = self.ticket_model() else {
+            return list;
+        };
+        let Some((_, state_rows)) = self.ticket_reports() else {
             return list;
         };
         let last = c.last().and_then(|o| o.turn.economy2.as_ref());
-        let report = last.and_then(|r| r.passengers.as_ref());
-        let (Some(report), Some(t)) = (report, &p.tickets) else {
-            return list;
-        };
+        let travel = last.and_then(|r| r.passengers.as_ref());
+        let t = m.tickets;
         let complete = |d: &mut VarDictionary, law: &PolicyDef, x: Option<Passed>, from: f64| {
             d.set("id", &GString::from(&law.id));
             d.set("name", &GString::from(&law.name));
@@ -395,19 +472,17 @@ impl UpstreamActions {
         if let (Some(law), false) = (law_of(c.config(), Which::National), d.is_empty()) {
             let x = passed(c, &law.id, &t.record);
             complete(&mut d, law, x, t.evidence_from());
-            let [rail, car] = shares(std::slice::from_ref(report), &t.rules);
-            range(&mut d, "rail_percent", rail);
-            range(&mut d, "car_percent", car);
+            if let Some(report) = travel {
+                let [rail, car] = shares(std::slice::from_ref(report), &t.rules);
+                range(&mut d, "rail_percent", rail);
+                range(&mut d, "car_percent", car);
+            }
             list.push(&d);
         }
-        let Some(states) = &p.state_tickets else {
+        let Some(states) = m.states else {
             return list;
         };
-        for (row, r) in self
-            .economy_state_tickets()
-            .iter_shared()
-            .zip(&report.state_tickets)
-        {
+        for (row, r) in self.economy_state_tickets().iter_shared().zip(state_rows) {
             let area = states.areas.iter().find(|a| a.state == r.state);
             let (Some(area), Some(law)) = (area, law_of(c.config(), Which::State(r.state))) else {
                 continue;
@@ -430,7 +505,10 @@ impl UpstreamActions {
     #[func]
     fn economy_ticket_lines(&self) -> Array<VarDictionary> {
         let mut out = Array::new();
-        let Some((c, p)) = self.ticket_model() else {
+        let Some((c, _)) = self.ticket_model() else {
+            return out;
+        };
+        let Some(p) = economy2::model(c.config()).and_then(|m| m.passengers.as_ref()) else {
             return out;
         };
         let own = c.state().economy2.as_ref();
@@ -465,7 +543,7 @@ impl UpstreamActions {
     #[func]
     fn economy_ticket_preview(&self, id: GString, price: f64) -> VarDictionary {
         let mut d = VarDictionary::new();
-        let Some((c, p)) = self.ticket_model() else {
+        let Some((c, m)) = self.ticket_model() else {
             return d;
         };
         let (cfg, id) = (c.config(), id.to_string());
@@ -478,9 +556,10 @@ impl UpstreamActions {
             return d;
         };
         d.set("years", OUTLOOK_YEARS);
-        let states = p.state_tickets.as_ref();
+        let states = m.states;
+        let travel = economy2::model(cfg).is_some_and(|m| m.passengers.is_some());
         let from = match ticket {
-            Which::National => p.tickets.as_ref().map(|t| t.evidence_from()),
+            Which::National => Some(m.tickets.evidence_from()),
             Which::State(_) => states.map(|s| s.evidence_from()),
         };
         d.set("evidence_from", from.unwrap_or(0.0));
@@ -493,7 +572,7 @@ impl UpstreamActions {
             }
         };
         for (key, o, price) in [("now", a, now), ("then", b, then)] {
-            let mut x = outlook_dict(&o, price, ticket, states.is_some());
+            let mut x = outlook_dict(&o, price, ticket, (states.is_some(), travel));
             x.set("before", before.unwrap_or(-1.0));
             d.set(key, &x);
         }

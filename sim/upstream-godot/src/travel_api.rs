@@ -10,7 +10,9 @@ use godot::prelude::*;
 
 use upstream_game::economy2::{
     self,
-    passengers::{self, Passengers, view::Km},
+    passengers::{
+        self, Passengers, state_tickets::StateTicketReport, tickets::TicketReport, view::Km,
+    },
     transport::view::PlaceView,
 };
 
@@ -46,6 +48,15 @@ impl UpstreamActions {
         let (c, m, r) = self.economy2()?;
         let state = c.state().economy2.as_ref()?.passengers.as_ref()?;
         Some((m.passengers.as_ref()?, state, r.passengers.as_ref()?))
+    }
+
+    /// The reports on the tickets of the last season, with or without the travel: the national one and those of the states.
+    pub(crate) fn ticket_reports(&self) -> Option<(Option<&TicketReport>, &[StateTicketReport])> {
+        let (_, _, r) = self.economy2()?;
+        let travel = r.passengers.as_ref();
+        let travel = travel.map(|r| (r.tickets.as_ref(), r.state_tickets.as_slice()));
+        let holders = r.holders.as_ref();
+        travel.or(holders.map(|r| (r.tickets.as_ref(), r.state_tickets.as_slice())))
     }
 
     /// Id of the law on the ticket of a state; empty without one.
@@ -205,22 +216,30 @@ impl UpstreamActions {
     /// `car_avoided` (bn person-km, each `low` and `high`); `crowded` and `full` (railway lines with more than 60 % and with all of their seats
     /// taken), what stands behind the holders ([`known`]), `beyond_evidence` (cheaper than the national ticket ever was in the record). Money at prices of 2020; it is reported and not booked.
     /// **A view must say:** the record does not prove an effect on travel, so it shows both ends and no single figure.
+    /// In a game without the travel of persons (`travel` false) only the price, the holders with their basis, `revenue_meur`, `sales_meur` and
+    /// `beyond_evidence` are there: the rest is not simulated.
     #[func]
     pub(crate) fn economy_tickets(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
-        let Some(t) = self.travel().and_then(|(_, _, r)| r.tickets.as_ref()) else {
+        let Some(t) = self.ticket_reports().and_then(|(t, _)| t) else {
             return d;
         };
+        let travel = self.travel().is_some();
+        d.set("travel", travel);
         d.set("price", t.price.unwrap_or(-1.0));
         d.set("holders_k", t.holders[0]);
         d.set("reduced_k", t.holders[1]);
         known(&mut d, t.basis.name(), t.recorded, t.range);
+        d.set("revenue_meur", t.revenue);
+        d.set("sales_meur", t.sales);
+        d.set("beyond_evidence", t.beyond_evidence);
+        if !travel {
+            return d;
+        }
         d.set("rail_km", t.km[0]);
         d.set("transit_km", t.km[1]);
-        d.set("revenue_meur", t.revenue);
         d.set("lost_fares_meur", t.lost_fares);
         d.set("compensation_meur", t.compensation);
-        d.set("sales_meur", t.sales);
         for (name, [low, high]) in [
             ("rail_gained", t.rail_gained),
             ("car_avoided", t.car_avoided),
@@ -232,7 +251,6 @@ impl UpstreamActions {
         }
         d.set("crowded", i64::from(t.crowded));
         d.set("full", i64::from(t.full));
-        d.set("beyond_evidence", t.beyond_evidence);
         d
     }
 
@@ -243,13 +261,15 @@ impl UpstreamActions {
     /// of 2020, reported and not booked: `revenue_meur`, `lost_fares_meur`, `compensation_meur`; `public_gained` and `car_avoided` (bn person-km
     /// against the old pass, each `low` and `high`), what stands behind the holders ([`known`]), `beyond_evidence` (cheaper than any ticket of a state ever was in the record).
     /// **A view must say:** the record does not prove an effect on travel, and which holders were counted.
+    /// Without the travel of persons as `economy_tickets`.
     #[func]
     pub(crate) fn economy_state_tickets(&self) -> VarArray {
         let mut out = VarArray::new();
-        let Some((_, _, r)) = self.travel() else {
+        let Some((_, rows)) = self.ticket_reports() else {
             return out;
         };
-        for t in &r.state_tickets {
+        let travel = self.travel().is_some();
+        for t in rows {
             let mut d = VarDictionary::new();
             d.set("state", i64::from(t.state));
             d.set("law", &GString::from(&self.state_law(t.state)));
@@ -258,9 +278,15 @@ impl UpstreamActions {
             d.set("holders_k", t.holders);
             d.set("national_k", t.national);
             known(&mut d, t.basis.name(), t.recorded, t.range);
+            d.set("travel", travel);
+            d.set("revenue_meur", t.revenue);
+            d.set("beyond_evidence", t.beyond_evidence);
+            if !travel {
+                out.push(&d.to_variant());
+                continue;
+            }
             d.set("rail_km", t.km[0]);
             d.set("transit_km", t.km[1]);
-            d.set("revenue_meur", t.revenue);
             d.set("lost_fares_meur", t.lost_fares);
             d.set("compensation_meur", t.compensation);
             for (name, [low, high]) in [
@@ -272,7 +298,6 @@ impl UpstreamActions {
                 range.set("high", high);
                 d.set(name, &range);
             }
-            d.set("beyond_evidence", t.beyond_evidence);
             out.push(&d.to_variant());
         }
         out
