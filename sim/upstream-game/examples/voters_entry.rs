@@ -21,6 +21,7 @@ use upstream_game::voters::model::{CAMPS, JUDGED, N, Shares};
 use upstream_game::voters::panel::{self, Case, Form, Frozen, SIX, Spread};
 use upstream_game::voters::regions;
 use upstream_game::voters::rules::Voters;
+use upstream_game::voters::sixth;
 
 /// The elections that count.
 type Pick<'a> = &'a dyn Fn(&Case) -> bool;
@@ -37,7 +38,7 @@ fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [common, folder, what] = args.as_slice() else {
         return Err(
-            "voters_entry <common> <panel> choose|spent|states|test|refit|fourth|next|long|fifth"
+            "voters_entry <common> <panel> choose|spent|states|test|refit|fourth|next|long|fifth|sixth"
                 .into(),
         );
     };
@@ -97,6 +98,11 @@ fn main() -> Result<(), Failure> {
                 c.year > CUT
             });
         }
+        "sixth" => {
+            let text = std::fs::read_to_string(common.join("voters_fourth.toml"))?;
+            let spread = toml::from_str::<Fourth>(&text)?.rule.spread;
+            sixth_round(&m.form, spread, &table("test.csv")?, Path::new(folder))?;
+        }
         "fifth" => fifth_round(&m.form, &table("test.csv")?),
         "long" => {
             let cases = table("test.csv")?;
@@ -123,7 +129,7 @@ fn main() -> Result<(), Failure> {
             cases.extend(table("austria.csv")?);
             refit(&m, &rule()?, &austria()?, &cases)?;
         }
-        _ => return Err("choose|spent|states|test|refit|fourth|next|long|fifth".into()),
+        _ => return Err("choose|spent|states|test|refit|fourth|next|long|fifth|sixth".into()),
     }
     Ok(())
 }
@@ -307,6 +313,52 @@ fn fifth_round(form: &Form, cases: &[Case]) {
             }
         );
     }
+}
+
+/// Candidates of the sixth round (section 24.1): the choice by CRPS, K6 as a report, and the runs of K8 of every candidate in the folder
+/// `sixth` beside the table.
+fn sixth_round(form: &Form, spread: Spread, cases: &[Case], folder: &Path) -> Result<(), Failure> {
+    let folder = folder.join("sixth");
+    std::fs::create_dir_all(&folder)?;
+    let mut table = Vec::new();
+    for (k, q) in sixth::candidates().into_iter().enumerate() {
+        let (m, p, rules, usual) = sixth::fit(q, form, spread, cases);
+        let score = sixth::crps(&p, &rules, &usual, cases, 400);
+        let mean = score.iter().sum::<f64>() / score.len() as f64;
+        println!("\n==== {k}: {q:?}\n{m:?}");
+        println!("CRPS {mean:.4}, error {:.4}", panel::mean_error(&p, cases));
+        let model = |c: &Case| m.causes.predict(form, c);
+        k6(&k.to_string(), &model, &m.rule, m.causes.volatility, cases);
+        let mut text = String::from("country,draw,horizon,camp,start,end\n");
+        for (country, draw, horizon, i, start, end) in sixth::change(&m, form, cases, 200) {
+            text += &format!(
+                "{country},{draw},{horizon},{},{},{}\n",
+                CAMPS[i],
+                100.0 * start,
+                100.0 * end
+            );
+        }
+        std::fs::write(folder.join(format!("{k}.csv")), text)?;
+        table.push((k, q, mean, score));
+    }
+    table.sort_by(|a, b| a.2.total_cmp(&b.2));
+    println!("\nBy CRPS, difference from the best and its sampling error over the countries:");
+    let names = countries(cases);
+    for (k, q, mean, score) in &table {
+        let by: Vec<f64> = names
+            .iter()
+            .map(|n| {
+                let mine = (0..cases.len()).filter(|j| cases[*j].country == **n);
+                mine.map(|j| score[j] - table[0].3[j]).sum::<f64>()
+            })
+            .collect();
+        let error = by.iter().map(|x| x * x).sum::<f64>().sqrt() / cases.len() as f64;
+        println!(
+            "{k}: {q:?} {mean:.4} +{:.4} +/- {error:.4}",
+            mean - table[0].2
+        );
+    }
+    Ok(())
 }
 
 /// K5 of section 15.9.
