@@ -7,9 +7,15 @@ const Style := preload("res://scripts/style.gd")
 const Language := preload("res://scripts/language.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
 const Economy := preload("res://scripts/economy.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const MAP := "energy_regions"  # owner of the colours on the map (views.gd set_find)
 const COLUMNS := [["demand", "Consumption"], ["hydro", "Hydropower"], ["wind_solar", "Wind, solar"], ["thermal", "Thermal"], ["other", "Biomass, other"], ["surplus", "Balance"]]
 const NAME_WIDTH := 130.0
+## The grid inside the country as history and as quoted figures (docs/modules/power.md, section 5): nothing of it is simulated. They are
+## shown from the year after the last figure, so that the player reads nothing from the future.
+const LINES_FROM := 2026
+const SALZBURG_LINE := "The 380 kV line from St. Peter to the Tauern substation is 128 km long and cost about 1,000 million EUR. It has been in full service since April 2025 and closed a gap in the 380 kV ring (APG, BMWET)."
+const CONGESTION := "Congestion on the lines inside the country is not simulated: power plants were redispatched on 237 days in 2022 and on 215 days in 2025, at a cost of 94 and 87 million EUR, and in 2025 the largest part was called by German operators (APG)."
 const FIGURE_WIDTH := 96.0
 
 var api  # UpstreamActions or null
@@ -71,6 +77,7 @@ func fill(panels, body: VBoxContainer) -> void:
 	Style.text(body, "Federal states and borders", "title")
 	_states(body, r)
 	_borders(body, r)
+	_lines(body, r)
 
 
 func _states(body: VBoxContainer, r: Dictionary) -> void:
@@ -84,6 +91,7 @@ func _states(body: VBoxContainer, r: Dictionary) -> void:
 				_note(body, "The energy balances of the federal states end in %d. A forecast of the shares missed two of its seven tests, so later years are not shown." % r["last_year"])
 		return
 	_note(body, "GWh over the last four seasons. The states share the figures of your country as in the energy balance of the year (Statistik Austria). Your own plants count in their state.")
+	ClassMark.add(body, "power_states")
 	var head := _line(body)
 	_cell(head, "State", NAME_WIDTH, true)
 	for c in COLUMNS:
@@ -120,6 +128,16 @@ func _borders(body: VBoxContainer, r: Dictionary) -> void:
 		_cell(row, _flow(b["season"]), FIGURE_WIDTH)
 		_cell(row, _flow(b["year"]) if b.has("year") else "", FIGURE_WIDTH)
 	_note(body, "Net flow in GWh, plus into the country, minus out of it. Gases of the steelworks are not counted as import here. An estimate: in the years up to %d a season is about 290 GWh off at each border, later more. Single hours, full lines and the flow between states are not simulated." % r["last_border_year"])
+
+
+## The lines inside the country, once the last season played lies after the figures.
+func _lines(body: VBoxContainer, r: Dictionary) -> void:
+	if r["year"] < LINES_FROM:
+		return
+	Style.text(body, "Lines inside the country", "label")
+	_note(body, SALZBURG_LINE)
+	_note(body, CONGESTION)
+	ClassMark.add(body, "grid_history")
 
 
 func panels_close() -> void:

@@ -65,13 +65,14 @@ debris_meur_day = { value = 0.2, status = "estimated", source = "Railway and mot
 enabled = false
 elasticity = { value = 0.01, status = "published", source = "Output by the reach of a state to people and jobs; Swiss wages 0.014, range 0 to 0.02. Uncertain (docs/research/mobility.md, section 8.5)." }
 
-# Flat-rate ticket for the whole country as a law of the player (docs/research/klimaticket.md). Off: the record does not prove an effect on travel
-# (section 11.1), and the test on the price rises of 2025 and 2026 is open. Prices in EUR a year of 2020. By category: full price, reduced price.
+# Flat-rate ticket for the whole country as a law of the player (docs/research/klimaticket.md). Off, because no rule
+# for the travel passed its tests (section 20); without the travel see [holders]. Prices in EUR a year of 2020. By category: full price, reduced price.
 [tickets]
 enabled = false
 price = { value = 910.8, status = "published", source = "1,095 EUR in 2023 (Court of Audit 2025/38) over the consumer prices of that year." }
 holders = { value = [0.03533, 0.05135], status = "estimated", source = "Share of the adults that holds a ticket at this price in the long run: fitted to the holders of 2022 to 2026, without free tickets (docs/research/klimaticket.md, section 15.6)." }
 spread = { value = 2.99, status = "estimated", source = "Spread of the logarithm of the price at which people buy: fitted to the former spending of the buyers (infas 2024); 2.3 to 3.0 when one of its three figures is left out. The number of holders falls by 0.56 % for a price 1 % higher." }
+cut_spread = { value = 0.601, status = "estimated", source = "Spread of the response to a price below the recorded one, from eight price cuts of city and state passes (section 16.2); four further unseen passes passed the test of round 9 (section 20). No national ticket is among them." }
 adults = { value = [0.5418, 0.2824], status = "published", source = "Part of the population from 26 to 64, and from 18 to 25 with those from 65, in 2023 (Court of Audit 2025/38, table 5)." }
 reduced = { value = 0.75, status = "published", source = "821 against 1,095 EUR for young people, seniors and disabled persons." }
 reach = { value = 2.489, status = "estimated", source = "Share of the adults that may hold a ticket, over the share of public transport in the trips: fitted to Vienna 2012, Vorarlberg 2014, the nation, the states, and Geneva, Prague and Graz together; 2.3 to 2.8 when a group is left out (section 15.6)." }
@@ -96,3 +97,8 @@ cut_spread = { value = 0.601, status = "estimated", source = "Spread of the resp
 response_join = { value = 0.260, status = "estimated", source = "Part of the gap that joins in a season of the response; 0.07 to 0.38 when a case is left out (section 16.6)." }
 effect = { value = [0.0, 0.056], status = "estimated", source = "Passengers of the city lines of Vienna 2011 to 2015 less people, new lines, parking rules and fuel price: -2.4 to +5.6 %, middle +1.4 %. From zero because the range contains it." }
 model_effect = { value = 0.009, status = "estimated", source = "The same step in this model (docs/research/klimaticket.md, section 13.2, S3)." }
+
+# The same tickets without the travel of persons: laws, holders and what they pay. Used only where the coupling `passengers` of economy2.toml is off,
+# and only with the record in the package. On since round 9: the rule for the holders passed its unseen test, that for the travel did not (section 20).
+[holders]
+enabled = true

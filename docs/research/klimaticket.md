@@ -1,6 +1,6 @@
 # Flat-rate tickets as policies: design note
 
-Status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off. Sixth round (section 17): the frozen model fails on new cases abroad. Seventh and last round on open data (section 18): separate laws for free cards and paid passes and a slower response to fares; free cards pass, all four unseen tests as a whole fail; everything stays off, with a proposal for recorded tickets as history (18.7). Eighth round (section 19, 2026-12-28): new data on free rides, fares and passes in the United States, France and Japan; free rides raise trips by about a third in the United States (passed) and far more in France (failed), the price of a pass fails for school passes; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
+**Status 2026-12-28 (section 20): the holders are in the game, their travel is not.** History: status 2026-12-27: design, decisions (section 9), protocol (section 10) and results (section 11). **Result: the record proves no effect on travel (11.1); the test on the price rises passed for the holders (11.5); two checks failed (11.2, 11.3); the switch stays off. State tickets (sections 12 and 13): built, off; Vienna 2012 proves no effect on travel, the unseen test on Vorarlberg failed, the one on Vienna 2026 is open. Third round (section 14): diagnosis, a third model and foreign cases; Geneva, Prague and the growth 2019 to 2024 pass, the Deutschlandticket, the years 2015 to 2019 and the size of the effect fail; everything stays off. Fourth round (section 15): the effect, the Deutschlandticket and the railway of 2025 pass; the railway 2015 to 2019 misses its limit by a hair, and the holders fail on unseen cities and states; everything stays off. Fifth round (section 16): holders follow the record, the model gives the response and a range; the railway of 2015 to 2019 passes, the fares abroad (R5) and the independence from the calendar (T2c, S8) fail, the unseen tests have too few cases; everything stays off. Sixth round (section 17): the frozen model fails on new cases abroad. Seventh and last round on open data (section 18): separate laws for free cards and paid passes and a slower response to fares; free cards pass, all four unseen tests as a whole fail; everything stays off, with a proposal for recorded tickets as history (18.7). Eighth round (section 19, 2026-12-28): new data on free rides, fares and passes in the United States, France and Japan; free rides raise trips by about a third in the United States (passed) and far more in France (failed), the price of a pass fails for school passes; everything stays off.** Continues `mobility-model.md` (sections 4, 8 and 12). Decided by the owner: a ticket for the whole country as a policy with a price the player sets;
 state tickets as a separate policy for each state; the effect estimated by a counterfactual and given as a range; the effect follows the decision (earlier, never, repealed); two tests (section 6); an unseen test named beforehand, the price rises of 2025 and 2026.
 Sections 1 to 8 are the design. The protocol is section 10; it was committed before any fit and before any figure of section 7 was read.
 
@@ -1747,3 +1747,204 @@ Refused on the way and not tried again: single pages of tokyu.co.jp, tetsudo-ch.
 5. Deutschlandticket sales by month from April 2026 (ministry or VDV): one more year of a price step that is known to the day.
 6. SBB or Alliance SwissPass: GA and Halbtax with prices 2012 to 2025 (the workbook exists; robots.txt keeps a program out, a person can ask for it).
 7. An account for Destatis GENESIS (table 46181, passengers by quarter).
+8. Added in round 9: **the fare before, and trips before and after, for some 56 towns outside the United States that made their transport free or nearly free** (associations such as UTP or VDV, or the towns). The 23 sealed towns can serve only if their fares before are found.
+
+## 20. Ninth round: a law with the place in it
+
+### 20.1 Reservation (committed before any new outcome is read, before any fit and before the protocol)
+
+Round 8 failed because one number cannot hold a rise of 28 % in American cities and of more than 100 % in French towns, and because the errors of school and work passes cancelled. This round looks for a law that takes the size from the place, and tests holders by who pays.
+
+**New cases,** none of them used in rounds 3 to 8: free or much cheaper public transport in Europe outside France before 2017, in Poland and its neighbours, in Brazil, Canada, Australia, Korea and Taiwan; passes whose price changed, by payer (holder, employer, school, student). Assistants collect events, inputs and outcomes from the same brief (`data/logs/ticket-travel-9/COLLECT.md`). Outcomes go into sealed files that I open once, after the freeze. The assistants write the number of outcome rows and their years into an open file, so no sealed file is touched before.
+
+**Not blind:** from general knowledge I expect large gains in Hasselt, Templin and Dunkirk and a small effect in Luxembourg and Malta. The protocol will be written after the cases are collected, with the inputs in view, and before any fit. **After its commit it is not amended.** If it proves wrong, the round stops with a report.
+
+**All data of rounds 3 to 8 are development data now.**
+
+### 20.2 Protocol (committed before any fit with a property of the place; not amended afterwards)
+
+**What was known when this was written.** The effects of all spent cases (19.9), the inputs of the new cases, and of their outcomes only the years and units. No effect has been set against a property of its place yet. If a rule below turns out to be unusable, the round stops there with a report; nothing is changed.
+
+**The two parts are judged apart.** *Travel:* how much more people ride when a ride costs nothing. *Holders:* how many hold a ticket after its price changed.
+
+#### Travel
+
+**Quantity.** `y` = change of `ln trips` from the year before to the year after, less 0.525 times the change of `ln vehicle-km`, less the change of the comparison, with the opposite sign where fares came back.
+
+**Development cases.** The 41 American events and the French ones of round 8 (including the test units, now spent), Tallinn 2013, and Neuves-Maisons, each if its service changed by less than a factor of two and trips, people and both years are known.
+
+**Forms.** `n` is trips a year per inhabitant before the change, `N` the inhabitants. Only these two are known for nearly all new cases, so only they may enter the law:
+
+| | Form | Constants |
+|---|---|---|
+| Z | `y = c` | 1 |
+| S | saturation: `s = n / 1000` is the share of all trips (about 1,000 a year per person); the odds rise by `e^c`, so `y = c - ln(1 - s + s e^c)` | 1 |
+| P | `y = exp(a - b ln n)` | 2 |
+| Q | `y = max(0, a + b ln n + d ln N)` | 3 |
+
+Fit: Huber loss of the error over `sqrt(noise^2 + 0.3^2)`, `noise` from places without an event. The smallest error with the case left out wins; a form with more constants must beat a simpler one by more than one standard error of the paired difference. **No constant for a country.** Fare against income, density, walking, households without a car, students, trip length, service per head and free rides before are looked at on the development cases for the diagnosis only.
+
+**Stop before the test.** If Z wins, no property of the place that the new cases carry explains the difference between places. The travel part has then failed, and **its sealed outcomes stay closed** so that a later law can be tested on them.
+
+**Unseen cases (23) and how their figures are read.** Trips a year per head: a month counts 12, a day 365, a weekday 300.
+
+| Case | Before | After | Comparison | Service |
+|---|---|---|---|---|
+| Estonian counties 2018 | 2017 | 2019 | domestic long-distance lines | vehicle-km |
+| Niort 2017 | 2016, recalculated | 2019 | none | vehicle-km |
+| Dunkirk 2018 | 2017, counters | 2019 | none | vehicle-km |
+| Calais 2020 | 2019 | 2022 | French networks of its class | vehicle-km, 2017 against 2022 |
+| Mariehamn 2000 | 1999 | 2001 | none | none |
+| Templin 1998 | 1997 | 1999 | none | none |
+| Kristinehamn 1997 | 1996/97 | 1997/98 | none | none |
+| Avesta 2012 | 2011, a day | 2012, a day | none | none |
+| Akureyri 2007 | 2006 | stated change | none | none |
+| Frydek-Mistek 2011 | 2010 | 2012 | Czech urban transport | +20 % |
+| Valasske Mezirici 2017 | 2016 | 2018, or the mean 2017 to 2019 | none | none |
+| Tomaszow 2018 | 2017, a month | 2018, a month | none | +40.6 % |
+| Kalisz 2023 | 2022 | 2024 | none | vehicle-km if given, else none |
+| Tczew 2023 | autumn 2022, a month | first figure after, a month | none | 1.1 to 1.5 million km |
+| Raciborz 2024 | 2023 | 2024 | none | none |
+| Polkowice 2014 | 2014 | 2015 | none | none |
+| Lubin 2014 | before | 2015 | none | none |
+| Walcz 2024 | 2023 | stated change | none | none |
+| Sao Caetano 2023 | October 2023, a weekday | May 2024, a weekday | none | buses 42 to 57 |
+| Luziania 2023 | October 2023, a day | December 2023, a day | none | none |
+| Itaborai 2025 | before, a month | 2025, a month | none | none |
+| Ibirite 2023 | before, a month | 2023, a month | none | none |
+| Orangeville 2023 | 2022 | 2023 | none | none |
+
+A case whose sealed figure is missing or in another unit falls out. If two figures fit, the first in the file counts. A sum of parts replaces a missing total. A factor of two or more in service takes a case out.
+
+*Left out now, with the reason:* Hasselt 1997 (five times the buses); Bernay (half the service); figures before the change from March 2020 to March 2022, or without a date (Caucaia, Paranagua, Mariana, Parobe, Starachowice, Cheongsong, Morlaix); Canoas (flood of May 2024); Vargem Grande (two figures before, pandemic); no level or no inhabitants before (Bourges, Dinan, Boeun, Jincheon, Pfaffenhofen, Mielec, Belchatow, Mlawa); Cahors (a threshold); Luxembourg (pandemic and new tram); single weekdays (Sao Paulo, Presidente Prudente); one group only (Slovak railway, Montpellier).
+
+**Criteria.**
+
+| | Test | A wrong law | Passed if |
+|---|---|---|---|
+| **T1 level** | Huber mean of record less prediction in `ln trips` | wrong by 0.3: a third more or fewer trips | within 0.15 |
+| **T2 place** | Huber slope of the record on the prediction, with an intercept | no dependence on the place (0); twice the dependence (2) | between 0.5 and 1.5 |
+| **T3 range** | cases inside the 80 % range that the player would see (from the errors left out) | a range half as wide as the true scatter | at least 65 % |
+
+*Reported, no criterion:* T1 for Europe and for the other countries; Queensland's fare of 50 cents (17 regions, against New South Wales); Spain and England after the pandemic; the Slovak railway.
+
+#### Holders
+
+**Rules by payer, each with its own constants and its own test.** *Holder:* H0 frozen (spread 2.99 and 0.601), H0 with a new spread for cuts, H1 or H2 of 19.3, on the eight cuts of 16.2, the Austrian rises and the passes of 16.8, 17.8 and 18.5. *School* and *employer:* one elasticity each, on the Japanese passes of round 8. Choice as above.
+
+**Unseen cases, holder (4).** Lisbon 2019: January and February 2020 against January and February 2019; price: median of the listed passes for more than one town, to 40 euro. Porto 2019: passes at full price, 2019 against 2018, nine months in force; price: median of the listed zones. Reutlingen 2019: adult subscriptions within a year; -30 %. Budapest 2014: passes at full price, January to September; 10,500 to 9,500 forint. Left out: Madrid (its window crosses the pandemic and every comparison had the cut too), Calgary (which band the holders pay is not known), Heidelberg, Tarragona and Hungary 2023 (no number before with the same definition). Share of public transport: Lisbon and Porto 13.5 %, Reutlingen 13 %, Budapest 45 %.
+
+**Unseen cases, school and employer.** School: Ireland 2022 (100 or 350 euro to nothing). Employer: Wiesbaden 2019. Brussels is left out (its page was fetched with a second user agent). One case each: by the power rule these two stay **open**.
+
+| | Test | A wrong law | Passed if |
+|---|---|---|---|
+| **H-holder** | Huber mean of record less prediction in `ln holders` | wrong by 0.3 | within 0.15 |
+| **H-school**, **H-employer** | the same | the same | the same |
+
+The game sells its tickets to people who pay themselves. So **H-holder decides the part "holders"**; the rules for school and employer passes do not enter the game while they are open.
+
+#### Power, freeze and decision
+
+**Power.** 20,000 draws with the errors left out of the development cases, resampled around zero. They contain the scatter between places. For each new case without a comparison and for each without a figure on service normal noise of 0.10 is added. A criterion counts if a true law passes at least 80 % and each wrong law fails at least 80 %. Otherwise it is **open** and cannot be passed. If T1 or T2 is open at the freeze, the travel outcomes stay closed; the same holds for the holders with H-holder.
+
+**Freeze.** Forms, constants, predictions, power and hashes in a commit. Then the program opens the files of the parts that have power, once.
+
+**Decision, by part.**
+- *Travel goes on* if T1, T2 and T3 pass and the known tests R1 to R4 and R6 hold with the new law. The player sees the 80 % range between places. This needs the coupling `passengers`; its fares and service passed in round 8 (F3, B1).
+- *Holders go on* if H-holder passes and U1 and U2 still hold.
+- *Travel alone:* the holders are those of the record; a ticket can be repealed, but its price cannot be changed and no ticket can start before its record.
+- *Holders alone:* the player can change the price; the game reports holders and money and says that their travel is not simulated.
+- *Neither:* everything stays off.
+
+### 20.3 Fits, power and freeze (no sealed file has been opened)
+
+**Travel: no property of the place explains the difference.** 44 development cases (38 American, 5 French, Tallinn).
+
+| Form | Constants | Error left out |
+|---|---|---|
+| Z, one number (`ln` +0.32) | 1 | 0.480 |
+| **S, saturation** (`c` 0.335) | 1 | **0.472** |
+| P, power of the trips a head | 2 | 0.490 |
+| Q, trips a head and inhabitants | 3 | 0.463, better than S by less than a standard error (0.04) |
+
+By the rule S is taken. It misses the French towns by a median of 0.45 in the logarithm (they gain half as many trips again as it says) and the American ones by -0.06. It says +35 to +40 % for each of the 23 new towns, so it is a constant in all but name.
+
+| Criterion | A true law passes | Wrong laws pass | |
+|---|---|---|---|
+| T1 level | 96 % | 1 and 3 % | counts |
+| **T2 place** | **6 %** | 6 and 6 % | **open** |
+| T3 range (-28 to +51 % around the prediction) | 89 % | 5 % | counts |
+
+**By 20.2 the travel part ends here: T2 is open, its sealed outcomes stay closed, and the travel effect stays off.** Passing T1 alone would only have said that the mean is right, which is what round 8 already failed on.
+
+**Diagnosis,** one property at a time on the same cases (effect of one standard deviation on `ln trips`, 90 % range):
+
+| Property | Cases | Effect | Error left out, without and with it |
+|---|---|---|---|
+| **mean fare paid before** | 37 US | **+0.12** [0.06, 0.17] | 0.383, **0.327** |
+| fare over income | 37 US | +0.10 [0.02, 0.14] | 0.383, 0.353 |
+| inhabitants | 44 | -0.09 [-0.19, 0.00] | 0.480, 0.466 |
+| transit to work | 42 | +0.09 [-0.01, 0.22] | 0.434, 0.444 |
+| walking to work; households without a car | 42 | +0.05; +0.06, both ranges with zero | no better |
+| trips a head; trips per vehicle-km; service a head; density; bicycle; car; trip length; students; income; pandemic; direction | 37 to 44 | all ranges with zero | no better |
+
+- **The fare that is taken away is the one property that helps,** as one would expect: where riders paid little before (Lawrence 0.29 dollars, Albany 0.29, Raleigh 0.54) a free ride changes little. A part of this may be an artefact, because the mean fare is revenue over the same trips that the effect is measured against. Fares paid in the five French towns are not in open data.
+- Seventeen properties were tried, so one with this strength is not safe. It is a proposal for the next law, not a result.
+- The French towns differ from the American ones in nothing that these tables hold: trips a head, service a head and density overlap.
+
+**What a test of a law with the fare would need:** with the scatter of 0.35 between places and the spread of 0.12 that the fare gives, 56 towns with the mean fare paid before, the trips on both sides and the service. The 23 sealed towns are still unseen and count towards them; 12 have a single fare, few the fare paid.
+
+**Holders.** 15 development cases of passes that people pay themselves:
+
+| Form | Error left out |
+|---|---|
+| **H0, frozen since round 5** | **0.196** |
+| H0 with a new spread for cuts (0.60) | 0.204 |
+| H1, H2 | 0.667, 0.661 |
+
+By payer, in 60 Japanese steps: school passes -0.47 [-0.64, -0.32], work passes -0.02 [-0.18, 0.18].
+
+**Power of H-holder** with four cases: a true law passes 91 %, a law wrong by 0.3 passes 3 % (too many) and 6 % (too few): **counts.** H-school and H-employer have one case each and stay **open**.
+
+**Predictions:** Lisbon +24 %, Porto +49 % (mean of 2019), Reutlingen +185 %, Budapest +18 % holders. Inhabitants, rounded: Lisbon area 2.85, Porto area 1.72, Budapest 1.74 million, Reutlingen 165,000; of these 82 % adults, as in the development cases. Known weakness: the count of Lisbon holds all passes, with a new free pass for children.
+
+**Freeze:** program `test9.py` (SHA-256 `5d3ea0f34890dd20b6adc79b955f73fe72d507b808b98a176b76fb46c7fccd19`), list of all programs and inputs `freeze.sha` (`3ed99942cc675f335d79033468657bcfd58d289c89feea665c4a5c4bbf447c35`). It reads the two sealed files of the holders and nothing of the travel cases.
+
+### 20.4 Result of the holders (sealed files opened once, after the freeze)
+
+| Pass | Record | Prediction | Error in `ln` |
+|---|---|---|---|
+| Lisbon 2019 | +30.5 % | +24.2 % | +0.050 |
+| Porto 2019 | +42.1 % | +49.0 % | -0.048 |
+| Reutlingen 2019 | +258 % | +185 % | +0.229 |
+| Budapest 2014 | +10.8 % | +18.3 % | -0.066 |
+
+| Criterion | Value | Limit | Power: true law, wrong laws pass | |
+|---|---|---|---|---|
+| **H-holder** | **+0.001** [-0.05, +0.21] | within 0.15 | 91 %; 3 and 6 % | **passed** |
+| H-school, H-employer | not read out | | one case each | open |
+| T1, T3 | not opened | | 96 and 89 % for a true law | not tested |
+| T2 | not opened | | 6 % | open |
+
+- **How firm this is.** Four cases. The estimator gives Reutlingen little weight; the plain mean of the errors is +0.04, also inside the limit. The upper end of the interval (0.21) is outside it. All four are cuts of city and regional passes; no national ticket and no rise is among them. The rise has its own older test (U1, U2).
+- Lisbon counts all passes with the new free pass for children, so its record is too high by an unknown part.
+- Sealed rows of the school and employer cases lie in the same two files. The program read the files whole but printed only the four cases, and nobody has looked at the others.
+- **Slip in the freeze:** `test9.py` prints the names of the rows that it uses; this shows units and dates, no other figures.
+
+**Decision by 20.2: holders alone.** U1 and U2 hold, because the rule for rises is unchanged. The player can change the price of a ticket; the game reports the holders and what they pay, and says that their travel is not simulated. The travel stays off with the coupling `passengers`.
+
+**In the game** (`economy2/passengers/holders_only.rs`, switch `holders.enabled` of `passengers.toml`, on):
+
+- The national ticket and those of the nine states come as laws with their recorded prices.
+- **A ticket cannot be passed before its record begins:** nobody has counted its holders, and the test of such starts failed (18.5, 19.9).
+- The national ticket now uses the tested spread for cuts, 0.601, instead of 2.99. At 30 % below the recorded price it had about a fifth more holders in the long run; now it has 2.3 times as many. **No national ticket was among the tested cases.**
+- Fares lost and compensation are not shown: both need the travel.
+- **No purse pays anything, so a ticket moves no approval** (decision of the coordinator, 2026-12-28: no approval for free). The federal budget pays the national ticket and the budgets of the states pay theirs, but the only budget of the game is the national water fund (`docs/design.md`, decision of 2026-12-21). Charging the fund would let the wrong body pay, and a sum beside it would be a cost that nobody feels. So `approval = false` stands in the ten laws: households and environmentalists still like a cheap ticket when the law is made (votes, camps, political capital), but the ticket in force changes nobody's approval, and the view says so. The water fund also paid staff for every ticket in force, 0.3 million EUR a year each, as for its own laws; it no longer does. The approval can come back once the game has a budget of the federation and the states.
+
+**Known tests with the new spread for cuts.** R1 to R3 pass as before. **R4 fails:** the ticket at its price of 2024 brings +9.4 % of the railway, at most +8.0 are allowed (+7.5 with the old spread). The test keeps 885 EUR until 2030 while the record rises to 1,061, which the model now takes for a cut by 17 %. T2c in R6 fails as since round 5; S3 to S9 were not run again. By 20.2 these tests are conditions of the travel alone, so the holders stay on and the travel has one more reason to stay off.
+
+**Campaigns.** With the tickets on and off, three scenarios and six campaigns to 2100 (passive and steady) give the same output: the tickets move no score, approval, debt or damage (validation 2026-12-28-18).
+
+**Steps for main:** merge; the switch is on with the merge. The package needs `tickets.csv`, `state_passes.csv` and `holders.csv` in `transport/passengers/`, which the package of main has. No export, no new table.
+
+**Can open data still decide the travel?** Not with the properties tried here. A law with the fare paid before needs about 56 towns with that fare, and the open tables have it for the United States only. The 23 sealed towns stay unseen for it. What would decide it is in the owner's list (19.10): travel diaries of holders before and after, and counts of riders by kind of ticket.

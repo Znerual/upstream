@@ -185,7 +185,7 @@ condition: life_years must be positive and start a share
 faults.hours must be positive and rise
 weather: a factor must not be negative
 demand: elsewhere must not lie below usable
-tickets: price, spread and prices must be positive
+tickets: price, spread, cut_spread and prices must be positive
 tickets: holders, adults and switched must be shares
 tickets: reach must be positive, public a share, and the holders fewer than those reached
 tickets: reduced must be positive and first a share

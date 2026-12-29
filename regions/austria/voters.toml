@@ -4,8 +4,10 @@
 # Off: nothing of the module is computed or saved. On: a shadow that moves nothing of the game.
 enabled = false
 
-# Off: the elections of the game are one draw by the approval of the water policy (society.md). On: the frozen voter model holds the
-# elections of new campaigns with real parties; saves of campaigns begun without it keep the draw. Independent of `enabled`.
+# On: the frozen voter model (voters_panel.toml and voters_entry.toml of commit 4ce32ecd) holds the elections of new campaigns and scenarios
+# with real parties; a save of a run begun without it keeps its draw. Off: one draw by the approval of the water policy (society.md).
+# Off by decision of the owner of 2026-12-28 until a model passes the long-run criterion K6: in long campaigns the camps leave the range of
+# the record (docs/modules/politics-voters.md, sections 21 and 22). Independent of `enabled`.
 [coupling]
 elections = false
 

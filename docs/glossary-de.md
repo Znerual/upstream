@@ -173,5 +173,7 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | known from (holders) | Herkunft | a count: gezählt; last count: letzte Zählung; adjusted count: angepasst; a range: Spanne |
 | outside evidence | ohne Belege | mark of a price below every recorded price of its kind of ticket |
 | ticket of a state | Klimaticket des Bundeslandes | the national one beside it: Karte für ganz Österreich |
+| from the record (mark of class B) | Aus den Aufzeichnungen | a record without a model behind it |
+| untested range (mark of class C) | Ungeprüfte Spanne | a value from comparable cases that no test has confirmed |
 | tickets of the record | Klimatickets im Rückblick | the recorded tickets without a simulated effect |
 | old yearly pass | alte Jahreskarte | |

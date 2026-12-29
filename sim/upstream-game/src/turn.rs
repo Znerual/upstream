@@ -502,6 +502,7 @@ pub fn resolve_turn_with(
     for id in policy::advance_pending(&mut st) {
         events.push(Event::PolicyInForce { id });
     }
+    crate::economy2::passengers::tickets::join_saved(cfg, &mut st);
     if let Some(id) = crate::economy2::passengers::tickets::follow_record(cfg, &mut st) {
         events.push(Event::PolicyInForce { id });
     }

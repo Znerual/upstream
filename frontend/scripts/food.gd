@@ -6,6 +6,7 @@ extends RefCounted
 
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
 
@@ -76,7 +77,7 @@ static func spike_card(c: Dictionary) -> String:
 	var cases := PackedStringArray()
 	for e in c["cases"]:
 		cases.append("%s +%.1f %%" % ["-".join(Array(e["years"]).map(func(v): return str(v))), 100.0 * e["size"]])
-	var text := "Untested range: after %d the game draws price spikes of imported food as scenario events, not caused by anything in the game. The chance of a year lies between %.1f and %.1f %%, the size between %.0f and %.0f %%, from %d recorded episodes in %d years: %s. No test on unseen data has confirmed it." % [
+	var text := "After %d the game draws price spikes of imported food as scenario events, not caused by anything in the game. The chance of a year lies between %.1f and %.1f %%, the size between %.0f and %.0f %%, from %d recorded episodes in %d years: %s." % [
 		c["last_year"], 100.0 * c["chance_low"], 100.0 * c["chance_high"], 100.0 * c["size_low"], 100.0 * c["size_high"], c["cases"].size(), c["years"], ", ".join(cases)]
 	if not c["not_seen"].is_empty():
 		text += " The measure compares a year with the years around it and misses the world crises of %s." % ", ".join(Array(c["not_seen"]).map(func(v): return str(v)))
@@ -125,6 +126,7 @@ func fill(_panels, body: VBoxContainer) -> void:
 		prices += " The food laws cost %.1f million EUR a year." % y["programme_meur_year"]
 	_label(body, prices, 12, DIM_TEXT)
 	if f.has("spikes"):
+		ClassMark.add(body, "food_spikes")
 		_label(body, spike_card(f["spikes"]), 12, DIM_TEXT)
 	var h: Dictionary = f["history"]
 	if h["year"].size() >= 2:

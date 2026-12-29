@@ -5,3 +5,6 @@
 # winters 2021/22 to 2024/25, are marked; tested once on the winter 2025/26 (docs/research/avalanche.md, section 27). It belongs to the law in
 # avalanche.toml: another law needs another width and another test.
 band_2_3 = 0.495516
+# The same for the law from forests (avalanche_level.json): half-width of the chance of level 3 or more around its limit of 0.45. 22 % of the region days
+# of Tyrol in the same winters, each left out of the fit, are marked; the bulletin says 2 or 3 on 97 % of them (section 39).
+band_level_3 = 0.150427
