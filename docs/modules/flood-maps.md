@@ -4,7 +4,8 @@ Status (2026-12-19): the maps give the flood-zone people of the levee quote and 
 area of a unit; the flood damage stays with the power law of `docs/modules/society.md` (`[flood] map_damage = false`),
 because the maps with the protection per unit miss the 2013 loss by a factor of twelve (section 5, decision rule). A second
 round (2026-12-28, section 8) explained the factor and tested a model of three parts on ten held-out floods; it failed, and
-nothing changed in the game.
+nothing changed in the game. A third round (2026-12-30, section 9) on the better flood peaks failed at the known floods already;
+the new unseen data were left closed for a later round.
 
 Code: `sim/upstream-game/src/flood_maps.rs` (the table and the damage), `mandatory::flood_damage` (the damage of a flood
 site), `sim/upstream-godot/src/actions/flood_maps.rs` (loading, flood sites of a season, flood-zone people),
@@ -339,6 +340,52 @@ farms; the model is taken without a share. Both are compared at 2020 prices (AME
 
 **Outcome.** All criteria hold: the model replaces the power law, class A. One is missed: nothing changes, the power law stays with its mark F, and the miss is reported. Class C stays closed whenever an amount fails with enough power
 (`feature-classes.md`, section 2); it opens only if D holds and the unseen part fails for lack of cases (U1b or U3a alone), with at least five comparable cases, as a range on the total.
+
+### 9.5 Result: gate D missed, unseen data not opened, nothing in the game changes
+
+Left out of the fit, 15 larger events of 1965 to 2023, new peaks (protocol a0e40106; `dev.py`, 2026-12-30):
+
+| Form | Within 2 (limit 9) | Within 4 (limit 13) | Root mean square of ln | Sum of 23 over record (0.7 to 1.3) | kappa, S, lambda, fit on all |
+|---|---|---|---|---|---|
+| Power law of the game | 7 | 9 | 1.62 | 1.03 | - |
+| F1 | 6 | 11 | 1.23 | 0.65 | 0.071, 31, 5.6 |
+| F2 | 6 | 11 | 1.22 | 0.70 | 0.067, 31, 71 |
+| F3 | 5 | 12 | 1.20 | 0.76 | 0.100, 45, 5.6 |
+| **F4, chosen** | **7** | **12** | **1.10** | **0.81** | 1.47, 31, 7.5 |
+
+| No. | Criterion | Limit | Result | |
+|---|---|---|---|---|
+| D1 | within a factor of 2 | at least 9 of 15, and more than the power law (7) | 7 | **missed** |
+| D2 | within a factor of 4 | at least 13 of 15, and more than the power law (9) | 12 | **missed** |
+| D3 | sum of 23 events | 0.7 to 1.3 | 0.81 | met |
+| D4 | mean 1950 to 2023, million EUR a year | 131 to 525 | 138 | met |
+| U1 to U3, P | | | not run | unspent |
+
+| Event | Record | F4 left out | Ratio | Power law, ratio | | Event | Record | F4 left out | Ratio | Power law, ratio |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1965 | 234 | 67 | 0.29 | 0.79 | | 2006 | 93 | 50 | 0.53 | 1.12 |
+| 1966 | 333 | 301 | 0.90 | 2.06 | | 2009 | 170 | 420 | 2.47 | 1.42 |
+| 1975 | 32 | 150 | 4.64 | 9.8 | | 2013 | 985 | 1,564 | 1.59 | 1.67 |
+| 1991 | 120 | 70 | 0.59 | 0.53 | | 2016 | 13 | 12 | 0.95 | 0 |
+| 1997 | 212 | 627 | 2.96 | 10.8 | | 2018 | 339 | 32 | 0.09 | 0.08 |
+| 1999 | 43 | 263 | 6.09 | 4.0 | | 2021 | 83 | 64 | 0.77 | 0.07 |
+| 2002 | 4,020 | 2,222 | 0.55 | 0.56 | | 2023 | 181 | 441 | 2.43 | 1.25 |
+| 2005 | 777 | 232 | 0.30 | 0.21 | | | | | | |
+
+### 9.6 Diagnosis (after the gate, decides nothing)
+
+- **The new peaks help the power law without any change to it**: 7 of 15 events within a factor of 2; on the ten events of the test of section 8, 4 instead of 2. These events are known, so this is no passed test and the mark F stays.
+- **The return periods are no longer the main obstacle.** With the return periods of the gauges in F1, 8 of 15 are within 2 and 13 within 4: D1 is missed with near-perfect hydrology as well. 1975, 1991 and 1999 stay too high, 2002, 1965 and 2018 too low.
+- **The protected share explains nothing.** `S` runs to the lower bound of 31 years set in the script (the protocol names no bound). With a bound of 5 years the counts are the same (F4: 7 and 12) and `S` falls below the 30 years of unprotected land, which has no
+  meaning. The shares of 2011 by unit do not say where the houses that were flooded stood.
+- **The cloudburst term works where there is no rare discharge** (2016 0.95, 2021 0.77, 1996 1.5), but not the storm in the total of 2018, nor the flood of 1987 in Tyrol, whose discharge the
+  model misses (record 376 million EUR, model 1).
+- **The record limits any test on national totals.** 1975 and 1999 rest on one row of HANZE each, 2018 holds the storm; the record of 1975 lies below the figure of Styria for that year to October.
+
+What would decide now: damage and flood zones by place, not better national totals. (1) The official zones HQ30, HQ100 and HQ300 in the place of undefended footprint and protected share (`docs/research/owner-data-list.md`). (2) U1 to U3, still
+unspent, as the test of a law built on them. (3) The yearly claims of 480 municipalities in the south-east (same list) as development data. The forms F1 to F4 should not be tried again on the national totals.
+
+Scripts and output: `data/logs/flood-damage-2/` (`lib3.py`, `dev.py`, `diag.py`, `gaug-new.txt`, `dev.txt`, `diag.txt`; not versioned).
 
 ## Sources
 

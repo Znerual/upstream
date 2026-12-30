@@ -199,7 +199,7 @@ Decided 2026-12-29: none is switched off, each carries a mark of its own kind (s
 | Network of large firms (`firm_network`) | estimate | no open source names supplier links; on by decision of the owner | Economy window, tab "Trade" |
 | Damage of ice jams, debris flows and avalanches to waterworks (`hazards.toml`, `[damage]`) | estimate | sums for single flood years, no case with cause and cost | budget, front page, preview of a work |
 | Effects of world events (`world_events.toml`) | estimate | dates and the rise of prices are record (section 16); approval, output, laws and research are game design | newspaper, causes of the approval |
-| Flood damage (power law) | failed its test | 2 of 10 held-out floods within a factor of 2 (entry 2026-12-28-07); `game/flood-peaks-3` works on it | budget, front page, preview of a work |
+| Flood damage (power law) | failed its test | 2 of 10 held-out floods within a factor of 2 (entry 2026-12-28-07); a third rule on the better peaks missed its gate at the known floods, the unseen data stay closed (`flood-maps.md`, section 9) | budget, front page, preview of a work |
 | Path of the economic model after the record | failed its test | does not beat an autoregression (entry 2026-12-23-08); on by an earlier decision of the owner | Economy window |
 
 ## 14. Works on motorways, shown only

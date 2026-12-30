@@ -2560,8 +2560,8 @@ msgid "Recorded damage of Austrian floods since 1965 (HANZE, EU Solidarity Fund,
 msgstr "Erfasste Schäden österreichischer Hochwasser seit 1965 (HANZE, Solidaritätsfonds der EU, Landwirtschaftsministerium)"
 
 #: regions/common/feature_classes.toml
-msgid "Test of 28 December 2026: of ten floods that the rule had not seen, two came within a factor of 2 of the recorded damage. A second rule failed as well."
-msgstr "Prüfung vom 28. Dezember 2026: Von zehn Hochwassern, die die Regel nicht kannte, lagen zwei innerhalb des Faktors 2 um den erfassten Schaden. Auch eine zweite Regel bestand nicht."
+msgid "Test of 28 December 2026: of ten floods that the rule had not seen, two came within a factor of 2 of the recorded damage. Two other rules failed as well."
+msgstr "Prüfung vom 28. Dezember 2026: Von zehn Hochwassern, die die Regel nicht kannte, lagen zwei innerhalb des Faktors 2 um den erfassten Schaden. Auch zwei andere Regeln bestanden nicht."
 
 #: regions/common/feature_classes.toml
 msgid "Path of the economy"
