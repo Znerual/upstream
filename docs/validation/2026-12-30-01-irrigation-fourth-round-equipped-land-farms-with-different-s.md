@@ -36,5 +36,5 @@ demand. All scripted scenario runs win and all runs without a decision lose, tar
 without decisions) 49.9 points against 50.2.
 
 **Open.** The limit levels of the Seewinkel: Land Burgenland's feasibility study of December 2021 publishes values for the 18
-sub-regions (record, section 13); whether they may be used is the owner's decision, and no value was changed. The two records
+sub-regions (record, section 17); whether they may be used is the owner's decision, and no value was changed. The two records
 of the small supplies cannot both be met by one number.

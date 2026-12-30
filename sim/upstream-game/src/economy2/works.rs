@@ -1,6 +1,6 @@
-//! Own water of industry and power stations if it followed output and thermal generation: the link tested in
-//! `docs/research/industrial-water.md`. It failed its test, so `couplings.works_water` is off and the factors are a shadow that
-//! the interface names.
+//! Own water of industry and power stations as it follows output and thermal generation. The link of industry failed two tests
+//! (`docs/research/industrial-water.md`, `water-demand-round-2.md`), so `couplings.works_water` is off and its factor is a shadow
+//! that the interface names. The link of the power stations passed the second one (`couplings.works_cooling`).
 
 use std::collections::BTreeMap;
 
@@ -22,6 +22,8 @@ pub struct WorksWaterRules {
     pub trend: Sourced<f64>,
     /// Water of a combined cycle per MWh over that of a steam unit.
     pub combined_cycle: Sourced<f64>,
+    /// Percent more cooling water for one percent more steam generation.
+    pub generation_elasticity: Sourced<f64>,
 }
 
 /// Factors on the water of industry and of power stations against the last year of the record.
@@ -55,7 +57,7 @@ pub fn industry(rules: &WorksWaterRules, products: &[(String, f64)], years: f64)
     sum / total * (rules.trend.get() / 100.0 * years).exp()
 }
 
-/// Factor of the power stations: thermal generation of the last four seasons over that of the last year of the energy record, a
+/// Factor of the power stations: the generation ratio to the power `generation_elasticity`. The ratio is thermal generation of the last four seasons over that of the last year of the energy record, a
 /// MWh from gas counted as a combined cycle. 1 until four seasons are known.
 pub fn energy(rules: &WorksWaterRules, cfg: &Config, st: &CountryState) -> f64 {
     let Some(e) = cfg.energy.as_ref() else {
@@ -72,5 +74,5 @@ pub fn energy(rules: &WorksWaterRules, cfg: &Config, st: &CountryState) -> f64 {
         .iter()
         .map(|m| m.thermal_gwh * (1.0 - m.fuels.gas + gas * m.fuels.gas))
         .sum();
-    now / before
+    (now / before).powf(rules.generation_elasticity.get())
 }

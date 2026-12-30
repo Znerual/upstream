@@ -1891,3 +1891,4 @@ The count ran once, on 2026-12-28, after the freeze (commit 2f022c34): **15 unse
 - **The overlap with the core data of ASFINAG is not reported,** although the protocol announced it. Every match would tell the buyer of a family, and the 15 are kept unread for the next test.
 - **No pooling.** The 14 families of section 27 and these 15 would be 29. The protocol excludes adding them, because the result of the 14 is known.
 - **What remains.** The motorway part stands at seven of eight rules. The payer test needs at least five more unseen motorway families, from calls of 2027. The 15 stay closed until then and may count, if the protocol of that round says so before they are opened. The law of section 27 (97e10d70) stays as it is.
+- **Decision of 2026-12-28.** The motorway works will be shown as class C, labelled "Untested range" and acting on nothing (`docs/design/feature-classes.md`, section 14). The payer test above would move them to class A.

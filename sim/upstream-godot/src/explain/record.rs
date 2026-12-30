@@ -231,20 +231,70 @@ pub struct UseRecord {
     pub lost_m3: Vec<f64>,
 }
 
+/// Place, unit and sector of a draw.
+type DrawKey = (Place, usize, usize);
+
+/// Sums of the draws of a season. A claim mostly draws on the same sources in the same order as the day
+/// before, so the place of the sum is remembered by the position of the draw in the allocation.
+#[derive(Default)]
+struct DrawSums {
+    place: BTreeMap<DrawKey, usize>,
+    sums: Vec<(DrawKey, f64)>,
+    /// Place of the last sum by claim and number of the draw within it (the first [`Self::KEPT`]).
+    last: Vec<[usize; Self::KEPT]>,
+}
+
+impl DrawSums {
+    const KEPT: usize = 4;
+
+    fn add(&mut self, (claim, draw): (usize, usize), key: DrawKey, m3: f64) {
+        if self.last.len() <= claim {
+            self.last.resize(claim + 1, [usize::MAX; Self::KEPT]);
+        }
+        let last = self.last[claim].get_mut(draw);
+        if let Some(at) = last.as_deref()
+            && let Some((k, sum)) = self.sums.get_mut(*at)
+            && *k == key
+        {
+            *sum += m3;
+            return;
+        }
+        let at = *self.place.entry(key).or_insert_with(|| {
+            self.sums.push((key, 0.0));
+            self.sums.len() - 1
+        });
+        self.sums[at].1 += m3;
+        if let Some(l) = last {
+            *l = at;
+        }
+    }
+
+    /// The sums in the order of their keys.
+    fn sorted(self) -> impl Iterator<Item = (DrawKey, f64)> {
+        let sums = self.sums;
+        (self.place.into_values()).map(move |at| sums[at])
+    }
+}
+
 impl UseRecord {
     /// `own`: the sources of the small supplies ([`crate::water::WaterModel::own_sources`]).
     pub fn from_allocations(allocations: &[Allocation], units: usize, own: &[usize]) -> Self {
-        type Key = (usize, usize);
         /// Asked for and delivered, m3, and the missing water by reason and place.
         type Sums = (f64, f64, BTreeMap<(Why, Option<Place>), f64>);
-        let mut claims: BTreeMap<Key, Sums> = BTreeMap::new();
-        let mut draws: BTreeMap<(Place, usize, usize), f64> = BTreeMap::new();
+        // By unit and sector.
+        let sectors = Sector::ALL.len();
+        let mut claims: Vec<Option<Sums>> = Vec::new();
+        let mut draws = DrawSums::default();
         let mut used_up = vec![0.0; units];
         let mut lost = vec![0.0; units];
         for a in allocations {
-            for c in &a.claims {
+            for (at, c) in a.claims.iter().enumerate() {
                 let s = c.sector as usize;
-                let e = claims.entry((c.node, s)).or_default();
+                let key = c.node * sectors + s;
+                if claims.len() <= key {
+                    claims.resize_with(key + 1, || None);
+                }
+                let e = claims[key].get_or_insert_default();
                 e.0 += c.requested_m3d;
                 e.1 += c.delivered_m3d;
                 let part = c.shortage_m3d / c.reasons.len().max(1) as f64;
@@ -252,10 +302,10 @@ impl UseRecord {
                     *e.2.entry(cause_of(r, &a.source_kind, own)).or_default() += part;
                 }
                 let mut withdrawn = 0.0;
-                for (source, m3) in &c.withdrawals {
+                for (n, (source, m3)) in c.withdrawals.iter().enumerate() {
                     withdrawn += m3;
                     if let Some(k) = a.source_kind.get(*source) {
-                        *draws.entry((Place::of(*k), c.node, s)).or_default() += m3;
+                        draws.add((at, n), (Place::of(*k), c.node, s), *m3);
                     }
                 }
                 if let (Some(u), Some(l)) = (used_up.get_mut(c.node), lost.get_mut(c.node)) {
@@ -276,7 +326,9 @@ impl UseRecord {
         Self {
             claims: claims
                 .into_iter()
-                .map(|((unit, s), (requested_m3, delivered_m3, why))| {
+                .enumerate()
+                .filter_map(|(key, sums)| Some((key / sectors, key % sectors, sums?)))
+                .map(|(unit, s, (requested_m3, delivered_m3, why))| {
                     let mut reasons: Vec<_> =
                         why.into_iter().map(|((w, p), m3)| (w, p, m3)).collect();
                     reasons.sort_by(|a, b| b.2.total_cmp(&a.2));
@@ -290,7 +342,7 @@ impl UseRecord {
                 })
                 .collect(),
             draws: draws
-                .into_iter()
+                .sorted()
                 .filter(|(_, m3)| *m3 > 0.0)
                 .map(|((from, unit, s), m3)| Draw {
                     from,

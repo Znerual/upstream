@@ -2,14 +2,18 @@
 # has the folder avalanche/ (pipeline step `avalanche`).
 
 # `danger`: layers of snow and the danger level of the warning regions, for display. `release`: avalanches close transport links in place of the
-# snow rule; needs `danger`. Off, because the release law failed its test (docs/research/avalanche.md, sections 15 and 17).
-# `damage`: avalanches damage the works of a unit on days that fit its danger level and release terrain, in place of the rule of hazards.toml; needs `danger`.
-# `events`: avalanches by unit and day, for information only: they close and damage nothing; needs `danger`. On, because its law passed its test on
-# the register of South Tyrol under the amended protocol (docs/research/avalanche.md, sections 29 and 31). The law for closures failed by one alarm.
+# snow rule; needs `danger`. Off, because its laws failed their tests (docs/research/avalanche.md, sections 15, 17, 33, 36 and 38).
+# `level`: the danger level comes from the law in [level], in place of the one in [region]; needs `danger`. On since it passed its tests in Austria and Norway
+# (sections 37 and 38). The law in [region] still serves a save without the snowfall of its winter.
+# `damage`: avalanches can damage the works of a unit on the days of the law in [works], November to April, in place of the snowfall rule of hazards.toml;
+# needs `events`. On since it passed its test on Norwegian roads (sections 35 and 36).
+# `events`: avalanches by unit and day, for information only: they close and damage nothing by themselves; needs `danger`. On, because its law passed its test on
+# the register of South Tyrol under the amended protocol (docs/research/avalanche.md, sections 29 and 31).
 [switches]
 danger = true
+level = true
 release = false
-damage = false
+damage = true
 events = true
 
 # Law of the avalanches that a cadastre would record (docs/research/avalanche.md, section 30), frozen before its test. The file is the output of
@@ -19,6 +23,21 @@ law = "avalanche_events.json"
 min_unit_km2 = 2.0
 area_km2 = 20.0
 tree_area = 1.2
+
+# Days on which avalanches can damage works. The law is fitted to the avalanches that damaged Norwegian roads before July 2018 (NVDB, Statens vegvesen,
+# NLOD), the cadastre above and the register of South Tyrol (CREDITS.md). `limit`: as many days in Austria, November to April 1961/62 to 2022/23, as the
+# rule of 50 mm in three days from 1,200 m on; `quiet_days`: days without a second one in the unit.
+[works]
+law = "avalanche_works.json"
+limit = 0.004459
+quiet_days = 2
+
+# Danger level from boosted trees (docs/research/avalanche.md, section 37), fitted to the bulletins of Tyrol, South Tyrol (both CC BY 4.0) and Norway (NVE,
+# NLOD). `service`: whose practice the level follows. `centres`: centres of the warning regions, km (EPSG:3035).
+[level]
+law = "avalanche_level.json"
+service = "at"
+centres = "avalanche_centres.json"
 
 # Wind on crests against the wind of ERA5-Land at 10 m: exp(a + b h), h the height in km above the mean of the surroundings. Fitted on the 90 %
 # quantiles of the winter wind of mountain stations, checked at held-out stations (docs/research/avalanche.md, section 12).

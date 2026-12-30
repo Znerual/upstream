@@ -390,6 +390,11 @@ larger towns. Prior for `away_share`: 59 % of the employed in Styria work outsid
 municipality (Landesentwicklung Steiermark 2023), about half of the people are employed, a third of
 the day at work; the Altona check below.
 
+`Mixing::force` leaves out the origins without infected people and the places without a hazard, whose terms are exact zeros: on
+a day without cholera the first sum is not formed at all. The sums keep their order, so the bits are those of
+the plain loops (test `force_equals_the_plain_sums_bit_for_bit`). The pool of threads takes part only from 4 million pairs on;
+for the 1,216 units of Austria, waking it cost more than the sums.
+
 | Symbol | Value | Source and status |
 |---|---|---|
 | alpha, N50 | 0.25, 243 cells | Beta-Poisson fit of the Hornick et al. 1971 volunteer data with buffer (Haas, Rose and Gerba 1999), as listed in the QMRA Wiki (experiment 249) and used in a 2024 river QMRA (Discover Water, doi 10.1007/s43832-024-00059-z); partial (QMRA Wiki not re-read) |

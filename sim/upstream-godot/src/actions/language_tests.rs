@@ -87,6 +87,17 @@ pub(super) fn samples(cfg: &Config) -> Vec<Event> {
             year: 1973,
             price_index: 1.4,
             dependence: 0.31,
+            drawn: None,
+        },
+        Event::FoodPriceSpike {
+            year: 2031,
+            price_index: 1.16,
+            dependence: 0.31,
+            drawn: Some(upstream_game::food::card::Drawn {
+                episodes: 5,
+                years: 64,
+                not_seen: vec![2011, 2022],
+            }),
         },
         Event::UseRestrictions { saving: 0.07 },
         Event::CapitalLost {

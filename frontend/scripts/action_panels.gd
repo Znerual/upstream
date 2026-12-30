@@ -6,6 +6,7 @@ extends CanvasLayer
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const Tickets := preload("res://scripts/tickets.gd")
 const Audio := preload("res://scripts/audio.gd")
 const Native := preload("res://scripts/native.gd")
@@ -1291,12 +1292,13 @@ static func law_cost(q: Dictionary, controller, level_text: String) -> String:
 	return Style.units(text + " In force %d seasons after the next one, costs %s." % [q["delay_seasons"], controller.meur(q["money_meur"])])
 
 
-## Industry and power stations that take their own water: how much of it came, from where, and what the tested link to output
-## would say (it is a figure to read only, docs/modules/water-use.md, Works).
+## Industry and power stations that take their own water: how much of it came, from where, and how far it follows power generation
+## (used by the game) or output (a figure to read only, docs/modules/water-use.md, Works).
 func _fill_works(works: Array) -> void:
 	if works.is_empty():
 		return
 	_label(_window_body, "Industry and power stations with their own water", 15)
+	ClassMark.add(_window_body, "works_water")
 	for w in works:
 		var share: float = w["delivered_m3"] / w["requested_m3"]
 		var taken: float = maxf(w["river_m3"] + w["wells_m3"], 1.0)
@@ -1306,11 +1308,14 @@ func _fill_works(works: Array) -> void:
 		_cell(row, "%.1f %%  (%s of %s)" % [100.0 * share, _volume(w["delivered_m3"]), _volume(w["requested_m3"])], 280, GOOD if share > 0.99 else WARN)
 		_label(_window_body, "   %.0f %% from rivers, %.0f %% from their own wells" % [100.0 * w["river_m3"] / taken, 100.0 * w["wells_m3"] / taken], 11, DIM_TEXT, true)
 	_label(_window_body, "They pay no water tariff, and nearly all of the water returns to the river. The volumes follow the national record.", 11, DIM_TEXT, true)
-	if works.any(func(w): return w["link"] > 0.0 and absf(w["link"] - 1.0) >= 0.005):
-		var parts := PackedStringArray()
-		for w in works:
-			parts.append("%s %+.0f %%" % [w["name"], 100.0 * (w["link"] - 1.0)])
-		_label(_window_body, "If this water followed output and power generation, it would differ by: %s. The record does not bear this link out, so the game does not use it." % ", ".join(parts), 11, DIM_TEXT, true)
+	for w in works:
+		if w["link"] <= 0.0 or absf(w["link"] - 1.0) < 0.005:
+			continue
+		var change := "%+.0f %%" % (100.0 * (w["link"] - 1.0))
+		if w["linked"]:
+			_label(_window_body, "%s: the water follows the generation from coal, oil and gas, %s against the last year of the record." % [w["name"], change], 11, DIM_TEXT, true)
+		else:
+			_label(_window_body, "%s: if the water followed output, it would differ by %s. The record does not bear this link out, so the game does not use it." % [w["name"], change], 11, DIM_TEXT, true)
 
 
 func _fill_supply() -> void:

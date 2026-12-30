@@ -46,7 +46,7 @@ pub mod works;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::data::Config;
+use crate::data::{Config, PolicyDef, PolicyKind};
 use crate::economy::EconomyStep;
 use crate::mandatory::FloodDamage;
 use crate::rng;
@@ -57,7 +57,10 @@ use firms::{Conditions, FirmState, Firms};
 use passengers::Passengers;
 use passengers::Weather;
 use passengers::condition::Damage;
+use passengers::holders_only::{self, HoldersOnly};
 use passengers::rules::PassengerRules;
+use passengers::state_tickets::StateTickets;
+use passengers::tickets::{Step, Tickets};
 use prices::{Drivers, PriceState, Prices};
 use rules::{CountryRules, FirmNames, NameParts, Rules, TrendSource};
 use shock::{Baseline, CAUSES, Disturbance, INPUT, Loss, Outage, ShockState, WEEKS};
@@ -85,6 +88,8 @@ pub struct Economy2 {
     pub transport: Option<TransportRules>,
     /// Rules of the passenger travel (`passengers.toml`); read only with the couplings `transport` and `passengers`.
     pub passengers: Option<PassengerRules>,
+    /// The same rules for the tickets without the travel (`holders.enabled`); `None` with the coupling `passengers`.
+    pub holders: Option<PassengerRules>,
     /// `None` until a package with `economy/` is loaded, and always when the region or the run does not want the model.
     pub model: Option<Arc<Model>>,
 }
@@ -144,6 +149,35 @@ pub struct Model {
     pub transport: Option<Effect>,
     /// `None` without the coupling `passengers` and for a package without the folder `transport/passengers/`.
     pub passengers: Option<Passengers>,
+    /// The flat-rate tickets without the travel; `None` with the coupling `passengers`, without `holders.enabled`, and for a package without their
+    /// record.
+    pub holders: Option<HoldersOnly>,
+}
+
+/// The flat-rate tickets of a game, with or without the travel of persons.
+#[derive(Clone, Copy, Debug)]
+pub struct TicketModel<'a> {
+    pub rules: &'a PassengerRules,
+    pub tickets: &'a Tickets,
+    pub states: Option<&'a StateTickets>,
+}
+
+impl<'a> TicketModel<'a> {
+    /// The recorded prices behind a law on a ticket; `None` for any other law.
+    pub fn record(&self, def: &PolicyDef) -> Option<&'a [Step]> {
+        match def.kind {
+            PolicyKind::NationalTicket => Some(&self.tickets.record),
+            PolicyKind::StateTicket => {
+                let area = self
+                    .states?
+                    .areas
+                    .iter()
+                    .find(|a| Some(a.state) == def.state);
+                area.map(|a| a.record.as_slice())
+            }
+            _ => None,
+        }
+    }
 }
 
 fn one() -> f64 {
@@ -184,6 +218,9 @@ pub struct State {
     /// Own water of industry and of power stations if it followed output and generation, against the start ([`works`]).
     #[serde(default = "works_start")]
     pub works_shadow: works::Factors,
+    /// The cooling water follows the generation. Campaigns saved before the link existed keep `false`.
+    #[serde(default)]
+    works_cooling: bool,
     /// Place of the campaign in the spread of the water trends (standard normal).
     #[serde(default)]
     water_luck: f64,
@@ -207,6 +244,9 @@ pub struct State {
     /// Passenger travel (`passengers/mod.rs`); absent from the save without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passengers: Option<passengers::State>,
+    /// Holders of the tickets in a game without the travel; absent from the save without them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holders: Option<holders_only::State>,
     /// Factors contained in the GDP and the potential of the last season.
     applied_gdp: f64,
     applied_potential: f64,
@@ -261,6 +301,9 @@ pub struct Report {
     /// Passenger travel; absent without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passengers: Option<passengers::Report>,
+    /// Holders of the tickets in a game without the travel; absent without them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holders: Option<holders_only::Report>,
     /// Output of every cell against its trend, share (`state * products + product`).
     pub cells: Vec<f64>,
     /// Value added of every state, million EUR a year.
@@ -468,6 +511,7 @@ impl Economy2 {
                 renewal,
                 transport: None,
                 passengers: None,
+                holders: None,
                 model: None,
             }
         }))
@@ -481,10 +525,14 @@ impl Economy2 {
         Ok(self)
     }
 
-    /// Reads the rules of the passenger travel when the couplings `transport` and `passengers` are on (empty text = none).
+    /// Reads the rules of the passenger travel when the couplings `transport` and `passengers` are on, else those of the tickets alone (empty
+    /// text = none).
     pub fn with_passengers(mut self, common: &str) -> Result<Self, String> {
         if self.transport.is_some() && self.rules.couplings.passengers.get() && !common.is_empty() {
             self.passengers = Some(passengers::rules::parse(common)?);
+        } else if !common.is_empty() {
+            let rules = passengers::rules::parse(common)?;
+            self.holders = rules.holders.enabled.then_some(rules);
         }
         Ok(self)
     }
@@ -520,6 +568,10 @@ impl Economy2 {
             } else {
                 missing = Some(Missing::NoTransport);
             }
+        }
+        if let Some(rules) = &self.holders {
+            model.holders =
+                HoldersOnly::load(&links, rules).map_err(|e| format!("transport: {e}"))?;
         }
         self.model = Some(Arc::new(model));
         Ok(missing)
@@ -614,6 +666,7 @@ impl Model {
             network: chains::Cache::default(),
             transport: None,
             passengers: None,
+            holders: None,
             prices: tables
                 .prices
                 .clone()
@@ -681,6 +734,7 @@ impl Model {
             foreign: foreign::EventState::default(),
             transport: None,
             passengers: None,
+            holders: None,
             chains: chains::ChainState::default(),
             cycle: CycleState::default(),
             levels: [0.0; 5],
@@ -696,6 +750,7 @@ impl Model {
             jobs: vec![0.0; self.weight.len()],
             water_factor: 1.0,
             works_shadow: works_start(),
+            works_cooling: true,
             water_luck: (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos(),
             names_seed: firm_seed.rotate_left(7),
             electricity_factor: 1.0,
@@ -1234,6 +1289,13 @@ pub fn step(
         s.transport = None;
     }
     let travel = model.travel(cfg, st, &mut s, summary, lines.as_ref());
+    let holders = model.holders.as_ref().map(|m| {
+        let state = s.holders.get_or_insert_default();
+        holders_only::play(m, cfg, st, state)
+    });
+    if holders.is_none() {
+        s.holders = None;
+    }
     let mut lines = lines.unwrap_or_default();
     closed.transport = lines.carriage.take();
     let mut loss = if r.chains.enabled.get() {
@@ -1528,6 +1590,7 @@ pub fn step(
         losses: Losses::new(&loss, size),
         transport: lines.report,
         passengers: travel,
+        holders,
         cells,
         state_value_added: Vec::new(),
         state_jobs: Vec::new(),
@@ -1561,6 +1624,23 @@ pub fn step(
 }
 
 impl Model {
+    /// The flat-rate tickets of the game, whether or not it runs the travel of persons.
+    pub fn tickets(&self) -> Option<TicketModel<'_>> {
+        if let Some(m) = &self.holders {
+            return Some(TicketModel {
+                rules: &m.rules,
+                tickets: &m.tickets,
+                states: m.states.as_ref(),
+            });
+        }
+        let p = self.passengers.as_ref()?;
+        Some(TicketModel {
+            rules: &p.rules,
+            tickets: p.tickets.as_ref()?,
+            states: p.state_tickets.as_ref(),
+        })
+    }
+
     /// Passenger travel of the season, after the closures of the lines are known.
     fn travel(
         &self,
@@ -1789,16 +1869,23 @@ fn works_start() -> works::Factors {
     [1.0; 2]
 }
 
-/// Factors on the own water of industry and power stations: the link while its coupling is on, else 1.
+/// Whether the own water of industry and of power stations follows output and generation.
+pub fn works_linked(cfg: &Config, st: &CountryState) -> [bool; 2] {
+    let (Some(e), Some(s)) = (cfg.economy2.as_ref(), st.economy2.as_ref()) else {
+        return [false; 2];
+    };
+    let c = &e.rules.couplings;
+    [
+        s.active && c.works_water.get(),
+        s.active && c.works_cooling.get() && s.works_cooling,
+    ]
+}
+
+/// Factors on the own water of industry and power stations: each link while its coupling is on, else 1.
 pub fn works_factors(cfg: &Config, st: &CountryState) -> works::Factors {
-    let on = cfg
-        .economy2
-        .as_ref()
-        .is_some_and(|e| e.rules.couplings.works_water.get());
-    match st.economy2.as_ref() {
-        Some(s) if on && s.active => s.works_shadow,
-        _ => works_start(),
-    }
+    let on = works_linked(cfg, st);
+    let shadow = (st.economy2.as_ref()).map_or(works_start(), |s| s.works_shadow);
+    std::array::from_fn(|k| if on[k] { shadow[k] } else { 1.0 })
 }
 
 /// The multipliers of the water demand with the industrial output of the model; unchanged without it.

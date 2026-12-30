@@ -29,6 +29,7 @@ mod energy_api;
 pub mod explain;
 mod explain_api;
 pub mod export;
+pub mod feature_classes;
 pub mod flood_cache;
 pub mod floodplain_views;
 mod food_api;

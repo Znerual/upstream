@@ -62,6 +62,7 @@ pub(crate) fn item_link(cfg: &upstream_game::Config, item: &news::Item) -> Strin
         "epidemic" => "disease".into(),
         "prices" => "prices".into(),
         "election_won" | "election_lost" => "approval".into(),
+        "election_held" => "window:politics".into(),
         "failure" => news::cell(cfg, item).map_or(String::new(), |c| format!("loss:{c}")),
         // The cycle comes from abroad: no loss of the season explains it.
         "crisis" | "crisis_end" => "economy:overview".into(),

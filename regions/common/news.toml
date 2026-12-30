@@ -300,6 +300,26 @@ headline = "Voters want a change"
 deck = "Mean approval before the vote was {size} %"
 story = "The government loses the election. Others now decide on laws and money."
 
+# Real parties (docs/modules/politics-voters.md, section 21): the party that forms the next government; no person is named.
+[[kind]]
+id = "election_held"
+label = "Election"
+tone = 0.0
+weight = 3
+threshold = 0.0
+full = 40.0
+pause = 0
+
+[[kind.text]]
+headline = "Election: {name} is to form the government"
+deck = "The party has {size} % of the votes"
+story = "The economy, the wear of office and much that nobody can name decided the vote. Water policy counted for little."
+
+[[kind.text]]
+headline = "The country has voted: {name} leads the next government"
+deck = "{size} % of the votes went to the party"
+story = "Talks on partners and offices begin. Who runs the water administration depends on them."
+
 [[kind]]
 id = "law"
 label = "Law"
@@ -413,7 +433,7 @@ repeat = 4
 [[kind.text]]
 headline = "Food becomes expensive"
 deck = "Import prices are {size} % above normal"
-story = "Poor harvests or crises in the exporting countries raise the price of imported food."
+story = "Imported food costs clearly more than in the years around it."
 
 [[kind.text]]
 headline = "Bread and oil cost more"

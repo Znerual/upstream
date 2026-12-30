@@ -48,7 +48,6 @@
 //!   [`LocalKnowledge`] is the minimal implementation; implement the trait for the views
 //!   crate's state and pass it to [`Campaign::set_knowledge`].
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -80,7 +79,7 @@ use upstream_sim::{
         stations::Location,
     },
     quality::supply::{NodeSeason, PublicHealth},
-    water_use::allocate::{Allocation, Law},
+    water_use::allocate::Law,
 };
 
 use crate::calendar::Season;
@@ -1151,6 +1150,7 @@ impl Campaign {
                 }
             },
         };
+        cfg.offer_tickets();
         // The share market runs only on the economic model.
         if let Some(m) = cfg.market.as_mut() {
             m.attach(cfg.economy2.as_ref());
@@ -1338,7 +1338,6 @@ impl Campaign {
             crate::avalanche_game::load(package_dir, regions_dir, region, &game, seed)?;
         (game.avalanches, game.avalanche_release) = (avalanches.danger, avalanches.release);
         game.avalanche_events = avalanches.events;
-        game.avalanche_damage = avalanches.damage;
         game.avalanche_facts = avalanches.facts;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
@@ -1507,24 +1506,6 @@ impl Campaign {
         rows.iter()
             .enumerate()
             .filter(|(u, _)| self.owners.is_own(*u))
-    }
-
-    /// The daily allocations of a season with only the claims of the player's nodes (one node
-    /// per unit); the input of the national figures. Unchanged without foreign units.
-    fn own_allocations<'a>(&self, allocations: &'a [Allocation]) -> Cow<'a, [Allocation]> {
-        if !self.owners.has_foreign() {
-            return Cow::Borrowed(allocations);
-        }
-        Cow::Owned(
-            allocations
-                .iter()
-                .map(|a| {
-                    let mut a = a.clone();
-                    a.claims.retain(|c| self.owners.is_own(c.node));
-                    a
-                })
-                .collect(),
-        )
     }
 
     // ----- infrastructure ----------------------------------------------------------------
@@ -2472,6 +2453,11 @@ impl Campaign {
         };
         let now = policy::stance_points(def, ps.level, ps.choice.as_deref());
         let next = policy::stance_points(def, level, choice);
+        let (now, next) = if def.approval {
+            (now, next)
+        } else {
+            Default::default()
+        };
         let mut groups: Vec<String> = now.iter().chain(&next).map(|s| s.0.clone()).collect();
         groups.dedup();
         let mut out: Vec<(String, f64)> = Vec::new();
@@ -3103,14 +3089,9 @@ impl Campaign {
                 ));
         }
         // The sectors (national supply) count the player's units, the per-unit lines every unit.
-        let mut supply = SupplyReport::from_allocations(&report.allocations, &self.model);
-        if self.owners.has_foreign() && !self.trial {
-            supply.sectors = SupplyReport::from_allocations(
-                &self.own_allocations(&report.allocations),
-                &self.model,
-            )
-            .sectors;
-        }
+        let supply = SupplyReport::with_own(&report.allocations, &self.model, |node| {
+            self.trial || self.owners.is_own(node)
+        });
         let nodes = game.basin_mut().season_report();
         self.scape.nodes.clone_from(&nodes);
         if let Some(l) = game.landscape.as_mut() {
@@ -3409,13 +3390,13 @@ impl Campaign {
     ) -> (SeasonSummary, f64) {
         // National figures: only the player's units (foreign units are simulated, not governed).
         let mut b = SummaryBuilder::new();
-        let own = self.own_allocations(&report.allocations);
         // Water by unit for the losses of the economic model.
         if upstream_game::economy2::model(&self.cfg).is_some() {
             b.keep_units();
         }
-        for a in own.iter() {
-            b.add_allocation(a, &self.roles, 1.0);
+        for a in &report.allocations {
+            let own = a.claims.iter().filter(|c| self.owners.is_own(c.node));
+            b.add_claims(own, &self.roles, 1.0);
         }
         let people: f64 = self.own_rows(rows).map(|(_, r)| r.population).sum();
         let connected: f64 = self
@@ -4321,13 +4302,41 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
             year,
             price_index,
             dependence,
+            drawn: None,
         } => (
             "economy",
             format!(
-                "World food prices of {year} are {:.0} % above their trend (droughts or crises in the exporting countries); {:.0} % of the water in the country's food comes from abroad.",
+                "The import prices of food in {year} are {:.0} % above their trend; {:.0} % of the water in the country's food comes from abroad.",
                 100.0 * (price_index - 1.0),
                 100.0 * dependence
             ),
+        ),
+        Event::FoodPriceSpike {
+            year,
+            price_index,
+            dependence,
+            drawn: Some(d),
+        } => (
+            "economy",
+            if d.not_seen.is_empty() {
+                format!(
+                    "World market: the import prices of food in {year} are {:.0} % above their trend. Scenario event, untested range: drawn with the frequency of the record ({} episodes in {} years), not caused by anything in the game. {:.0} % of the water in the country's food comes from abroad.",
+                    100.0 * (price_index - 1.0),
+                    d.episodes,
+                    d.years,
+                    100.0 * dependence
+                )
+            } else {
+                let not_seen: Vec<String> = d.not_seen.iter().map(i32::to_string).collect();
+                format!(
+                    "World market: the import prices of food in {year} are {:.0} % above their trend. Scenario event, untested range: drawn with the frequency of the record ({} episodes in {} years; the measure misses the world crises of {}), not caused by anything in the game. {:.0} % of the water in the country's food comes from abroad.",
+                    100.0 * (price_index - 1.0),
+                    d.episodes,
+                    d.years,
+                    not_seen.join(", "),
+                    100.0 * dependence
+                )
+            },
         ),
         Event::UseRestrictions { saving } => (
             "economy",

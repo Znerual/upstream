@@ -895,6 +895,17 @@ fn main() {
                 v.join(", ")
             );
         }
+        if let Some((_, e)) = c.elections() {
+            println!("    votes: soc chr nat eco lib com other new");
+            for h in e.held.iter().filter(|h| h.area == 0) {
+                let v: Vec<String> = h
+                    .result
+                    .iter()
+                    .map(|x| format!("{:.1}", 100.0 * x))
+                    .collect();
+                println!("    votes {}: {}", h.at.div_euclid(4), v.join(" "));
+            }
+        }
         let p = &c.state().politics;
         if p.enabled {
             let mut seasons = std::collections::BTreeMap::new();

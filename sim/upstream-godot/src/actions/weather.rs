@@ -36,7 +36,12 @@ impl Campaign {
             .water_weather
             .as_ref()
             .map_or(NORMAL_YEARS, |r| (r.normal_first_year, r.normal_last_year));
-        let n = Arc::new(WeatherNormals::new(p, record_days, &weights, first, last));
+        let n = WeatherNormals::new(p, record_days, &weights, first, last).with_home(
+            p,
+            |u| self.owners.is_own(u),
+            (first, last),
+        );
+        let n = Arc::new(n);
         self.weather_normals = Some(n.clone());
         n
     }
@@ -70,6 +75,13 @@ impl Campaign {
         energy.cdd_normal_year = normals.cdd_year;
         if let Some(tables) = &self.cfg.energy {
             energy.heat_pump_gwh = self.state.energy.heat_pump_gwh(tables, report.year);
+            let home = normals.home();
+            let at_home = home.season(p, from, from + report.days);
+            energy.cdd_season = at_home.cdd_sum;
+            energy.cdd_home_anomaly = at_home.cdd;
+            let record = |y| home.record_cdd(p, y);
+            energy.cooling_climate =
+                (self.state.energy).cooling_climate(tables, report.year, record);
         }
     }
 

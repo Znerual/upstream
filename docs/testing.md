@@ -33,6 +33,18 @@ scripts/gate.sh stop     # ends the run of this worktree with everything it star
 Never use `pkill` or `killall` with the name of a script or program (`gate.sh`, `check.sh`, `cargo`, `godot`, `save_check`): it ends the
 runs of the other worktrees too. A stage that somebody ended this way says "ended by a signal from outside" and counts as failed.
 
+## Features without a test on unseen data
+
+`regions/common/feature_classes.toml` lists every feature that the game shows from a record (class B) or draws from an untested range (class C;
+`docs/design/feature-classes.md`). Three checks hold it:
+
+- `feature_classes.rs` (Rust, default run): a feature of class C that acts has at least five cases, else it is shown only; every feature has its mark
+  in the views it names, or names the branch that brings it; no script marks a feature that the table does not name; page and validation entry exist.
+- `class_mark_checks.gd` (step `class_marks` of `frontend/check.sh`, both tiers): word, tooltip with range and number of cases, and note of every feature, in English and German.
+- `validation_index.py --check`: an entry of class C has its sections and does not call itself passed, validated or verified.
+
+A feature that acts without a test and has no row in the table is found by none of them: that is a matter of review.
+
 ## The slow tier
 
 A test belongs to the slow tier when it takes more than about 4 s alone and guards a part that few changes touch. It is marked
@@ -304,6 +316,54 @@ first time, and 2 s the second time, with equal files; the six of Austria are 12
 
 The run to 2032 has the same shares. In a scripted run (`steady`, seed 1) the strategy of `modes_run`, which asks for quotes and outlooks, takes 17.5 %
 and the daily step 53 %. Saving takes 0.2 s and loading a save 2 s, once in a campaign of the gate.
+
+### Faster hydrology with the same bits (2026-12-28)
+
+`hydrology_bench` (an example of `upstream-godot`) saves a passive campaign once and plays its next seasons from the file, so that two versions
+are compared without the flood record; it prints the times and a checksum of the daily outflow of every unit and of the saved state. The table
+is for Austria, seasons after 1960 and after 2029, four seasons, least of five alternating runs, load 11 to 14, processors as given:
+
+| Processors | Before, wall | After, wall | Gain | Before, all threads | After, all threads |
+|---|---|---|---|---|---|
+| 1 | 7.45 and 7.58 s | 5.14 and 5.21 s | 31 % | 7.44 and 7.56 s | 5.12 and 5.17 s |
+| 2 | 6.70 and 6.65 s | 4.41 and 4.66 s | 34 and 30 % | 8.12 and 8.22 s | 5.33 and 5.60 s |
+| 3 | 5.99 and 6.42 s | 3.66 and 4.18 s | 39 and 35 % | 8.12 and 8.25 s | 5.18 and 5.52 s |
+| 6 | 5.92 and 5.90 s | 3.30 and 3.58 s | 44 and 39 % | 8.77 and 8.66 s | 5.34 and 5.57 s |
+
+A reference to 2100 (603 seasons, one thread, seed 1, both versions side by side on the same machine at the same time, played once): passive from
+1,589 to 1,013 s (36 % less), `steady` from 1,847 to 1,169 s (37 %). All 18 references have the files of main, clock readings apart.
+
+Shares of `Campaign::advance` on the main thread (processor time, passive campaign after 2029, 12 seasons; a line contains the lines it calls):
+
+| Part | Before | After |
+|---|---|---|
+| `Game::step_day`, the day with the landscape and the records | 76.6 % | 79.2 % |
+| `Basin::step_weather`, the day of the basin | 56.1 % | 62.8 % |
+| rain hours (`SubdailyLayer::begin_day`) | 9.2 % | 4.9 % |
+| land phase | 7.7 % | 7.8 % |
+| allocation of the water | 8.7 % | 8.0 % |
+| routing of the daily network and of the quick flow (Muskingum-Cunge) | 11.0 % | 10.3 % |
+| landscape before and after the day | 8.3 % | 12.3 % |
+| sums of the allocations at the end of a season (`SeasonWater`, `SupplyReport`) | 7.3 % | 1.5 % |
+| groundwater | 0.7 % | 1.2 % |
+
+By wall time the mobility sums of the cholera model took another 17.7 % before, in which the main thread waited for the pool of threads. What is left is
+flat: at the end of a season the avalanches take 11 % of the wall time and the weather generator 9 %, both on the pool, and no function of the
+day takes more than 6 % by itself.
+
+- **What was done** (one commit each on `game/hydrology-speed-1`, with its gain): exact zeros left out of the mobility sums, reaches routed four at a
+  time, sums over the claims without copies, rain hours and withdrawals without allocations, terms of the evapotranspiration and of the
+  land-cover classes computed once, weather shared with the natural reference, only the table entries that the generator reads.
+- **Tried and dropped:** AVX2 for the inner loops of the routing and of the generator, chosen at run time (wall 0.4 %, all threads 2.9 %; it
+  needs `unsafe`); eight reaches at a time instead of four; a new solver for the groundwater, which has nothing left to gain.
+- **Left to the owner:** the whole program built for processors with AVX2 (`-C target-cpu=x86-64-v3`) gave the same checksum in 4 and 12 seasons
+  and took 7 % less wall time and 7 % less time of all threads (least of 6 runs), but it does not start on processors from before
+  about 2013. With the exponential and logarithm of the avalanche model and fused multiply-add in the hydrology as well, the bits change and nothing
+  more was gained (main thread 2.75 against 2.66 s in 4 seasons): the daily outflows of 12 seasons differ by 2e-11 in the
+  median and by at most 4e-4, relative. Not recommended.
+- **The GPU** computes only the ensembles of the previews in a game. Seasons, flood records and references run on the processor on every
+  machine, because the kernels use 32-bit numbers and change the results ([gpu.md](modules/gpu.md)); `upstream-cli` uses it only for the fit of the
+  weather generator and the hourly glacier balance, when asked. GPU times were not measured (no driver on that day).
 
 ### Reuse inside a campaign: examined, not built
 

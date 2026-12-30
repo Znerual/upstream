@@ -146,14 +146,12 @@ pub fn hold(
         }
     }
     let won = entries[0].clone();
-    let name = if won.sitting {
-        // The one in office goes on.
-        sitting.and_then(|x| x.name.clone())
-    } else {
-        winner(&record)
-            .filter(|w| w.camp == won.camp)
-            .map(|w| w.name.clone())
-    };
+    // Only a term that the record has carries a name: neither a term that the game invents nor one after the end of the record is given to
+    // a real person (section 14).
+    let name = winner(&record)
+        .filter(|w| w.camp == won.camp)
+        .map(|w| w.name.clone())
+        .filter(|w| !won.sitting || sitting.is_some_and(|x| x.name.as_ref() == Some(w)));
     s.sitting = Some(Sitting {
         name: name.clone(),
         camp: won.camp,

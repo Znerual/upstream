@@ -350,6 +350,95 @@ pub struct ReturnFlow {
     pub m3d: f64,
 }
 
+/// Withdrawals of a claim, (source index, m3/day) in the order they were made. Most claims draw on one
+/// or two sources; these are held in place, since a season keeps some 500,000 of the lists.
+#[derive(Clone)]
+pub enum Draws {
+    Few(usize, [(usize, f64); 2]),
+    Many(Vec<(usize, f64)>),
+}
+
+impl Draws {
+    pub fn push(&mut self, draw: (usize, f64)) {
+        match self {
+            Self::Few(n, held) if *n < held.len() => {
+                held[*n] = draw;
+                *n += 1;
+            }
+            Self::Few(_, held) => {
+                let mut all = held.to_vec();
+                all.push(draw);
+                *self = Self::Many(all);
+            }
+            Self::Many(all) => all.push(draw),
+        }
+    }
+}
+
+impl Default for Draws {
+    fn default() -> Self {
+        Self::Few(0, [(0, 0.0); 2])
+    }
+}
+
+impl std::ops::Deref for Draws {
+    type Target = [(usize, f64)];
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Few(n, held) => &held[..*n],
+            Self::Many(all) => all,
+        }
+    }
+}
+
+impl std::ops::DerefMut for Draws {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        match self {
+            Self::Few(n, held) => &mut held[..*n],
+            Self::Many(all) => all,
+        }
+    }
+}
+
+impl From<Vec<(usize, f64)>> for Draws {
+    fn from(all: Vec<(usize, f64)>) -> Self {
+        let mut out = Self::default();
+        all.into_iter().for_each(|d| out.push(d));
+        out
+    }
+}
+
+impl PartialEq for Draws {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl std::fmt::Debug for Draws {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
+    }
+}
+
+impl<'a> IntoIterator for &'a Draws {
+    type Item = &'a (usize, f64);
+    type IntoIter = std::slice::Iter<'a, (usize, f64)>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a mut Draws {
+    type Item = &'a mut (usize, f64);
+    type IntoIter = std::slice::IterMut<'a, (usize, f64)>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
+    }
+}
+
 /// Result for one claim (one demand of one node).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClaimResult {
@@ -361,7 +450,7 @@ pub struct ClaimResult {
     pub delivered_m3d: f64,
     pub shortage_m3d: f64,
     /// Withdrawal per source (source index, m3/day), including treatment and network losses.
-    pub withdrawals: Vec<(usize, f64)>,
+    pub withdrawals: Draws,
     /// Why the shortage occurred; empty when there is none.
     pub reasons: Vec<ShortageReason>,
 }
@@ -552,7 +641,7 @@ struct Claim {
     gross: f64,
     public: bool,
     permit_cut: Option<f64>,
-    withdrawals: Vec<(usize, f64)>,
+    withdrawals: Draws,
     /// Index of the claim's first link in the flat per-claim link flags (`outranked`).
     link_at: usize,
 }
@@ -639,22 +728,20 @@ pub(super) fn allocate_inner(
         n.refresh(&mut src_left);
     }
     let usable0 = src_left.clone();
-    let mut link_left: Vec<Vec<f64>> = nodes
-        .iter()
-        .map(|n| {
-            n.links
-                .iter()
-                .map(|l| {
-                    assert!(
-                        l.source < sources.len(),
-                        "link to missing source {}",
-                        l.source
-                    );
-                    l.max_m3d.max(0.0)
-                })
-                .collect()
-        })
-        .collect();
+    // Water left of every link, node by node, and the place of every node's first link.
+    let mut link_left: Vec<f64> = Vec::new();
+    let mut link_at = Vec::with_capacity(nodes.len());
+    for n in nodes {
+        link_at.push(link_left.len());
+        link_left.extend(n.links.iter().map(|l| {
+            assert!(
+                l.source < sources.len(),
+                "link to missing source {}",
+                l.source
+            );
+            l.max_m3d.max(0.0)
+        }));
+    }
     let mut treat_left: Vec<f64> = nodes
         .iter()
         .map(|n| n.treatment_capacity_m3d.max(0.0))
@@ -693,7 +780,7 @@ pub(super) fn allocate_inner(
                 },
                 public: d.public,
                 permit_cut,
-                withdrawals: Vec::new(),
+                withdrawals: Draws::default(),
                 link_at: outranked.len(),
             });
             outranked.resize(outranked.len() + n.links.len(), false);
@@ -724,6 +811,7 @@ pub(super) fn allocate_inner(
             &mut claims,
             nodes,
             &mut src_left,
+            &link_at,
             &mut link_left,
             &mut treat_left,
             &mut net,
@@ -758,7 +846,7 @@ pub(super) fn allocate_inner(
                 &usable0,
                 &env,
                 sources,
-                &link_left,
+                &link_left[link_at[c.node]..],
                 &treat_left,
             )
         } else {
@@ -886,24 +974,21 @@ impl Route<'_> {
 /// water or no usable link left stays inactive: the capacities only shrink) and the buffers are
 /// reused between rounds. With the river-aware sweep a draw changes the limit of every source on
 /// its river, so `src_left` of a river source is computed where it is read (a network of a thousand
-/// reaches has thousands of draws a day).
+/// reaches has thousands of draws a day). `link_left` holds the links node by node, those of a node
+/// from `link_at`.
+#[allow(clippy::too_many_arguments)]
 fn fill_group(
     group: &[usize],
     claims: &mut [Claim],
     nodes: &[Node],
     src_left: &mut [f64],
-    link_left: &mut [Vec<f64>],
+    link_at: &[usize],
+    link_left: &mut [f64],
     treat_left: &mut [f64],
     net: &mut Option<CallState>,
 ) {
-    // Flat index of every node's first link, for the per-link sums of a round.
-    let mut link_at = Vec::with_capacity(nodes.len() + 1);
-    link_at.push(0);
-    for l in link_left.iter() {
-        link_at.push(link_at.last().copied().unwrap_or(0) + l.len());
-    }
     let mut src_ask = vec![0.0; src_left.len()];
-    let mut link_ask = vec![0.0; link_at[nodes.len()]];
+    let mut link_ask = vec![0.0; link_left.len()];
     let mut treat_ask = vec![0.0; treat_left.len()];
     // One ask of a round: claim, link, source-side volume and the source's, link's and
     // treatment's water left at the start of the round.
@@ -936,7 +1021,7 @@ fn fill_group(
                     n.refresh_source(s, src_left);
                 }
                 node.may_use(li, c.sector, c.public)
-                    && link_left[c.node][li] > EPS
+                    && link_left[link_at[c.node] + li] > EPS
                     && src_left[s] > EPS
             }) else {
                 return !compact;
@@ -948,7 +1033,7 @@ fn fill_group(
                 link: li,
                 want,
                 src0: src_left[s],
-                link0: link_left[c.node][li],
+                link0: link_left[link_at[c.node] + li],
                 treat0: treat_left[c.node],
             });
             src_ask[s] += want;
@@ -978,7 +1063,9 @@ fn fill_group(
             if let Some(n) = net.as_ref() {
                 n.refresh_source(s, src_left);
             }
-            let take = (a.want * f).min(src_left[s]).min(link_left[node_i][li]);
+            let take = (a.want * f)
+                .min(src_left[s])
+                .min(link_left[link_at[node_i] + li]);
             let take = if public {
                 take.min(treat_left[node_i])
             } else {
@@ -988,7 +1075,7 @@ fn fill_group(
             if let Some(n) = net.as_mut() {
                 n.draw(s, take);
             }
-            link_left[node_i][li] -= take;
+            link_left[link_at[node_i] + li] -= take;
             if public {
                 treat_left[node_i] -= take;
             }
@@ -1010,6 +1097,7 @@ fn fill_group(
     }
 }
 
+/// Reasons of a claim's shortage; `link_left` starts at the first link of its node.
 #[allow(clippy::too_many_arguments)]
 fn explain_claim(
     c: &Claim,
@@ -1019,7 +1107,7 @@ fn explain_claim(
     usable0: &[f64],
     env: &[f64],
     sources: &[Source],
-    link_left: &[Vec<f64>],
+    link_left: &[f64],
     treat_left: &[f64],
 ) -> Vec<ShortageReason> {
     let mut r = Vec::new();
@@ -1042,7 +1130,7 @@ fn explain_claim(
             continue;
         }
         let s = l.source;
-        let reason = if link_left[c.node][li] <= EPS {
+        let reason = if link_left[li] <= EPS {
             ShortageReason::LinkCapacity { source: s }
         } else if src_left[s] <= EPS {
             let src = &sources[s];
