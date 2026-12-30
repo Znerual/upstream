@@ -4286,13 +4286,41 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
             year,
             price_index,
             dependence,
+            drawn: None,
         } => (
             "economy",
             format!(
-                "World food prices of {year} are {:.0} % above their trend (droughts or crises in the exporting countries); {:.0} % of the water in the country's food comes from abroad.",
+                "The import prices of food in {year} are {:.0} % above their trend; {:.0} % of the water in the country's food comes from abroad.",
                 100.0 * (price_index - 1.0),
                 100.0 * dependence
             ),
+        ),
+        Event::FoodPriceSpike {
+            year,
+            price_index,
+            dependence,
+            drawn: Some(d),
+        } => (
+            "economy",
+            if d.not_seen.is_empty() {
+                format!(
+                    "World market: the import prices of food in {year} are {:.0} % above their trend. Scenario event, untested range: drawn with the frequency of the record ({} episodes in {} years), not caused by anything in the game. {:.0} % of the water in the country's food comes from abroad.",
+                    100.0 * (price_index - 1.0),
+                    d.episodes,
+                    d.years,
+                    100.0 * dependence
+                )
+            } else {
+                let not_seen: Vec<String> = d.not_seen.iter().map(i32::to_string).collect();
+                format!(
+                    "World market: the import prices of food in {year} are {:.0} % above their trend. Scenario event, untested range: drawn with the frequency of the record ({} episodes in {} years; the measure misses the world crises of {}), not caused by anything in the game. {:.0} % of the water in the country's food comes from abroad.",
+                    100.0 * (price_index - 1.0),
+                    d.episodes,
+                    d.years,
+                    not_seen.join(", "),
+                    100.0 * dependence
+                )
+            },
         ),
         Event::UseRestrictions { saving } => (
             "economy",

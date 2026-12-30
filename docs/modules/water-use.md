@@ -325,9 +325,16 @@ The works are a system of their own and not claims of the town allocation. So ta
 **Shortage** acts through the coupling that exists: the closures of the economic model and the shortage of the groups industry and energy take
 `1 - (1 - public)(1 - own)`; a plant stands still without the water of the town or without its own. Without a shortage of the works nothing changes.
 
-**The link to output** (water by product times output to the power 0.45, trend -1.08 % a year; cooling by thermal generation) failed its test
-on held-out years: a constant forecasts the national volume better, the sign of 2020 is wrong, and cooling misses 1999 to 2002. It is computed as
-a shadow (`economy2/works.rs`) and shown in the supply window; `couplings.works_water` of `economy2.toml` switches it on.
+**Cooling water follows the generation** (`economy2/works.rs`, `couplings.works_cooling`, on since the second round): the volume of a station is that of the last
+year of the record times `(steam generation of the last four seasons / that of the last year of the record)^0.36`, a MWh from gas counted as 0.44 of one from coal.
+The exponent was fitted on the yearly changes of nine countries and tested once on seven others (0.59, standard error 0.12; five years ahead the error is 0.36 against 0.46 of a constant;
+`docs/research/water-demand-round-2.md`). The yearly level of Austria before 2003 is not explained by it. Campaigns saved before keep the volume of the record.
+
+**The water of industry does not follow output.** The link (water by product times output to the power 0.45, trend -1.08 % a year) failed twice: on Austria's own years, and in the
+second round on nine unseen countries, where the slope is 0.06 (standard error 0.11). It is computed as a shadow and shown in the supply window; `couplings.works_water` switches it on.
+
+**A shortage of cooling water does not lower the generation in the electricity mix.** Checked and not built: the stations get at least 99.7 % of their water in every season until
+2100, no river at a station reaches the usual permit limit of 28 °C, and no Austrian record of curtailments was found (section 2.4 of the note).
 
 **Switch.** `[works] enabled` of `water_use.toml`. Packages without the table (the Ybbs) and campaigns saved before have no works and play as before.
 
@@ -379,8 +386,8 @@ and that every shortage has a reason.
 2. Daily versus seasonal granularity of permits (m3/day cap or season volume with carry-over).
 3. Water markets and tariffs (demand response to price) belong to the society module. The per-capita household
    demand of the game answers tariff and building code, the season's temperature and the use restrictions after
-   shortages (section above); livestock and the own water of industry and power stations follow their tables. For the latter a link to output
-   was tested and failed (section Works).
+   shortages (section above); livestock and the own water of industry follow their tables, the cooling water of power stations
+   the generation (section Works).
 4. Desalination and reuse are plain sources; their cost, energy and stranded-asset risk are not modelled.
 5. Reservoir operating rules (module 3) decide `available_m3d` and `reserved_m3d` of reservoirs.
 6. Crop model: dual coefficient and root-zone storage are implemented (below). Not modelled: rice

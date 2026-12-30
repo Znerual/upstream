@@ -1,8 +1,8 @@
 # World food price spikes
 
-Status (2026-12-28): decided 2026-12-28 by the coordinator on the owner's mandate: option (a), section 8, not built yet. Record: `docs/research/food-spikes-heat-pumps.md`,
-`docs/modules/food-trade.md`. A second round on a driver runs in another branch. This design does not use or foretell its result; section 6 says what
-changes in either case. Classes A, B and C: `feature-classes.md`.
+Status (2026-12-29): decided 2026-12-28 by the coordinator on the owner's mandate: option (a), section 8; built as `food/card.rs` (`docs/modules/food-trade.md`). The sections below describe the state before it.
+The second round found no driver inside the game world to test (`docs/research/water-demand-round-2.md`, section 2.2). Record: `docs/research/food-spikes-heat-pumps.md`,
+`docs/modules/food-trade.md`. Classes A, B and C: `feature-classes.md`.
 
 ## 1. What the game does today
 

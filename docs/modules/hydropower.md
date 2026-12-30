@@ -140,8 +140,12 @@ consumption, wind and solar, biomass and waste, the fossil generation by fuel an
   sales, tested five years ahead from 2009, 2014 and 2019 (errors of the stock -13, +8, -15 %;
   `docs/research/food-spikes-heat-pumps.md`), times 5 MWh each (estimate): 1.5 TWh in 2030, 4.9 TWh from 2050. It moves the season's
   consumption by its amount times `dHDD / HDD_n` and does not raise the total, whose growth (`demand_growth`) holds it already.
-  Campaigns saved before keep the old response (`EnergyState::heat_pumps`). The hourly balance keeps its load shape. Air conditioning
-  has no usable record and stays with `cooling_share`.
+  Campaigns saved before keep the old response (`EnergyState::heat_pumps`). The hourly balance keeps its load shape.
+  Cooling takes `D / 365.25 (0.00998 + 0.0000271 C) dCDD` instead of `cooling_share` (`[weather.cooling_growth]`, since 2026-12-28), with `C` the mean yearly
+  cooling degree days of the last ten years (at most 529), both `C` and `dCDD` over the units of the country alone (the old response weights the units abroad too): in a warmer country more people own devices. Today that is the old response (`C` = 51), at `C` = 200 it is
+  1.4 times as large. Fitted on the monthly consumption of 20 countries to 2020, tested once on 2021 to 2026 and on Austria's daily load
+  (`docs/research/water-demand-round-2.md`, part C); the unseen responses are 1.36 times the law in the mean, so the law is rather low. The rule acts on the anomaly
+  of a season only. Campaigns saved before keep `cooling_share` (`EnergyState::cooling_growth`).
 
 Climate: the country's path `bau` (PRIMAP-hist) holds the baseline power sector, so the emissions the climate layer gets
 are `bau + (P - P_b) - e(c) (bau - P_b)` over the last four seasons (`EnergyEmissions::multiplier`). This replaces the

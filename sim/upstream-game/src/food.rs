@@ -42,10 +42,10 @@
 //! # Prices and the society
 //!
 //! The import price index of a record year is the import unit value of the food groups against
-//! its centred five-year mean (it shows the world price spikes of 1973-74, 2008, 2011, 2022).
-//! After the record a year is a spike with the record's frequency of years above
-//! `1 + spike_threshold` and its mean size (droughts in the exporting regions), half of it the
-//! year after; bad relations with the neighbours add up to `relation_premium`.
+//! its centred five-year mean. It compares a year with its neighbours, so a world crisis with high prices over several
+//! years may not show (`crises_not_seen` of the region).
+//! After the record a year is a spike by a draw without a cause in the game: a feature of class C ([`card`],
+//! `docs/design/food-price-spikes.md`), half of the spike comes again the year after; bad relations with the neighbours add up to `relation_premium`.
 //!
 //! The domestic price answers the simulated harvest: with the national yield anomaly `A` (the
 //! group anomalies weighted by trend production and export unit value) the farm-gate price of the
@@ -63,6 +63,8 @@
 //! drive the households and the farmers (`groups.toml`, drivers `food_price` and `farm_income`).
 
 use std::collections::BTreeMap;
+
+pub mod card;
 
 use serde::Deserialize;
 
@@ -97,6 +99,12 @@ pub struct TradeParams {
 pub struct PriceParams {
     /// Index above `1 + spike_threshold` makes a record year a spike.
     pub spike_threshold: f64,
+    /// Spikes after the record as a scenario card. Off: the frequency of the spike years and their mean size.
+    #[serde(default)]
+    pub scenario_card: bool,
+    /// For measurements only: every campaign at one place of the card's range, from 0 (least chance, smallest size) to 1.
+    #[serde(default)]
+    pub card_position: Option<f64>,
     /// Share of the import price change in the consumer food price (per unit import share).
     pub pass_through: f64,
     /// Share of the import price change in the farm-gate price.
@@ -154,6 +162,9 @@ pub struct FoodParams {
 pub struct FoodRegion {
     #[serde(default)]
     pub normal_yield: BTreeMap<String, f64>,
+    /// Years of world food crises that the import price of the region does not show as a spike.
+    #[serde(default)]
+    pub crises_not_seen: Vec<i32>,
     #[serde(default)]
     pub source: String,
 }
@@ -185,6 +196,8 @@ pub struct FoodConfig {
     /// Share of the record years that are spikes and their mean index excess.
     pub spike_probability: f64,
     pub spike_size: f64,
+    /// The recorded episodes, spike years that follow each other as one.
+    pub episodes: Vec<card::Episode>,
 }
 
 impl FoodConfig {
@@ -297,6 +310,7 @@ impl FoodConfig {
             spikes.iter().sum::<f64>() / spikes.len() as f64
         };
         Ok(Self {
+            episodes: card::episodes(&price_record, params.prices.spike_threshold),
             params,
             region,
             history,
@@ -413,9 +427,22 @@ pub struct FoodState {
     pub years: Vec<FoodYear>,
     /// Import price excess carried into the next year (half of a drawn spike).
     pub carry: f64,
+    /// The draw of the spikes after the record. None in campaigns saved before it existed and with the card off: they keep the
+    /// frequency of the spike years, the mean size and the draws they had.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<card::Card>,
 }
 
 impl FoodState {
+    /// The state of a new campaign.
+    pub fn start(cfg: &Config, seed: u64) -> Self {
+        let on = cfg.food.as_ref().filter(|f| f.params.prices.scenario_card);
+        Self {
+            card: on.and_then(|f| card::Card::new(f, seed)),
+            ..Self::default()
+        }
+    }
+
     pub fn last(&self) -> Option<&FoodYear> {
         self.years.last()
     }
@@ -711,7 +738,10 @@ pub fn food_year_expecting(
 pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<FoodYear> {
     let f = cfg.food.as_ref()?;
     let (year, harvest) = s.food.harvest.as_ref()?;
-    let (p, spike, carry) = price_index(f, *year, st.food.carry, st.rng);
+    let (p, spike, carry) = match &st.food.card {
+        Some(c) if *year > f.last_record_year() => c.price_index(f, *year, st.food.carry),
+        _ => price_index(f, *year, st.food.carry, st.rng),
+    };
     st.food.carry = carry;
     let relation = if st.neighbours.is_empty() {
         0.0
@@ -802,7 +832,7 @@ mod tests {
         "/../../regions/austria/food_history.csv"
     ));
 
-    fn config() -> FoodConfig {
+    pub(in crate::food) fn config() -> FoodConfig {
         FoodConfig::parse(COMMON, REGION, HISTORY).unwrap()
     }
 
@@ -826,7 +856,7 @@ mod tests {
         let f = config();
         assert!(f.history.contains_key(&1961) && f.history.contains_key(&2019));
         assert!(f.rows(1950) == f.rows(1961));
-        // The world food price crises of 1974, 2008 and 2011 are above the trend.
+        // The years 1974, 2008 and 2011 are above the trend.
         for y in [1974, 2008, 2011] {
             assert!(f.price_record[&y] > 1.0, "{y}: {}", f.price_record[&y]);
         }
