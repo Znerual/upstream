@@ -1,6 +1,6 @@
 # Flood peaks of the country model: evidence, protocol and results
 
-Round 1 (sections 1 to 8) and round 2 (sections 9 to 14) both missed their test. Round 3 (sections 15 to 20) passed: the game runs with its frozen form, number 94.
+Round 1 (sections 1 to 8) and round 2 (sections 9 to 14) both missed their test. Round 3 (sections 15 to 20) passed: the game runs with its frozen form, number 94. Round 4 (sections 22 onwards) looks at floods of the model that did not happen: causes found, no correction passed, the game is unchanged.
 
 Branch `game/flood-peaks-1` from main e4f93f00 (2026-12-28). Sections 1 to 5 are the evidence note and the protocol. They were
 committed before any change to the model and before any peak skill of a gauge was computed in this round.
@@ -835,6 +835,156 @@ governments set other levies in these runs (levy and tariff explain it in seeds 
 **Final state** (main 3b5cab9f and the form, seeds 1 to 3, no decisions; periods as above): flood repair 2,656, 2,301, 2,836 and 519 million EUR, freight stopped 6,875, 2,299, 3,913 and 2,720 kt, drought cost 44, 6.9, 9.2 and 11 million EUR.
 The drought cost comes with the small supplies of the fourth round of the irrigation. Points without decisions 50.2, 52.8 and 51.9 to 2000, 2050 and 2100, scripted 53.4, 58.2 and 59.2; main's references were
 48.3, 51.1, 50.2 and 51.5, 56.2, 57.5, measured before its ranges of class C. All 39 scripted scenario runs win and all 39 runs without decisions lose.
+
+# Round 4: floods of the model that did not happen
+
+Branch `game/flood-peaks-4` from main 7a238290 (2026-12-30). Sections 22 to 25 were committed before any fit of this round and before any model output at the
+gauges of section 24 was compared with their floods. The scripts are in `docs/research/flood-peaks-4/` (they read the ignored folders of the earlier rounds).
+
+## 22. Finding and causes
+
+**The count.** The recount of the damage round (`docs/modules/flood-maps.md`, section 9.1) is reproduced: gauges above their 30-year flood, recorded / model, 1975 7 / 22, 2009 6 / 14, 2023 4 / 26. It reads the record on a fit to its own
+years with one shape for all gauges, and the model on the fit of the game (1950 to 2023, a shape per unit). With one statistic for both (same years, same fit) and all 360 known gauges:
+
+| Event | Recorded | Model | Model, read on the growth curve of the record | 1,800 m or more: recorded, model |
+|---|---|---|---|---|
+| 1975 | 15 | 25 | 15 | 0, 0 |
+| 2009 | 21 | 19 | 17 | 0, 0 |
+| 2023 | 16 | 34 | 29 | 6, 16 |
+
+On the 190 gauges of the recount the same step gives 1975 10 / 18, 2009 7 / 7, 2023 4 / 20.
+
+**1975 and 2009: the threshold, not the flood.** At the false floods of 1975 the simulated peak is 1.06 times the recorded one, in 2009 0.99 times (medians). What differs is the flood curve of the model: from 600 to 1,200 m its 30-year flood is 2.12 times the mean
+flood, in the record 2.24 times. The model misses local storms (section 12), so its curve is too flat, and a long rain that it gets right looks rarer than it was. Read on the curve of the record the excess of
+1975 disappears. In 2009 no excess is left with one statistic; the floods lie at other gauges (Upper Austria 1 recorded, 8 model; Lower Austria 11 and 7). More rain between the stations is what would mend the curve, and no source of it brought more floods in round 3.
+
+**2023: the high catchments.** On 28 August the model has 15 gauges of Tyrol above the 30-year flood, the record 5. The simulated peaks are 1.4 times too high. Checks:
+
+| Hypothesis | Check | Result |
+|---|---|---|
+| **Response of high units** | runoff over the flow before, divided by the rain, of all storms June to September at gauges above 1,800 m, 1961 to 2023 (30 to 50, 50 to 80, 80 mm and more in three days; 11,227 storms, no reservoir above) | recorded 0.06, 0.12, 0.21; model **0.23, 0.28, 0.38**; the rise of the peak is twice the recorded one. Main before round 3 had 0.13, 0.18, 0.25. From 600 to 1,200 m the model is right (0.14, 0.26, 0.44 against 0.11, 0.22, 0.41) |
+| **Melt** | runoff by month, median of the gauges above 1,800 m | April to June 0.6 to 0.9 of the record, August 1.2 times. Of the ten-year floods above 1,800 m 31 % fall in May and June in the record, 7 % in the model |
+| Snow line of the storm | hourly temperature while it rains at eleven mountain stations, 1993 to 2023, against the daily mean that the model reads | 1.0 to 1.3 K colder on days of 30 mm or more, so the model has some 0.1 too much rain at 2,300 to 2,900 m. On 28 August 2023 only 0.5 to 0.8 K, and it did rain up to about 2,900 m (Pitztaler Gletscher 2,864 m: 67 mm at 2.2 C). The excess grows with the temperature (0.09 recorded, 0.33 model at 10 to 13 C), so the snow line is not the cause |
+| Rain of those days | three-day rain, gridded and corrected by the gauges | the same return period (23 and 20 years at the false floods); the correction is not the cause |
+| Reservoirs, water led away | the same storms at gauges with and without a reservoir above | the same excess in both groups (0.06 to 0.23 and 0.03 to 0.19) |
+| Glacier melt before the storm | flow of 24 to 26 August in the Ötztal | 13 to 15 mm a day against 7 to 9; belongs to the melt above: snow that should have gone by June lasts into August |
+
+**Why the high units answer so fast.** The rule of rounds 1 to 3 caps the threshold of the upper zone at 10 mm in every set and raises the saturation runoff to 0.25. The sets that serve the high units (upper Enns, upper Mur) were calibrated with
+53 to 100 mm there and with an exponent of the soil below 1, so that almost all rain passes the soil at once; the upper zone was their only store. The one donor that is itself a high catchment, the Ötztaler Ache at Tumpen (785 km2, mean height 2,430 m), has a threshold of
+99.6 mm, a saturation share of 0.15 and a degree-day factor of 4.8 mm/K; the high units run with 10 mm, 0.25 and 1.5 to 2.1 mm/K.
+
+**General bias.** False alarm ratio at the ten-year flood, 360 known gauges (0.466 over all):
+
+| Group | False | Hit | Group | False | Hit |
+|---|---|---|---|---|---|
+| below 600 m | 0.51 | 0.52 | December to February | 0.65 | 0.25 |
+| 600 to 1,200 m | 0.40 | 0.62 | March, April | 0.68 | 0.38 |
+| 1,200 to 1,800 m | 0.47 | 0.53 | May, June | 0.30 | 0.44 |
+| **1,800 m and more** | **0.54** | **0.38** | July, August | 0.46 | 0.64 |
+| 50 to 100 km2 | 0.52 | 0.50 | September to November | 0.54 | 0.55 |
+| 1,000 km2 and more | 0.38 | 0.61 | melt 10 to 35 % of the water | 0.59 | 0.30 |
+
+By state Burgenland is worst (0.63), Salzburg and Tyrol follow (0.51, 0.49). 46 % of the false alarms meet a recorded flood of 5 to 10 years, 14 % one below 2 years; above 1,800 m 31 % and 32 %.
+
+## 23. Correction to be tried
+
+**A third version of every set for high units**: `high`, for units with a mean height of at least H. It gives the upper zone its store back and lets the snow melt as at the high donor. Nothing in the program changes; the version is a rule of `[peaks]`.
+
+| Constant | Values that may be tried | Anchor |
+|---|---|---|
+| H, m | 1,600, 1,800, 2,000 | tree line and the height where the bias starts |
+| threshold of the upper zone, mm | 10 (present), 20, 30, 50, 100 | Tumpen 99.6 |
+| saturation share | 0.25 (present), 0.15, 0 | Tumpen 0.15 |
+| k0, times the calibrated value | 2.6 (present), 1 | |
+| degree-day factor, mm/K, the same for all sets of the version | present, 3, 4, 4.8 | Tumpen 4.8; upper bound of the calibration 5 |
+| t_snow and t_rain, K | present, + 1.2 | measured: air while it rains against the daily mean |
+
+At most 40 forms. The choice of the sets per unit and the precipitation factors stay as they are; for the final candidate the factors are fitted again on 1963 to 1992, and the better of the two (left out) is taken. No constant per gauge, state or event.
+
+## 24. Unseen gauges
+
+Rounds 1 to 3 used 469 gauges. eHYD has more: gauges with **water level only** (157), and discharge gauges left out for their water balance, their nesting or their length. A threshold by rank needs no discharge. Rules (static data and records): 40 km2 or more, 15 complete years or more, on the grid with
+the area within 10 %, no lake, not sharing more than 80 % with a used gauge or a longer one of the set, not a headwater with less than 15 % of its unit. **70 gauges remain, 47 with discharge and 23 with water level.**
+
+| Group | Gauges | Floods by rank | Of these in May and June |
+|---|---|---|---|
+| **H**: 1,800 m or more | 19 | 126 | 38 |
+| M: 1,200 to 1,800 m | 12 | 60 | 24 |
+| L: below 1,200 m | 39 | 195 | 55 |
+
+H (HZB): 201350 201376 201210 212084 201715 202077 201699 212472 203026 202846 200022 201160 202069 230714 212498 203158 201038 231662 203745. M and L: `unseen.json` beside the scripts.
+
+- **Not independent**: the storms are those of the known gauges; 2023 has few floods here. Some of the discharge gauges (such as 201160, 201699, 201715, 202846, 212472, 212498, 231662) stood in the validation table of the country with their KGE; no round looked at their floods. 201350 and 201376 lie inside the catchment of the donor Tumpen.
+- **Statistic**: threshold between the k-th and the (k+1)-th largest yearly maximum, k a tenth of the years, for record and model alike; hit and false alarm within three days as before. Water levels are taken less the running five-year median of their yearly 10 % level (moving bed).
+
+## 25. Criteria and rules
+
+**H, unseen, one run, against the model of main 7a238290**
+
+| No. | Criterion | Limit | Power |
+|---|---|---|---|
+| H1 | hit rate, 19 gauges | gain >= 0.04 | resampling error of the difference 0.034: no gain passes 12 %, a gain of 0.10 96 % |
+| H2 | false alarm ratio | fall >= 0.04 | the same |
+| H3 | share of May and June among the model's floods, less that of the record (0.30) | within 0.12 | error 0.03 |
+| H4 | KGE, discharge gauges of H, mean change, both periods, limited to 0.5 | >= -0.02 | |
+| H5 | Q95 error, the same gauges, mean change | <= +0.030 | |
+| H6 | hit rate and false alarm ratio of M and L together | each not worse than 0.02 | |
+
+**K, known gauges, left out by river system, not blind**
+
+| No. | Criterion | Limit |
+|---|---|---|
+| K1 | **the fourteen criteria of round 3** (section 16; A and G on flows left out, B on its 109 gauges, now known), against main before round 3 as there | each at its limit |
+| K2 | gauges above the 30-year flood (one statistic, 360 gauges, flows left out) in 1975, 2009 and 2023 together, model over record | nearer to 1 than now |
+| K3 | the great floods: recorded floods above the ten-year flood that the model also has above its own, in 2002, 2005, 2013 and 2021, each | not more than 2 below now |
+| K4 | runoff share of storms of 30 to 80 mm above 1,800 m, model less record | at most half of the present excess |
+
+**Rules.** The choice uses the known gauges only. One form is frozen by a commit with checksums, then one call prints H and K. The form goes into the game only if all of H and K hold. No tuning after the test and no second form at the unseen gauges. If no form
+meets K on the known gauges, the round stops, the unseen gauges stay closed, and the game stays as it is. Realism comes before scores: a form with fewer false floods that loses hits of K3 is not taken.
+
+## 26. Result: no form meets the criteria, the unseen gauges stay closed
+
+25 of the 40 allowed forms were run (`form.py`; list in `forms.txt`, scores in `forms-out.txt`), four of them and the present form with the five fits of round 3 that leave river systems out. The present form run this way gives the figures of section 20 again
+(A1 0.532, A2 0.450, B1 +0.135, all others equal). Melt factor 4.8 mm/K, k0 as calibrated and saturation share 0 in all four:
+
+| Left out by river system | Record | Present | H 1,800 m, 50 mm | H 1,600 m, 50 mm | H 1,600 m, 30 mm | H 1,800 m, 10 mm |
+|---|---|---|---|---|---|---|
+| Hit, 1,800 m or more | | 0.387 | 0.372 | 0.370 | 0.408 | 0.418 |
+| False, 1,800 m or more | | 0.545 | 0.537 | 0.531 | 0.498 | 0.508 |
+| Share of May and June in these floods | 0.31 | 0.07 | 0.31 | 0.34 | 0.29 | 0.24 |
+| Runoff share, storms of 30 to 80 mm | 0.076 | 0.228 | 0.154 | 0.135 | 0.178 | 0.234 |
+| Runoff April, May, June over the record | 1 | 0.78, 0.76, 0.89 | 0.97, 0.93, 0.97 | 1.01, 0.93, 0.96 | 1.06, 0.98, 0.97 | 1.06, 0.98, 0.97 |
+| Above the 30-year flood 1975, 2009, 2023 | 15, 21, 16 | 25, 22, 33 | 24, 21, 24 | 24, 21, 24 | 23, 20, 27 | 24, 20, 26 |
+| Gauges above the ten-year flood in record and model, 2002 | | 141 | 140 | 139 | 141 | 141 |
+| 2013 | | 89 | 89 | 89 | 89 | 89 |
+| 2021 | | 11 | 11 | 11 | 10 | 11 |
+| **2005** | | **50** | **42** | **42** | **45** | **45** |
+
+| No. | Limit | H 1,800 m, 50 mm | H 1,600 m, 50 mm | H 1,600 m, 30 mm |
+|---|---|---|---|---|
+| K1 | 14 criteria of round 3 | A3 missed (lower quartile 0.748) | A1 missed (0.528) | all hold |
+| K2 | 1.54 (80 / 52) or less | 1.33, met | 1.33, met | 1.35, met |
+| **K3** | 2005 at least 48 | **missed** | **missed** | **missed** |
+| K4 | 0.152 or less | missed (0.154) | met | **missed** (0.178) |
+
+The fourteen criteria for the form that holds them (H 1,600 m, 30 mm), present form in brackets: A1 0.536 (0.532), A2 0.438 (0.450), A3 1.000 with quartiles 0.752 and 1.214 (0.977; 0.752, 1.193), A4 1.52, 2.47, 1.83 (1.51, 1.90, 1.87), B1 +0.110 (+0.135), B2 +0.111 (+0.115),
+B3 +0.040 (+0.033), B4 -0.016 (-0.013), B5 -0.006 (-0.016), B6 +0.040 (+0.039), G1 -0.010 (-0.010), G2 -0.007 (-0.007), G3 -0.020 (-0.012), G4 +0.034 (+0.033).
+
+**The two conditions exclude each other.** The flood of August 2005 on the upper Inn (gauges of 3,800 to 9,300 km2, recorded 25 to 43 years) lives from the same quick answer of the high units that makes the false floods of 2023: with a store that is
+large enough for the ordinary storms its peak falls by up to 18 % (21 to 5.5 years at one gauge). The earlier melt adds floods in May and June, as recorded, and raises the ten-year flood of the Inn by 1 to 11 %. The record does both: little runoff from 30 to 80 mm (0.06 to 0.12) and
+much from a great storm. Neither the present sets nor the new version has this step. The full fits say the same: 2005 is kept (44, limit 43) only by forms whose runoff share stays at 0.22 or more.
+
+By the rule of section 25 the round stops: **nothing was frozen, the 70 unseen gauges were not compared with the model, and the game keeps number 94.**
+
+- Not tried: 15 forms of the allowed list, and the precipitation factors fitted again (foreseen for a final candidate only).
+- The warm shift of the snow line alone makes 2023 worse (37 gauges for 34, full fit).
+
+## 27. What the game can say, and what would help
+
+- The flood record of 1975 and 2009 is right in size; its return periods are too high by the flat curve. The false floods of 2023 are too high by about 40 % (median).
+- **Melt**: the high units melt too late (runoff April to June 0.8 of the record). The melt factor of the donor Tumpen mends that, lifts the hit rate above 1,800 m a little (0.387 to 0.418) and lowers the false alarms, but costs 5 gauges of 2005. It has a value of its own for reservoirs and spring water.
+- **Response**: next would be a storage of the high units that spills late. The cap of round 3 went the wrong way for them, and one threshold with one rate does not make both kinds of storm. Physical candidates are the storage of talus and moraine, and a sealed share that grows with the rain. Both need a change in Rust.
+- The 70 gauges of section 24 remain unseen and can serve that round.
 
 ## Sources
 

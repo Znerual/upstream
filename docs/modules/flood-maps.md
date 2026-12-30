@@ -288,6 +288,9 @@ Gauges above the 30-year flood on the peaks of number 94 (`flood-peaks.md`, sect
 more of them. 2021 misses that clause by one gauge (Tyrol 4 of 9). The task stops the round only if the events are still absent, and they are not; the round went on under that wording. 1975, 2009 and above all 2023 have too many
 floods in the model.
 
+**Follow-up (2026-12-30, `flood-peaks.md`, sections 22 to 27).** The table reads the record and the model with two different fits. With one fit for both, on all 360 known gauges, the pairs are 1975 15 and 25, 2009 21 and 19, 2023 16 and 34. The peaks of 1975 and
+2009 have the recorded size, but the flood curve of the model is too flat; 2023 is too high by about 40 %, mostly in high catchments. A correction for these was tried and not taken, because it loses the flood of 2005 on the Inn.
+
 ### 9.2 New data
 
 | Data | What | State before this protocol |
