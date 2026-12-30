@@ -22,7 +22,7 @@ From `regions/common/feature_classes.toml`.
 - Class B: [Own water of industry and power stations](validation/2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md), acts on the game
 - Class B: [Tickets of the record](validation/2026-12-28-05-tickets-and-railway-travel-seventh-round-two-laws-and-a-slow.md), shown only
 - Class C: [Days closed for avalanche danger](validation/2026-12-25-64-snow-slows-the-lines-and-avalanche-danger-closes-them.md), acts on the game, 0.6 to 5 days from 8 cases
-- Class C: [World food price spikes](validation/2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md), acts on the game, 3.9 to 14 % a year from 5 cases
+- Class C: [World food price spikes](validation/2026-12-29-05-range-untested-class-c-price-spikes-of-imported-food-3-9-to.md), acts on the game, 3.9 to 14 % a year from 5 cases
 
 ## Ranges, untested (class C)
 
