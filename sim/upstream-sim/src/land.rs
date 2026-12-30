@@ -311,6 +311,40 @@ fn drained_fraction(k: f64) -> f64 {
     1.0 - (-1.0 / k.max(f64::MIN_POSITIVE)).exp()
 }
 
+/// Factors of a column's day that depend only on its parameters.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Factors {
+    /// Shares of the three linear stores that drain in a day.
+    drained: [f64; 3],
+    layers: soil::LayerFactors,
+}
+
+impl Factors {
+    pub fn of(params: &Params) -> Self {
+        let mut out = Self::default();
+        out.set_drainage(params);
+        out.set_layers(params);
+        out
+    }
+
+    /// Brings the shares of the response zones to `params`.
+    pub fn set_drainage(&mut self, params: &Params) {
+        self.drained = [params.k0, params.k1, params.k2].map(drained_fraction);
+    }
+
+    /// Takes the shares of the response zones from the factors of the same unit.
+    pub(crate) fn take_drainage(&mut self, of: &Self) {
+        self.drained = of.drained;
+    }
+
+    /// Brings the factors of the layered soil to `params`.
+    pub fn set_layers(&mut self, params: &Params) {
+        if let Some(layers) = &params.layers {
+            self.layers.update(layers);
+        }
+    }
+}
+
 /// Advances one column by one day and returns the fluxes of that day.
 pub fn step(params: &Params, state: &mut State, forcing: Forcing) -> Fluxes {
     step_with(params, state, forcing, true)
@@ -376,6 +410,20 @@ pub fn soil_and_response(
     pet: f64,
     lower_zone: bool,
 ) {
+    let factors = Factors::of(params);
+    soil_and_response_with(params, &factors, state, f, liquid, pet, lower_zone);
+}
+
+/// [`soil_and_response`] with the factors of `params` at hand.
+pub fn soil_and_response_with(
+    params: &Params,
+    factors: &Factors,
+    state: &mut State,
+    f: &mut Fluxes,
+    liquid: f64,
+    pet: f64,
+    lower_zone: bool,
+) {
     // Frozen ground: the frozen share of the liquid input runs off at the surface instead of
     // entering the soil, and the same share of the percolation capacity is closed.
     let frozen = frozen_fraction(params, state);
@@ -384,7 +432,7 @@ pub fn soil_and_response(
     if let Some(layers) = &params.layers {
         // The frozen share of the rain ran off above; the rest meets the unfrozen surface.
         let rain = (f.rain.max(0.0) * (1.0 - frozen)).min(liquid.max(0.0));
-        surface += soil::step(params, layers, state, f, liquid, rain, pet);
+        surface += soil::step(params, layers, &factors.layers, state, f, liquid, rain, pet);
     } else {
         // Soil routine: the share of liquid input that recharges the response zones
         // grows with soil wetness; whatever exceeds field capacity also recharges.
@@ -411,12 +459,12 @@ pub fn soil_and_response(
 
     let above = (state.upper - params.upper_threshold).max(0.0);
     f.surface_runoff = surface;
-    f.fast_runoff = above * drained_fraction(params.k0) + surface;
+    f.fast_runoff = above * factors.drained[0] + surface;
     state.upper -= f.fast_runoff - surface;
-    f.interflow = state.upper * drained_fraction(params.k1);
+    f.interflow = state.upper * factors.drained[1];
     state.upper -= f.interflow;
     if lower_zone {
-        f.baseflow = state.lower * drained_fraction(params.k2);
+        f.baseflow = state.lower * factors.drained[2];
         state.lower -= f.baseflow;
     }
 }

@@ -360,6 +360,30 @@ fn level_lengths() -> Vec<Vec<usize>> {
     out
 }
 
+/// [`level_lengths`] as a table: the lengths of the first `BOXES[l]` boxes of stage `l`.
+const BOX_HOURS: [[usize; 24]; LEVELS.len() + 1] = {
+    let mut out = [[0; 24]; LEVELS.len() + 1];
+    out[0][0] = 24;
+    let mut l = 0;
+    while l < LEVELS.len() {
+        let (parent, first) = LEVELS[l];
+        let (mut k, mut next) = (0, 0);
+        while k < 24 && out[l][k] > 0 {
+            if out[l][k] == parent {
+                out[l + 1][next] = first;
+                out[l + 1][next + 1] = parent - first;
+                next += 2;
+            } else {
+                out[l + 1][next] = out[l][k];
+                next += 1;
+            }
+            k += 1;
+        }
+        l += 1;
+    }
+    out
+};
+
 /// Sums of `hours` (24 values) over the boxes of every stage.
 fn aggregate(hours: &[f64]) -> Vec<Vec<f64>> {
     level_lengths()
@@ -602,44 +626,42 @@ impl CascadeParams {
         after_wet: bool,
         mut split: impl FnMut(usize, usize, &Branch, usize) -> f64,
     ) -> [f64; 24] {
-        let mut out = [0.0; 24];
         if total <= 0.0 {
-            return out;
+            return [0.0; 24];
         }
         let s = season_of(day_of_year);
-        let lens = level_lengths();
         let after = if after_wet { [1.0; 24] } else { [0.0; 24] };
-        let mut stage = vec![total];
+        // The boxes of a stage and of the next one, the first `boxes` in use.
+        let (mut stage, mut boxes) = ([0.0; 24], 1);
+        stage[0] = total;
         for (l, &(parent, _)) in LEVELS.iter().enumerate() {
-            let mut next = Vec::with_capacity(stage.len() + 1);
+            let lens = &BOX_HOURS[l][..boxes];
+            let (mut next, mut at) = ([0.0; 24], 0);
             let mut start = 0;
-            for (k, &v) in stage.iter().enumerate() {
-                let len = lens[l][k];
+            for (k, (&v, &len)) in stage[..boxes].iter().zip(lens).enumerate() {
                 let centre = start + len / 2;
                 start += len;
                 if len != parent {
-                    next.push(v);
+                    next[at] = v;
+                    at += 1;
                     continue;
                 }
                 if v <= 0.0 {
-                    next.push(0.0);
-                    next.push(0.0);
+                    at += 2;
                     continue;
                 }
-                let (bw, aw) = neighbours(&stage, &lens[l], k, before, &after);
+                let (bw, aw) = neighbours(&stage[..boxes], lens, k, before, &after);
                 let p = position(bw, aw);
                 let vol = volume_class(&self.bounds_mm[l][s], v);
                 let br = self.branch[l][s][p][vol];
                 let x = split(l, class_index(l, s, p, vol), &br, centre);
-                next.push(v * x);
-                next.push(v * (1.0 - x));
+                next[at] = v * x;
+                next[at + 1] = v * (1.0 - x);
+                at += 2;
             }
-            stage = next;
+            (stage, boxes) = (next, at);
         }
-        for (h, v) in out.iter_mut().zip(&stage) {
-            *h = *v;
-        }
-        out
+        stage
     }
 
     /// Writes the parameters as TOML (one table per level, season, position and volume class).
@@ -816,6 +838,14 @@ pub fn hourly_stats(days: &[(i32, [f64; 24])]) -> HourlyStats {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_table_of_box_lengths_is_that_of_the_levels() {
+        for (row, lens) in BOX_HOURS.iter().zip(level_lengths()) {
+            assert_eq!(row[..lens.len()], lens);
+            assert!(row[lens.len()..].iter().all(|h| *h == 0));
+        }
+    }
 
     #[test]
     fn gamma_draws_have_the_mean_and_variance_of_their_shape() {

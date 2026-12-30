@@ -156,6 +156,10 @@ The hours of a unit are its daily outflow plus the deviation of the quick flow f
 whole where an hour would fall below zero. The daily outflow of every unit is therefore that of the daily model bit for
 bit (test `quick_flow_paths_keep_the_daily_model`). The paths add no calibrated parameter.
 
+Reaches that do not feed each other are routed four at a time (`channel.rs`, `RouteBatch`), here and in the daily network
+(`river.rs`): the steps of one reach wait for each other, those of different reaches do not. The results have the bits of the
+single routing (test `a_batch_routes_every_reach_bit_for_bit_as_alone`).
+
 The river network itself stays daily. Units without nesting, and basins without the layer, run the daily
 model unchanged (test `nested_units_shed_more_storm_runoff_and_keep_the_balance`: water balance closed, an unnested
 unit identical).
