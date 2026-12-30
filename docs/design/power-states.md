@@ -85,6 +85,9 @@ item and must be read first.
 
 The token does not repair the model of the states: it holds no yearly balance by state.
 
+**Done on 2026-12-30** (`docs/modules/power.md`, section 8). The record names no element for internal measures, so internal congestion cannot be tested. Outages of lines near St. Peter add 7 % of the hours of redispatch and are not its largest cause.
+Outages of plants show no loss of power at low flow, and that about a fifth of the thermal fleet stands still on average; their terms allow a check only.
+
 ## 7. Comparison and recommendation
 
 | | (a) | (b) | (c) | (d) |
@@ -108,7 +111,7 @@ Each answer below was decided 2026-12-28 by the coordinator on the owner's manda
 2. **No shares of the states after 2025.** Nothing depends on them, and two tests failed.
 3. **No internal congestion.** One sentence with quoted figures takes its place.
 4. **The Salzburg line is history** and not a build action.
-5. **No token is requested now.** No data requests are sent.
+5. **No token is requested now.** No data requests are sent. (The owner obtained one later; used on 2026-12-30, section 6.)
 6. **Cooling water limits of thermal plants are the next work on power**, as an attempt at class A with its own protocol. It is part of the branch `game/water-demand-links-2`.
 7. **Air conditioning becomes class C only after five comparable cases** of countries or regions are compiled.
 

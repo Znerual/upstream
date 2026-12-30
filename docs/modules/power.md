@@ -5,6 +5,7 @@ what nine regions would add and how to solve them fast enough. **Decision of 202
 as it stood before the test. Nothing of the grid is implemented; only the hand-over of the hours below is.
 A second round with transit, the lines to Germany and one internal bottleneck (section 6) met every rule at the border and failed inside the country: also not built.
 The third round (section 7, 2026-12-28) gave up hours and lines. The Energy window now shows the electricity of the nine states for 2005 to 2025, from the record, and the net flow over the six borders by season, which passed its test. A model of the states after 2025 failed two tests and is not built.
+The fourth round (section 8, 2026-12-30) read the ENTSO-E Transparency Platform: it has no target for internal lines; the capacities of the borders were replaced by recorded ones, line outages turned out not to be the largest cause of redispatch.
 
 ## 0. Hours of the balance for other models
 
@@ -402,3 +403,25 @@ capacity of the plants at the start of 2022. The hours of redispatch towards Ten
 of round 2; their highest hour was not looked at. The outages of plants and lines after 2021 are otherwise untouched. The program was read again on 2026-12-30 by a second agent, who added the chances of I2 and I3 and the least number of months of L; no year was opened for it.
 
 **Freeze.** `power_records_test.py fit` writes `docs/research/power-grid/frozen-records-2026-12-30.json`, the file is committed, then `test --open-the-seal` runs once. No change of rules, constants or program after it, except a defect that stops the run; such a change is reported.
+
+### 8.4 Result and decision (freeze `f8e72827`, one run)
+
+Years 2022 to November 2026; K summers 2022 and 2023.
+
+| Rule | Result | Met |
+|---|---|---|
+| K1 | forced loss 0.044 on 81 low days, 0.036 on 163 others; bound of the difference 0.039 (limit 0.15) | yes |
+| V1 | mean error 0.075 over 20 seasons (limit 0.15) | yes |
+| V2 | 0.075 against half of 0.224 | yes |
+| L1 | ratio 1.32, reached by 2.5 % of the shifts (386 days with an outage, 41 months compared) | yes |
+| L2 | 0.066 of the hours come on top (limit 0.10) | **no** |
+| I1 | highest net import 5,402 of 8,177 MW, net export 5,227 of 8,226 MW | yes |
+| I2 | offered over frozen 1.19 (import), 1.01 (export); limits 0.8 to 1.2 | yes, import narrowly |
+| I3 | five borders 3,585 (import) and 3,725 MW (export) in 3,814 hours up to 8 June 2022; frozen 3,294 and 3,340 | yes |
+
+- **K.** No loss of power at low flow in the record. The heat rule never reached its own limits (0 days), so it is not confirmed; it stays off with the outage model.
+- **V.** The hourly balance counts power that is not there: on average 22 % of the thermal fleet stood still in 2022 to 2026, 12 % in the winters on average (6 to 24 %) and about a third in the summers. The season explains most of it. The remedy needs values with a licence; the balance stays opt-in and off.
+- **L.** Outages of lines near St. Peter go with a third more redispatch on the same day, in both periods (1.28 and 1.32), but add only 7 % of the hours. **They are not the largest cause.** The statement of rounds 2 and 3 is withdrawn. Nothing is built.
+- **I.** `import_capacity_mw` is 8,194 and `export_capacity_mw` 8,240 (4,900 for Germany and the frozen means of the five others). Evidence for the other borders than Switzerland and Italy ends in June 2022, when the coupling by flows began. In force only with the opt-in balance:
+  net imports 2015 to 2019 rise by 0.1 to 0.2 TWh a year, thermal generation falls by up to 0.1.
+  The balance reaches the new limit in 2017 (8,194 MW), while the highest net import on record from October 2018 to 2026 is 5,402 MW: the sum over borders is an upper value, and the balance imports too much in its highest hours. That was not a rule of this protocol and is an open fault of the opt-in balance.

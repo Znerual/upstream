@@ -13,7 +13,7 @@ Sources for `docs/modules/power.md`, sections 6 to 8. The licences of the first 
 | APG, markt.apg.at and transparency.apg.at, redispatching | measures with start, end, border (`AT>AT`, `AT>DE Tennet`, ...), 2014 to today. From 2023 through the export of the public visualisation, no login | terms of apg.at: personal, non-commercial, non-public use | check only, as before: nothing of it is shipped, the files stay outside the repository |
 | APG, system analysis Q4 2022 to Q3 2024; report EPA26 (13 August 2026); project page Kaprun - Weissenbach | names of the limiting lines, dated works | quoted facts | St. Peter - Altheim, Simbach, Pleinting; Tauern - Weissenbach (conductors replaced March to July 2021, 125 km, about 18.5 million EUR); Danube line; transformers in West Tyrol; Inn valley |
 | ENTSO-E grid map and static grid model | - | registration or own terms | not used |
-| ENTSO-E Transparency Platform | outages of single lines (10.1.A/B), redispatch by element (13.1.A) with MW, countertrade, cost | token needed, not there yet | **what it would add**: the element and the power of each measure, and line outages, the largest cause this model cannot see |
+| ENTSO-E Transparency Platform | outages of single lines (10.1.A/B), redispatch by element (13.1.A) with MW, countertrade, cost | read with a token on 2026-12-30, see "Fourth round" | the element of a measure is not in it; line outages are not the largest cause (`docs/modules/power.md`, section 8.4) |
 
 ## Two findings about these data
 
@@ -42,7 +42,7 @@ Fetched with the owner's token by `pipeline/entsoe_download.py` (at most one req
 **Terms.** Free re-use under CC BY 4.0 holds for the items on the platform's list: 10.1.A/B, 11.1, 12.1.F/G, 13.1.A/B/C. Generation and outages of plants (14 to 16) are not on it: a check only, nothing derived from them ships. The current page of the terms answered a program with
 HTTP 403 and was not opened; the list is known at second hand and should be read in a browser by the owner before a release.
 
-Development years; the years from 2022 on were sealed until the test of `docs/modules/power.md`, section 8.
+Development years (the years from 2022 on were sealed until the test of `docs/modules/power.md`, section 8, and follow below):
 
 | Item | Series | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 |
 |---|---|---|---|---|---|---|---|---|
@@ -57,19 +57,32 @@ Development years; the years from 2022 on were sealed until the test of `docs/mo
 | 15.1.A/B outages of units | forced | 50 | 54 | 83 | 101 | 188 | 341 | 457 |
 | | planned | 51 | 107 | 176 | 249 | 148 | 113 | 128 |
 
-Cost (13.1.C), million EUR, later years: 94.1 in 2022, 138.9 in 2023, 84.6 in 2024, 88.9 in 2025, 70.8 in 2026 to November.
+Later years, 2026 to November:
+
+| Item | Series | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|
+| 13.1.A measures inside Austria | number (GWh) | 12 (0) | 85 (0.1) | 72 (0) | 24 (0.2) | 56 (1.4) |
+| 13.1.A towards TenneT | number | 480 | 327 | 339 | 584 | 553 |
+| | GWh | 1,812 | 678 | 478 | 808 | 870 |
+| 13.1.A from TenneT | number | 14 | 144 | 163 | 76 | 36 |
+| 13.1.C cost | million EUR | 94.1 | 138.9 | 84.6 | 88.9 | 70.8 |
+| 10.1.A/B lines, control area of TenneT, from Austria | outages (forced) | 175 (0) | 452 (2) | 371 (4) | 349 (5) | 656 (4) |
+| 15.1.A/B outages of units | forced | 441 | 479 | 384 | 276 | 271 |
+| | planned | 223 | 158 | 240 | 151 | 174 |
+
+Measures with Switzerland, Italy, Slovenia and TransnetBW: at most 60 a year for each border and direction. A named element stands in 5 of the 2,283 measures towards TenneT from 2022 on and in none inside Austria.
 
 - **Gaps.** The energy of the measures is missing (0 MWh) in every year before July 2018 and in 561 of the 573 internal measures of 2018 to 2021. The element is a placeholder ("Virtual Tieline APG-TENNETDE", "Virtual Internal Line APG"), "-" or missing in 97 % of the measures of 2018 to 2021 towards TenneT and in all internal ones.
   From 2015 to 2017 118 of 1,542 entries towards TenneT name St. Peter - Altheim, - Pleinting, - Simbach or Hausruck.
 - **Lines** are listed only where they cut an exchange between zones; there is no list of outages of lines inside Austria (request by control area: empty).
-- **Offered capacity** (11.1.A): every hour of 2018 to 2021 for Switzerland, Slovenia, Hungary and the Czech Republic, from October 2018 for Italy; for Germany only October 2018 to March 2020. **Physical flows** (12.1.G): every hour from 2018 (Germany and Italy from October 2018, the start of the bidding zone), Switzerland from 2015; at most 71 hours a year missing (Hungary 2020).
+- **Offered capacity** (11.1.A): every hour of 2018 to 2021 for Switzerland, Slovenia, Hungary and the Czech Republic, from October 2018 for Italy; for Germany only October 2018 to March 2020. **Physical flows** (12.1.G): every hour from 2018 (Germany and Italy from October 2018, the start of the bidding zone), Switzerland from 2015; at most 71 hours a year missing (Hungary 2020). From 2022 the flows are complete but for 18 hours (Italy 2024). The capacities of Slovenia, Hungary and the Czech Republic end on 8 June 2022, when the Core region began flow-based coupling; Switzerland and Italy go on.
 - The rows of measures count after identical ones are joined. The outages count the latest revision, without withdrawn ones.
 
 ## What only the owner can obtain
 
 | Data | From | What it would make possible |
 |---|---|---|
-| API token of the ENTSO-E Transparency Platform (registration, then a request by e-mail): redispatch by element (13.1.A), unavailability of lines (10.1.A/B), generation by unit (16.1.A) | ENTSO-E | a target for internal lines with element and MW, and line outages, their likely largest cause. Each data item has its own reuse terms; read them before the first request |
+| Permission to use items 14 to 16 of the ENTSO-E Transparency Platform (outages and generation of plants), or a look at its current terms in a browser | ENTSO-E, or each owner of the data | availability of the thermal plants by season as constants of the hourly balance; the test passed (`docs/modules/power.md`, section 8.4) |
 | Monthly or quarterly generation and consumption by state with a licence for publication | E-Control or Statistik Austria | a test of the balance of a state by season |
 | Permission to derive and publish constants from the redispatching record | APG | the border to Germany of round 2 (hours of redispatch); the game would still lack trade schedules |
 | Licence for commercial use | JAO | limiting elements and shadow prices since 2022 |
