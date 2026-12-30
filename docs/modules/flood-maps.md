@@ -266,6 +266,80 @@ What would decide:
    are missing in Tyrol, no event test on simulated peaks can pass. Tried on 2026-12-28 (`docs/research/flood-peaks.md`): better on
    held-out gauges in two rounds, not adopted, 2005 and 2021 still mostly missed.
 
+## 9. Third round (2026-12-30): recount on the new peaks, new data, protocol
+
+### 9.1 Recount (no damage figure used)
+
+Gauges above the 30-year flood on the peaks of number 94 (`flood-peaks.md`, sections 19 to 21), same 190 gauges and script as section 8.1. These gauges were in the fit of number 94, so the count flatters it.
+
+| Event | Observed | Old peaks | New peaks | | Event | Observed | Old peaks | New peaks |
+|---|---|---|---|---|---|---|---|---|
+| 1965 | 13 | 5 | 9 | | 2005 | 18 | 7 | 15 (Tyrol 9 observed, 3) |
+| 1966 | 26 | 34 | 23 | | 2006 | 3 | 10 | 4 |
+| 1975 | 7 | 23 | **22** | | 2009 | 6 | 18 | **14** |
+| 1987 | 5 | 0 | **0** | | 2013 | 36 | 30 | 27 |
+| 1991 | 8 | 8 | 10 | | 2016 | 0 | 0 | 0 |
+| 1997 | 14 | 3 | 13 | | 2018 | 6 | 4 | 5 |
+| 1999 | 9 | 13 | 7 | | 2021 | 9 | 0 | 5 (Tyrol 9 observed, 4) |
+| 2002 | 36 | 33 | 40 | | 2023 | 4 | 11 | **26** (Tyrol 2 observed, 15) |
+
+2005 and 2021 are in the model now, so the round goes on. **Deviation:** the rule written down before the count was stricter than the task: it also asked for half of the observed gauges in at least half of the states with three or
+more of them. 2021 misses that clause by one gauge (Tyrol 4 of 9). The task stops the round only if the events are still absent, and they are not; the round went on under that wording. 1975, 2009 and above all 2023 have too many
+floods in the model.
+
+### 9.2 New data
+
+| Data | What | State before this protocol |
+|---|---|---|
+| **U1** flood of September 2024 | total accepted for the EU Solidarity Fund; Lower Austria's share | never simulated (the forcing ended in 2023). Not blind in general knowledge: 1.3 billion EUR (WIFO, estimate) and 1.07 billion for Lower Austria (state government) were seen in search results |
+| **U2** claims for buildings and contents, category flood, by state and year (Albrecher et al. 2020, Water 12, 1805, table 3) | largest, mean, median and smallest year: Upper Austria 2006 to 2013, Lower Austria 2005 to 2013, Styria 1989 to 2013, Salzburg 1991 to 2013 | only the layout was read, digits masked |
+| **U3** recognised damage of private persons, municipalities and the state, Carinthia and Tyrol, 2015 to 2023 (Rechnungshof 2025/35, tables 5 and 7) | 18 state-years, all extreme weather with storm and snow | collected on 28 December, compared with no model; the values of Carinthia and Tyrol for 2015 and of private persons for 2016 were seen on the screen. The payments of 2018, 2021 and 2023 ranked the states in section 8 |
+
+Weather of 2024: SPARTACUS and ERA5-Land of the avalanche rounds. The rain gauges of eHYD end in 2023, so from August to October 2024 the rain of a unit is the mean of SPARTACUS and INCA, each over its own monthly mean (the form
+that left-out gauges rate as good as the corrected rain, `flood-peaks.md`, section 18).
+
+### 9.3 Model: three fitted numbers
+
+`W` real GDP over that of 2010, `P` people, `T` return period of the unit's daily peak, `Phi` the normal distribution.
+
+- **River**: `kappa W E(T) [ (1 - c) Phi(ln(T / 30) / 0.5) + c Phi(ln(T / S) / 0.5) ]`. `E` is the JRC damage on the undefended footprint (section 4); a unit off the maps takes the mean `E(T)` per inhabitant of the mapped units
+  outside Vienna. `c` is the protected share of 2011 (section 8.2) at all times. Fixed, not fitted: 30 years where nothing is built, the width 0.5, Vienna 1,000 years and on the Danube 10,000 from 1988, Machland `c = 0` until 2011.
+- **Cloudburst**: `lambda W P g(T_r)`, `T_r` the return period of the largest daily rain of the unit (GEV of its yearly maxima 1961 to 2023, one shape for the country).
+- Fitted: `kappa`, `S`, `lambda`.
+
+Forms, no others: **F1** `g = max(0, ln(T_r / 2))`; **F2** `g = min(T_r, 1000) / 100` above 5 years; **F3** F1 with the return period of the hourly peak in the river term; **F4** F1 with the people of the national flood-zone shares
+times the depth factor of the power law in the place of `E`.
+
+### 9.4 Protocol
+
+- **Development data** (all spent): the 23 events of 1951 to 2023 of section 8. The fit minimises the squared logarithm of model over record (0.5 million EUR added to both) with a soft limit at a factor of 2; the eight small events count half.
+- **Choice**: each form is fitted 23 times with one event left out; the form with the smallest root mean square logarithm at the 15 larger events is taken.
+- **Gate D (not blind)**. If the chosen form misses D1, D2 or D3, the round ends there: **U1 to U3 are not opened and stay unspent**.
+- **Freeze** by a commit with parameters and checksums, then one run of the test script on U1 to U3. No change afterwards.
+
+| No. | Criterion | Limit |
+|---|---|---|
+| D1 | 15 larger events, each left out of its fit, within a factor of 2 | at least 9, and more than the power law |
+| D2 | the same within a factor of 4 | at least 13, and more than the power law |
+| D3 | sum over the 23 events (left out) over the recorded sum | 0.7 to 1.3 |
+| D4 | mean of all seasons 1950 to 2023, million EUR a year (Rechnungshof 240 to 285) | 131 to 525 |
+| U1a | September 2024, total over record | 0.5 to 2 |
+| U1b | Lower Austria takes the largest share, and at least half | yes |
+| U2a | mean yearly claims, sum of the four states, model over record | 0.5 to 2 |
+| U2b | largest year of each state within a factor of 3 | at least 3 of 4 |
+| U3a | rank correlation over the 18 state-years | at least 0.40 (chance: 5 %) |
+| U3b | mean 2015 to 2023 of each of the two states within a factor of 3 | both |
+| P | the root mean square logarithm over U1, the four means and four largest years of U2 and the two means of U3 is smaller than that of the power law | yes |
+
+Why these limits: the record itself is uncertain by a factor of 1.5 to 2 (section 8.6). A perfect law against a record with an error of a factor of 1.6 has 86 % of the events within a factor of 2 and passes D1 in more than
+99 % of cases; 9 of 15 is the share of a law whose error, record included, is a factor of about 2.3. U1 is one event: a law with that error passes U1a six times in ten, so U1a alone proves little, and all criteria have to hold.
+
+Conversions, fixed now: claims of U2 are private buildings and contents, the model gives all damage; the model is multiplied by the share of private households in 2002 (690 of 2,900 million EUR, 0.238). U3 holds no federal damage, railways or
+farms; the model is taken without a share. Both are compared at 2020 prices (AMECO deflator; U2 from its price year, as the paper states it).
+
+**Outcome.** All criteria hold: the model replaces the power law, class A. One is missed: nothing changes, the power law stays with its mark F, and the miss is reported. Class C stays closed whenever an amount fails with enough power
+(`feature-classes.md`, section 2); it opens only if D holds and the unseen part fails for lack of cases (U1b or U3a alone), with at least five comparable cases, as a range on the total.
+
 ## Sources
 
 - Dottori, F., Alfieri, L., Bianchi, A., Skoien, J., Salamon, P. (2022): A new dataset of river flood hazard maps for
@@ -286,4 +360,6 @@ What would decide:
 - BMLFUW: Ereignisdokumentation Hochwasser Juni 2013, parts 1 and 5 (quoted).
 - WIFO (2009), tables 4, 19 and 20, with Oberndorfer et al. 2007, Krapesch 2008 and the FloodRisk project (quoted).
 - BMF: Katastrophenfondsberichte 2012 to 2025 (payments by Land, quoted). Nationalrat, X. GP, 88th sitting, 21 September 1965.
+- Albrecher, H., Kortschak, D., Prettenthaler, F. (2020): Spatial dependence modeling of flood risk using max-stable processes: the example of Austria.
+  Water 12, 1805, doi:10.3390/w12061805.
 - Leopold, L. B., Wolman, M. G., Miller, J. P. (1964): Fluvial Processes in Geomorphology.
