@@ -996,7 +996,7 @@ pub(crate) struct Inputs {
     /// Height bands of every unit for snow and rain (`--height-bands CSV`).
     height_bands: Option<Vec<Vec<upstream_sim::land::HeightBand>>>,
     /// Ground of every unit whose storage spills late (`--late-ground CSV`).
-    late_ground: Option<Vec<Option<(upstream_sim::land::LateGround, Option<f64>)>>>,
+    late_ground: Option<Vec<Option<upstream_sim::land::LateRow>>>,
     pattern: Option<basin::AquiferPattern>,
     /// Pattern level of every donor's calibration catchment (`None` for zones).
     levels: Vec<Option<basin::PatternLevel>>,

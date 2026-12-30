@@ -99,14 +99,15 @@ impl LateGround {
     }
 }
 
+/// Late ground of a unit and its melt factor, mm per degree C per day (`None`: that of the unit's
+/// parameter set).
+pub type LateRow = (LateGround, Option<f64>);
+
 /// Late ground of the units from a table
 /// `unit,share,capacity_mm,shape,drainage_days,degree_day_factor` (`pipeline/late_ground.py`). The
 /// last column is the melt factor of the late ground, mm per degree C per day; empty: that of the
 /// unit's parameter set.
-pub fn parse_late_ground(
-    text: &str,
-    units: usize,
-) -> Result<Vec<Option<(LateGround, Option<f64>)>>, String> {
+pub fn parse_late_ground(text: &str, units: usize) -> Result<Vec<Option<LateRow>>, String> {
     let mut out = vec![None; units];
     for (n, line) in text.lines().enumerate().skip(1) {
         let bad = |what: &str| format!("late ground, line {}: {what}", n + 1);
@@ -259,7 +260,7 @@ pub const PARAM_BOUNDS: [(&str, f64, f64); 14] = [
 
 impl Params {
     /// Gives the unit its late ground and, on that share, the melt factor of the late ground.
-    pub fn set_late_ground(&mut self, (ground, melt): (LateGround, Option<f64>)) {
+    pub fn set_late_ground(&mut self, (ground, melt): LateRow) {
         if let Some(melt) = melt {
             self.degree_day_factor += ground.share * (melt - self.degree_day_factor);
         }

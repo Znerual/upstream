@@ -340,7 +340,7 @@ pub fn choose(
     if basin.needs_cpu_columns() {
         let c = Compute::cpu(
             compute.setting,
-            "the graphics path has no height bands and no late ground".into(),
+            "the graphics path has no height bands".into(),
             budget.cpu_members,
         );
         set_current(&c.label());
