@@ -1,0 +1,28 @@
+f0 --H 9999 --folds
+f1 --u 30
+f2 --u 50 --k0 1 --sat 0.15
+f3 --u 100 --k0 1 --sat 0.15
+f4 --ddf 3
+f5 --ddf 4.8
+f6 --u 50 --k0 1 --sat 0.15 --ddf 4.8
+f7 --dt 1.2
+f8 --u 50 --k0 1 --sat 0.15 --ddf 4.8 --dt 1.2
+g1 --u 100 --k0 1 --sat 0.15 --ddf 4.8
+g2 --u 50 --k0 1 --sat 0 --ddf 4.8
+g3 --u 100 --k0 1 --sat 0 --ddf 4.8
+g4 --u 50 --k0 2.6 --sat 0 --ddf 4.8
+g5 --u 50 --k0 1 --sat 0.15 --ddf 4
+g6 --H 1600 --u 50 --k0 1 --sat 0.15 --ddf 4.8
+g7 --H 2000 --u 50 --k0 1 --sat 0.15 --ddf 4.8
+g8 --u 50 --k0 1 --sat 0 --ddf 3
+g9 --u 30 --k0 1 --sat 0 --ddf 4
+g2 --u 50 --k0 1 --sat 0 --ddf 4.8 --folds
+h1 --H 1600 --u 50 --k0 1 --sat 0 --ddf 4.8 --folds
+h2 --H 1600 --u 30 --k0 1 --sat 0 --ddf 4.8
+h3 --H 1600 --u 50 --k0 1 --sat 0 --ddf 4
+h4 --H 1600 --u 50 --k0 1 --sat 0 --ddf 4.8 --dt 1.2
+h5 --H 1600 --u 20 --k0 1 --sat 0 --ddf 4.8
+h2 --H 1600 --u 30 --k0 1 --sat 0 --ddf 4.8 --folds
+k1 --u 10 --k0 1 --sat 0 --ddf 4.8 --folds
+k2 --u 30 --k0 2.6 --sat 0.15 --ddf 4.8
+k3 --H 1600 --u 20 --k0 2.6 --sat 0 --ddf 4.8

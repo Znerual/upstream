@@ -43,6 +43,7 @@ From `regions/common/feature_classes.toml`.
 
 ## Results against observations
 
+- 2026-12-30: [False floods of 1975, 2009 and 2023: causes found, no correction passed](validation/2026-12-30-06-false-floods-of-1975-2009-and-2023-causes-found-no-correctio.md)
 - 2026-12-30: [Flood damage, third round on the new peaks: missed at the known floods, unseen data left closed](validation/2026-12-30-05-flood-damage-third-round-on-the-new-peaks-missed-at-the-know.md)
 - 2026-12-30: [Electricity grid, fourth round: capacities of the borders met, line outages are not the largest cause of redispatch](validation/2026-12-30-04-electricity-grid-fourth-round-capacities-of-the-borders-met.md)
 - 2026-12-30: [Flood peaks, third round: number 94 passes all fourteen criteria and is on; the restrictions in the Seewinkel get worse](validation/2026-12-30-02-flood-peaks-third-round-number-94-passes-all-fourteen-criter.md)
