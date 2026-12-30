@@ -38,3 +38,22 @@ without decisions) 49.9 points against 50.2.
 **Open.** The limit levels of the Seewinkel: Land Burgenland's feasibility study of December 2021 publishes values for the 18
 sub-regions (record, section 17); whether they may be used is the owner's decision, and no value was changed. The two records
 of the small supplies cannot both be met by one number.
+
+**Merge gate** (`scripts/gate.sh merge --changed-results`, commit 2b9e3011 on main 47cbbf87, Nvidia Vulkan driver disabled):
+exit 0. Resumed and uninterrupted runs are equal in the three campaigns, and all three differ from main, as intended. Two
+earlier runs failed: `[supply.small]` of the water-use table had no status and source (a test of the CLI), and the packages
+were then older than the corrected table.
+
+**Steps for main after the merge**, in this order, from the repository root:
+
+1. `cargo build --release -p upstream-cli`
+2. `rm data/processed/austria/irrigation/irrigation-units.csv` (the step keeps an existing file, and the fields changed).
+3. `uv run --project pipeline python -I pipeline/build_country.py regions/austria/country.toml --steps loads,irrigation,supply,display`
+4. For `ybbs-opponitz`, `ybbs-greimpersdorf` and `oetztaler-ache-tumpen`:
+   `uv run --project pipeline python -I pipeline/build_region.py regions/austria/catchments/<c>.toml --steps loads,display`
+5. `cargo run --release -p upstream-godot --bin export_demand -- --catchment data/processed/<c> --water-use
+   regions/austria/water_use.toml --units <n> --out data/export/<c>` for austria 50, ybbs-opponitz 200 and
+   ybbs-greimpersdorf 200.
+6. If the 5 km package is kept: the same with `country-5km.toml` for `austria-5km`, after removing its
+   `irrigation/irrigation-units.csv`.
+7. `scripts/gate.sh warm`
