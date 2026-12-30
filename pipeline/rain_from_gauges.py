@@ -1,7 +1,7 @@
-"""Corrects the daily rain of the units by the residuals of the rain gauges of eHYD (experiment, not a pipeline step).
+"""Corrects the daily rain of the units by the residuals of the rain gauges of eHYD.
 
-Written for `docs/research/flood-peaks.md`, section 7 (form 54): the gridded rain misses floods that the gauges saw. The
-form missed one criterion of its test, so no step of `build_country.py` calls this script and no package holds its result.
+The gridded rain misses floods that the gauges saw (docs/research/flood-peaks.md, sections 7 and 19). `build_country.py` calls
+this script after the step homogenise when `[peaks]` of the country table is on (`country_peaks.py`).
 
 Method: station sums (07 to 07 h, the day of SPARTACUS) and the grid cell of the station, each divided by its own monthly mean;
 their difference is interpolated to the units by optimal interpolation (Gandin 1965, Objective analysis of meteorological

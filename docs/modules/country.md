@@ -55,6 +55,24 @@ page is the design and the stage plan; the validation numbers are in `docs/valid
   `pipeline/gkd_download.py`). A scaled fallback is the fallback gauge's series times the ratio of the means over
   the days both have (`boundary::fit_scale`): Hohenau times 0.47 for the March above the Thaya, for example. Days
   without any series (the March before 1977) get the mean of the same day of year (`docs/modules/boundaries.md`).
+
+  **How the GKD records are obtained (2026-12-28).** By hand. `https://www.gkd.bayern.de/robots.txt` (state of April 2026) closes
+  `/de/downloadcenter/enqueue_download` and `/de/downloadcenter/download` to every program, and there is no other way to a full record.
+  `gkd_download.py` used these paths until 2026-12-28 with the header of a browser; it now sends no request, converts zips downloaded by hand and
+  names the steps when one is missing. The site refused a later request with a plain client name, so its terms of use were not read again; the licence is
+  the one noted when the records were fetched. The records on disk came through the closed paths. What rests on them:
+
+  | Where | What | Committed or shipped |
+  |---|---|---|
+  | `data/raw/gkd-bayern` (67 gauges), `gkd-bayern-munich-virtual` (1) | the records | no |
+  | `data/processed/austria/boundaries`, `gauges.csv`, `gauges-derived`, and their copies at 5 km | inflow series of 13 Bavarian cuts (part of the Neu-Ulm series is a difference with a second gauge); 25 validation gauges | no |
+  | `data/export/austria/landscape/boundaries`, `austria-5km` | the same inflow series | **in the package**, not in git |
+  | `regions/austria/params/zone-calibration/bavarian-molasse`, `inn-molasse` | parameter sets calibrated on 5 and 2 of the gauges | **committed**, and in the package as zones |
+  | `regions/austria/params/regional/sets-*.csv`, `precipitation-*.csv` | choice of sets and precipitation factors; the validation gauges, the Bavarian ones among them, have a vote | **committed**, and in the package |
+  | `docs/validation` | scores | committed (figures only) |
+
+  Without them the 13 cuts would need another inflow (the mean of the day of year, or the simulated foreign land), the two zones another donor set, the step `sets` a new fit, and
+  the packages, the references and the scenario targets a new measurement. Records downloaded by hand give the same files, so nothing derived would change.
   The gauge Neu-Ulm lies below the mouth of the Iller, which the model simulates. Until 2026-12-16 its whole record entered
   the model, and the Iller (54 m3/s) twice; the records show it: daily changes correlate at 0.95 with those at Wiblingen,
   Neu-Ulm is never below Wiblingen, and Neu-Ulm (122 m3/s) with the Guenz, Mindel, Zusam, Brenz and Woernitz (43 m3/s) leaves 27 m3/s
@@ -231,11 +249,25 @@ too high before on the small catchments (2.11 against 1.71, now 1.77). On the 5 
 median KGE of the same gauges rose from 0.765 / 0.737 to 0.796 / 0.760. Validation entry of 2026-12-19, "Flood peaks:
 channel routing with local stores, 07:00 rain day and the peak objective".
 
-**Local stores whose velocity follows the flow (2026-12-28, off).** `country run --local-store-exponent 0.34` lets the
-velocity of the local stores grow with their flow (`river::local_store_day`, Leopold and Maddock 1953); the default 0 keeps the
-linear stores. Together with rain corrected by gauges (`pipeline/rain_from_gauges.py`) it missed one criterion of its test
-(`docs/research/flood-peaks.md`, section 8), and with sets fitted again two criteria of a second test (section 14); neither the
-pipeline nor the game uses it.
+**Flood form (2026-12-29, on for the 10 km map).** The model found 4 of 10 floods above the ten-year flood at gauges it had not seen, and 6 of 10 of its own were false. The third round of
+`docs/research/flood-peaks.md` changed four things together, tested once on 109 gauges never used before: hits 0.37 to 0.50, false alarms 0.64 to 0.52, median low flow error no worse.
+`[peaks]` in `country.toml` switches them (`pipeline/country_peaks.py`); `enabled = false` gives the country as before.
+
+| Part | What | Where |
+|---|---|---|
+| Rain | the residuals of 873 eHYD rain gauges against the grid, interpolated (25 km) and added; the monthly mean of a unit stays | `rain_from_gauges.py`; the forcing without them stays in `units-50/forcing-grid` |
+| Height bands | five bands of equal area in every unit for snow and rain, 6 K and 20 % of the rain per km; one soil column below | `height_bands.py`, `land::HeightBand`, `height_bands.csv` of the package, `country run --height-bands` |
+| Local stores | the velocity follows the flow to the power 0.34 (`river::local_store_day`, Leopold and Maddock 1953) | `local_store_exponent` of `params.txt`, `country run --local-store-exponent` |
+| Sets | every calibrated set in two faster versions (`<set>+fast`, `<set>+deep`), changed by the rules `[peaks.version]` | `peaks/params/` of the country folder |
+| Choice | KGE, annual maximum, floods and low flow of 360 gauges (`regions/austria/flood_gauges.csv`) in 1963-1992 | `flood_sets.py`; tables `sets-peaks-austria.csv`, `precipitation-peaks-austria.csv` |
+
+- The weight on low flow and the votes of all 360 gauges matter most for dry rivers: without them the Q95 error below 600 m grew by 0.13.
+- The set of the glacier layer stays as calibrated. The calibration steps `zones` and `seeds` run only with the form off, because its versions start from their results.
+- The 5 km map keeps its form: the bands and versions were not fitted there.
+- The rain gauges need the bundle `data/raw/ehyd/nlv.zip` (540 MB); the step `homogenise` downloads it from eHYD when it is missing.
+- Rebuild `target/release/upstream-cli` before the steps: the pipeline calls the program as it is and does not build it. The step `weather` keeps a generator that exists, so the old one must be moved away before the generator is fitted on the corrected rain.
+- `export_flood_cache` comes last. A later export of any table changes the key of the flood record, and the game then simulates the record again at its first start.
+- A package without `height_bands.csv` and `local_store_exponent` runs as before.
 
 **Bounded aquifer storage and the choice of sets (2026-12-20).** The flood-peak sets above left the aquifer storage
 free; with it the groundwater nitrate of the foreland and the safe water of the passive campaign moved off. Two

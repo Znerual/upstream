@@ -1,76 +1,45 @@
-"""Download daily mean discharge of Bavarian gauges from the Gewaesserkundlicher Dienst Bayern (GKD).
+"""Convert daily mean discharge of Bavarian gauges, downloaded by hand from the Gewaesserkundlicher Dienst Bayern (GKD).
 
 Source: Bayerisches Landesamt fuer Umwelt, www.gkd.bayern.de, data under Creative Commons Attribution 4.0
 (CC BY 4.0). The country model uses these gauges for cut points and boundary inflows on German rivers that
 eHYD does not cover (docs/modules/country.md). Format conversion only, no values change.
 
-The download centre packs the whole record of a gauge ("Gesamtzeitraum", daily means "tmw") into a zip on
-request: the script queues the request, waits until the zip is ready, unpacks it into OUT_DIR/<id>/ and writes
+**This script sends no request.** https://www.gkd.bayern.de/robots.txt (state of April 2026, read 2026-12-28) disallows
+/de/downloadcenter/enqueue_download and /de/downloadcenter/download (and the English paths) for every automated client. They are the only way to
+the full record of a gauge, so no allowed path is left for a program. Until 2026-12-28 the script used them, with the header of a browser. A person
+downloads the records instead (steps in MANUAL below), and the script unpacks and converts what lies in OUT_DIR:
 
 - OUT_DIR/<id>.csv: `date,q_m3s` (every day with a value, raw and checked data alike);
 - OUT_DIR/<id>.json: name, river and position (x, y, EPSG) from the file header, first and last day,
   and the share of unchecked raw data ("Rohdaten").
 
-Existing stations are skipped. No account and no e-mail address are needed for the full record.
+Stations converted before are skipped. A station without a record stops the script with the steps of the manual download.
 
 Usage: uv run --project pipeline python -I pipeline/gkd_download.py OUT_DIR --stations 10039802,14008006
 """
 
 import argparse
-import http.cookiejar
-import io
 import json
 import pathlib
 import re
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import zipfile
 
-BASE = "https://www.gkd.bayern.de/de/downloadcenter"
-# The portal rejects requests without browser-like headers; a generic client string is enough.
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
-    "Accept-Language": "de,en;q=0.5",
-}
 UTM = {"ETRS89 / UTM Zone 32N": 25832, "ETRS89 / UTM Zone 33N": 25833}
+MANUAL = """{station}: no record of this gauge in {out}, and this script does not fetch it: the robots.txt of
+www.gkd.bayern.de closes the download paths to programs. Download it by hand in a browser:
+  1. open https://www.gkd.bayern.de/de/downloadcenter and add the gauge {station}, parameter Abfluss;
+  2. choose the whole period (Gesamtzeitraum) and daily means (Tagesmittelwerte), and request the file;
+  3. save the zip as {out}/{station}.zip and run this step again."""
 
 
-def opener() -> urllib.request.OpenerDirector:
-    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-
-
-def request(op, url: str, data: dict | None = None, accept: str = "text/html") -> bytes:
-    body = urllib.parse.urlencode(data).encode() if data is not None else None
-    req = urllib.request.Request(url, data=body, headers=HEADERS | {"Accept": accept})
-    if data is not None:
-        req.add_header("X-Requested-With", "XMLHttpRequest")
-    for attempt in range(5):
-        try:
-            with op.open(req, timeout=300) as response:
-                return response.read()
-        except (urllib.error.URLError, ConnectionError, TimeoutError):
-            if attempt == 4:
-                raise
-            time.sleep(10 * (attempt + 1))
-    raise AssertionError("unreachable")
-
-
-def fetch_zip(station: str) -> bytes:
-    op = opener()
-    answer = json.loads(request(op, f"{BASE}/enqueue_download", {
-        "zr": "gesamt", "beginn": "", "ende": "", "email": "", "geprueft": 0, "wertart": "tmw",
-        "t": json.dumps({station: ["fluesse.abfluss"]}), "f": ""}, accept="application/json"))
-    if answer.get("result") != "success":
-        raise SystemExit(f"{station}: request refused: {answer.get('message')}")
-    link = answer["deeplink"]
-    for _ in range(120):
-        page = request(op, link).decode("utf-8", "replace")
-        if "steht zur Verf" in page:
-            return request(op, link + "&dl=1", accept="application/zip")
-        time.sleep(5)
-    raise SystemExit(f"{station}: download not ready after 10 minutes")
+def unpack(archive: pathlib.Path, folder: pathlib.Path) -> None:
+    """Unpacks a zip into a new folder; refuses members that would leave it."""
+    with zipfile.ZipFile(archive) as zf:
+        for member in zf.namelist():
+            if folder.resolve() not in (folder / member).resolve().parents:
+                raise SystemExit(f"{archive}: unsafe path {member} in the zip")
+        folder.mkdir(parents=True, exist_ok=True)
+        zf.extractall(folder)
 
 
 def convert(folder: pathlib.Path, station: str, out: pathlib.Path) -> dict:
@@ -105,21 +74,15 @@ def main() -> None:
     parser.add_argument("out", type=pathlib.Path)
     parser.add_argument("--stations", required=True, help="comma-separated GKD station numbers")
     args = parser.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
     for station in [s.strip() for s in args.stations.split(",") if s.strip()]:
         csv_path, json_path = args.out / f"{station}.csv", args.out / f"{station}.json"
         if csv_path.exists() and json_path.exists():
             continue
-        folder = args.out / station
+        folder, archive = args.out / station, args.out / f"{station}.zip"
         if not any(folder.rglob("*.csv")):
-            data = fetch_zip(station)
-            folder.mkdir(parents=True, exist_ok=True)
-            with zipfile.ZipFile(io.BytesIO(data)) as zf:
-                for member in zf.namelist():
-                    target = (folder / member).resolve()
-                    if folder.resolve() not in target.parents:
-                        raise SystemExit(f"{station}: unsafe path {member} in the zip")
-                zf.extractall(folder)
+            if not archive.exists():
+                raise SystemExit(MANUAL.format(station=station, out=args.out))
+            unpack(archive, folder)
         meta = convert(folder, station, csv_path)
         json_path.write_text(json.dumps(meta, indent=1, ensure_ascii=False))
         print(f"{station} {meta.get('name')} ({meta.get('river')}): {meta['first']} to {meta['last']}, "

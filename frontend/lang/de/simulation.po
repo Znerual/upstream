@@ -2544,6 +2544,10 @@ msgid "a GPU adapter was found"
 msgstr "eine Grafikkarte wurde gefunden"
 
 #: sim/upstream-godot/src/compute.rs
+msgid "the graphics path has no height bands"
+msgstr "die Berechnung auf der Grafikkarte kennt keine Höhenbänder"
+
+#: sim/upstream-godot/src/compute.rs
 msgid "the CPU is faster for this package: a preview {cpu_s:.1} s against {gpu_s:.1} s on {}"
 msgstr "der Prozessor ist für diese Karte schneller: eine Vorschau in {1} s gegenüber {2} s auf {3}"
 

@@ -587,6 +587,71 @@ exclude = [
     { gauge = 206078, reason = "Schwemmbach, as the Mattig" },
 ]
 
+# Flood form (docs/research/flood-peaks.md, number 94; pipeline/country_peaks.py): rain corrected by the gauges, snow and rain
+# by height inside a unit, faster runoff, and sets chosen by floods and low flows as well. Tested once on 109 gauges never used
+# before (2026-12-29): floods found 37 to 50 of a hundred, false alarms 64 to 52. `enabled = false` gives the country as it
+# was before, forcing, sets and factors included (steps homogenise, regionalise and display).
+[peaks]
+enabled = true
+sets = "regions/austria/params/regional/sets-peaks-{name}.csv"
+precipitation_factors = "regions/austria/params/regional/precipitation-peaks-{name}.csv"
+# Velocity of the local store of a unit with its flow to this power (upstream_sim::river::local_store_day).
+local_store_exponent = 0.34
+# Calibrated sets offered to every unit, each in every version below.
+pool = [
+    "bregenzerach-au", "bregenzerach-au@2", "goellersbach-obermallebarn", "goellersbach-obermallebarn@1",
+    "goellersbach-obermallebarn@2", "grosse-rodl-rottenegg", "grosse-rodl-rottenegg@1", "grosse-rodl-rottenegg@3",
+    "gurk-gnesau", "gurk-gnesau@3", "inn-molasse", "inn-molasse@1",
+    "inn-molasse@2", "kainach-voitsberg", "kamp-zwettl", "kamp-zwettl@1",
+    "kamp-zwettl@2", "lafnitz-rohrbach", "lafnitz-rohrbach@1", "lafnitz-rohrbach@2",
+    "liesing-kammern", "north-east@0", "oetztaler-ache-tumpen@2", "oetztaler-ache-tumpen@3",
+    "traun-steeg", "upper-enns", "upper-enns@2", "upper-enns@3",
+    "upper-mur", "upper-mur@2", "upper-mur@3", "ybbs-greimpersdorf-below-opponitz",
+    "ybbs-greimpersdorf-below-opponitz@1", "ybbs-greimpersdorf-below-opponitz@3", "ybbs-opponitz", "ybbs-opponitz@1",
+    "ybbs-opponitz@3",
+]
+
+# Residuals of the station rain against the grid, interpolated to the units. The bundle holds rain, snow and temperature of
+# eHYD (540 MB, terms as for the discharge, CREDITS.md); the step homogenise downloads it when it is missing.
+[peaks.rain]
+stations = "data/raw/ehyd/nlv.zip"
+correlation_km = 25
+error_share = 0.15
+
+# Equal-area bands of a unit: cooler and wetter with height, the unit's mean unchanged.
+[peaks.height_bands]
+count = 5
+lapse_k_per_km = 6.0
+rain_per_km = 0.2
+
+# Changes of a calibrated set: "*" times, "+" plus, "<" at most, "=" set.
+[peaks.version.deep]
+degree_day_factor = "*0.75"
+t_snow = "+-1.5"
+t_rain = "+1.5"
+upper_threshold = "<10"
+k0 = "*2.6"
+saturation_runoff_share = "=0.25"
+percolation = "*1.6"
+conduit_k_days = "<1"
+
+[peaks.version.fast]
+degree_day_factor = "*0.75"
+t_snow = "+-1.5"
+t_rain = "+1.5"
+upper_threshold = "<10"
+k0 = "*2.6"
+saturation_runoff_share = "=0.25"
+
+# Changed on the chosen sets; the choice runs without it.
+[peaks.after_choice]
+degree_day_factor = "*1.2"
+
+[peaks.choice]
+gauges = "regions/austria/flood_gauges.csv"
+discharge = "data/raw/ehyd/owf/Q-Tagesmittel"
+weights = { kge = 2, log = 0, maximum = 1, floods = 3, low_flow = 4 }
+
 [validation]
 min_area_km2 = 100
 # A gauge is scored when a unit outlet's upstream area lies within this share of the published area.

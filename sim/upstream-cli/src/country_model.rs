@@ -737,6 +737,10 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
         basin_text.push_str(&format!("channel_routing_km2 = {channel}\n"));
         if options.get::<u8>("local-store", DEFAULT_LOCAL_STORE)? != 0 {
             basin_text.push_str("local_store = 1\n");
+            let exponent: f64 = options.get("local-store-exponent", 0.0)?;
+            if exponent > 0.0 {
+                basin_text.push_str(&format!("local_store_exponent = {exponent}\n"));
+            }
         }
     }
     let folder = write_parameter_zones(&out, donors, &levels, &assigned, &basin_text)?;
@@ -989,6 +993,8 @@ pub(crate) struct Inputs {
     /// Factor on the precipitation corrections of every unit (`--precipitation-factors CSV`,
     /// `unit,factor`; `pipeline/precipitation_factors.py`).
     precipitation_factor: Option<Vec<f64>>,
+    /// Height bands of every unit for snow and rain (`--height-bands CSV`).
+    height_bands: Option<Vec<Vec<upstream_sim::land::HeightBand>>>,
     pattern: Option<basin::AquiferPattern>,
     /// Pattern level of every donor's calibration catchment (`None` for zones).
     levels: Vec<Option<basin::PatternLevel>>,
@@ -1082,6 +1088,16 @@ pub(crate) fn load_inputs(
                 return Err(format!("{path} does not cover every unit"));
             }
             Some(factor)
+        }
+        None => None,
+    };
+    let height_bands = match options.0.get("height-bands") {
+        Some(path) => {
+            let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            Some(
+                upstream_sim::land::parse_height_bands(&text, n)
+                    .map_err(|e| format!("{path}: {e}"))?,
+            )
         }
         None => None,
     };
@@ -1233,6 +1249,7 @@ pub(crate) fn load_inputs(
         karst_share,
         percolation,
         precipitation_factor,
+        height_bands,
         pattern,
         levels,
         velocity_reference_km2: (options.get::<u8>("downstream-velocity", 1)? != 0).then(|| {
@@ -1350,6 +1367,9 @@ impl Inputs {
                     }
                     if let Some(factor) = &self.precipitation_factor {
                         land.scale_precipitation(factor[units[k]]);
+                    }
+                    if let Some(bands) = &self.height_bands {
+                        land.bands = bands[units[k]].clone();
                     }
                     land
                 })

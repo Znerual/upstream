@@ -464,6 +464,9 @@ pub struct Parameters {
     /// With channel routing, the own runoff of every routed reach passes its local store first
     /// (`local_store = 1`, `upstream_sim::river::RiverNetwork::set_local_store`).
     pub local_store: bool,
+    /// Exponent of the velocity of the local stores on their flow (`local_store_exponent`,
+    /// `upstream_sim::river::local_store_day`); 0: linear stores.
+    pub local_store_exponent: f64,
 }
 
 /// Parses `name = value` lines into the model parameters. Land parameters follow
@@ -499,6 +502,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
             || name == "velocity_reference_km2"
             || name == "channel_routing_km2"
             || name == "local_store"
+            || name == "local_store_exponent"
             || name == "soil_frost"
             || name == "soil_frost_band_lo"
             || name == "soil_frost_band_hi"
@@ -595,6 +599,12 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
             .copied()
             .filter(|&a| a > 0.0),
         local_store: given.get("local_store").is_some_and(|&v| v > 0.5),
+        local_store_exponent: match given.get("local_store_exponent") {
+            Some(&v) if !(0.0..1.0).contains(&v) => {
+                return Err("params: local_store_exponent outside 0..1".into());
+            }
+            v => v.copied().unwrap_or(0.0),
+        },
     })
 }
 
@@ -676,6 +686,8 @@ pub struct Package {
     pub channel_routing_km2: Option<f64>,
     /// Local stores of `params.txt` (see [`Parameters::local_store`]).
     pub local_store: bool,
+    /// Exponent of the local stores (see [`Parameters::local_store_exponent`]).
+    pub local_store_exponent: f64,
     /// Parameter zones (a country model, see the module documentation); `None`: every unit uses
     /// `params`, `aquifer` and `karst`.
     pub zones: Option<Zones>,
@@ -701,6 +713,9 @@ pub struct Package {
     /// Factor on the rain and snow corrections of every unit (optional column
     /// `precipitation_factor`; the regional water balance, `docs/modules/country.md`, 1.3).
     pub precipitation_factor: Option<Vec<f64>>,
+    /// Height bands of every unit for snow and rain (`height_bands.csv`, optional;
+    /// `upstream_sim::land::HeightBand`); `None`: every unit is one column at its mean height.
+    pub height_bands: Option<Vec<Vec<land::HeightBand>>>,
     /// Map pattern of the aquifer per unit (`unit_geology.csv`: the mean log10 conductivity and
     /// specific yield of the lithology classes, NaN for a unit without mapped cells); `None` without
     /// the file or an aquifer table. The calibrations move it to their aquifer values.
@@ -816,6 +831,14 @@ impl Package {
         {
             return Err("unit_attributes.csv: precipitation_factor outside 0.1..10".into());
         }
+        let height_bands = if dir.join("height_bands.csv").exists() {
+            Some(
+                land::parse_height_bands(&text("height_bands.csv")?, units)
+                    .map_err(|e| format!("height_bands.csv: {e}"))?,
+            )
+        } else {
+            None
+        };
         let aquifer_pattern = if dir.join("unit_geology.csv").exists() {
             parse_aquifer_pattern(&text("unit_geology.csv")?, units)?
         } else {
@@ -840,6 +863,7 @@ impl Package {
             velocity_reference_km2: parameters.velocity_reference_km2,
             channel_routing_km2: parameters.channel_routing_km2,
             local_store: parameters.local_store,
+            local_store_exponent: parameters.local_store_exponent,
             zones,
             owners,
             saline,
@@ -850,6 +874,7 @@ impl Package {
             karst_share,
             percolation,
             precipitation_factor,
+            height_bands,
             aquifer_pattern,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
             pet_co2_rise: None,
@@ -1056,6 +1081,7 @@ impl Package {
             velocity_reference_km2: self.velocity_reference_km2,
             channel_routing_km2: self.channel_routing_km2,
             local_store: self.local_store,
+            local_store_exponent: self.local_store_exponent,
             zones: self.zones.clone(),
             owners: self.owners.clone(),
             saline: self.saline.clone(),
@@ -1064,6 +1090,7 @@ impl Package {
             karst_share: self.karst_share.clone(),
             percolation: self.percolation.clone(),
             precipitation_factor: self.precipitation_factor.clone(),
+            height_bands: self.height_bands.clone(),
             aquifer_pattern: self.aquifer_pattern.clone(),
             pet_co2_rise: self.pet_co2_rise.clone(),
             start: self.start,
@@ -1126,6 +1153,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
             velocity_reference_km2: _,
             channel_routing_km2: _,
             local_store: _,
+            local_store_exponent: _,
             zones: _,
             owners: _,
             saline: _,
@@ -1134,6 +1162,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
             karst_share: _,
             percolation: _,
             precipitation_factor: _,
+            height_bands: _,
             aquifer_pattern: _,
             pet_co2_rise: _,
             start: _,
@@ -1202,6 +1231,16 @@ impl upstream_sim::snapshot::Snapshot for Package {
             add(
                 "precipitation_factor",
                 debug_hash(&self.precipitation_factor),
+            );
+        }
+        // The same for the height bands and the exponent of the local stores.
+        if self.height_bands.is_some() {
+            add("height_bands", debug_hash(&self.height_bands));
+        }
+        if self.local_store_exponent > 0.0 {
+            add(
+                "local_store_exponent",
+                debug_hash(&self.local_store_exponent),
             );
         }
         add("aquifer_pattern", debug_hash(&self.aquifer_pattern));
@@ -1382,6 +1421,7 @@ mod tests {
             karst_share: vec![0.0, 0.5],
             percolation: None,
             precipitation_factor: None,
+            height_bands: None,
             observed_m3s: vec![5.0],
             zones: None,
             owners: None,
@@ -1389,6 +1429,7 @@ mod tests {
             velocity_reference_km2: None,
             channel_routing_km2: None,
             local_store: false,
+            local_store_exponent: 0.0,
             aquifer_pattern: None,
             pet_co2_rise: None,
             start: None,

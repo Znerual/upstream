@@ -18,7 +18,8 @@ Code:
 ## 1. What is saved
 
 Static data are read again from the package and the region tables when a save is loaded: units, links, terrain, the weather
-record, parameters, demand, rules, the trained weather generator. The save holds what the game changes:
+record, demand, rules, the trained weather generator. The save holds what the game changes, and with the basin the parameters of its
+land columns, because works and laws change them:
 
 - the campaign: country state with its random generator, works, laws, research, the open plan, the last season's
   outcome, the histories behind the charts and windows;
@@ -119,7 +120,13 @@ The file is written completely under a temporary name beside the target, synchro
 | Save of another package | The game loads it with that package when it lies beside the present one, else it says that the map is not installed |
 | Package with other units, links, layers or a longer weather record | Refused |
 | Package exported again, changed region tables, another build of the game | Warning; the player may load anyway |
+| Save made before the flood form of 2026-12-29 (`docs/modules/country.md`, "Flood form") | As the row before: warning, and it loads. It goes on with the parameters it was made with, that is without height bands, on the rain and the flood records of the new package |
 | Seasons computed on the GPU (possible until 2026-12-15) | Notice after the load; the seasons go on on the CPU |
+
+A save of the package before the flood form was tested on 2026-12-29: written in summer 1952 by a build and with region tables of
+2026-12-28, loaded by the new build with the new package. Its outflow over the next eight seasons lies 0.03 to 0.5 % under that of the
+same save on the old package. Its flood peaks stay those of the old parameters, while the flood records they are measured
+against are the new ones, so a flood is reported too rarely in such a game. The full effect of the form needs a new game.
 
 ## 5. Accuracy, size and time
 

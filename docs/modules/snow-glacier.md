@@ -65,6 +65,13 @@ index melt is the optimum, the radiation factors go to about zero; the layer's l
 refreezing (defaults 0.05) cost skill when uncalibrated (`--snow-holding 0 --snow-refreeze 0`).
 The energy balance calibrates roughness length and the two albedos (`snow_bounds`).
 
+### Height bands of the land column
+
+A unit of the country is about 100 km2 and can span 2,000 m, but its land column had one height: all its snow melted at once and rain fell on all of it. With `land::HeightBand`
+(`land::Params::bands`) the column keeps one snow store per band, each with its own temperature and share of the rain (means of the unit unchanged), melts them with the same degree-day factor
+and gives the sum to its one soil. `State::snow` stays the mean of the unit, so views and avalanches read what they read before; `State::band_snow` is saved. No bands: the code of one height.
+The country package has five bands (`docs/modules/country.md`, "Flood form"); glacier ice keeps its own bands. The land tiles of the land cover use the same function (`land::snow_day`).
+
 ## `glacier.rs`
 
 `Glacier { bands: Vec<GlacierBand> }`; a band holds `elevation_m`, `area_km2`,

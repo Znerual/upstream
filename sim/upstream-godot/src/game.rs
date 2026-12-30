@@ -781,6 +781,7 @@ impl Game {
                 .collect();
             model.river.set_channel_routing(Some(a), &outlet);
             model.river.set_local_store(package.local_store);
+            model.river.set_local_exponent(package.local_store_exponent);
         }
         // The map's soil-frost view needs a frozen fraction also when the catchment's frozen-ground
         // routine is off: the index is then computed beside the hydrology, which it does not change.
@@ -808,6 +809,17 @@ impl Game {
                 .unwrap_or_else(|| vec![model.params.land.clone(); package.units()]);
             for (land, f) in lands.iter_mut().zip(factor) {
                 land.scale_precipitation(*f);
+            }
+            model.unit_land = Some(lands);
+        }
+        // Snow and rain by height inside a unit (`upstream_sim::land::HeightBand`).
+        if let Some(bands) = &package.height_bands {
+            let mut lands = model
+                .unit_land
+                .take()
+                .unwrap_or_else(|| vec![model.params.land.clone(); package.units()]);
+            for (land, own) in lands.iter_mut().zip(bands) {
+                land.bands.clone_from(own);
             }
             model.unit_land = Some(lands);
         }
@@ -1905,6 +1917,7 @@ pub(crate) mod tests {
             },
             percolation: None,
             precipitation_factor: None,
+            height_bands: None,
             observed_m3s: obs,
             zones: None,
             owners: None,
@@ -1912,6 +1925,7 @@ pub(crate) mod tests {
             velocity_reference_km2: None,
             channel_routing_km2: None,
             local_store: false,
+            local_store_exponent: 0.0,
             aquifer_pattern: None,
             pet_co2_rise: None,
             start: None,
@@ -2238,6 +2252,36 @@ pub(crate) mod tests {
         }
     }
 
+    /// Height bands and the exponent of the local stores from the package reach the model: one band at the
+    /// unit's own height changes nothing, real bands change the discharge and keep the water balance closed.
+    #[test]
+    fn height_bands_and_local_exponent_of_the_package_act_and_close_the_balance() {
+        let run = |bands: Option<&str>, exponent: f64| {
+            let mut package = package(4, 3.0, true);
+            package.channel_routing_km2 = Some(1.0);
+            package.local_store = true;
+            package.local_store_exponent = exponent;
+            package.height_bands =
+                bands.map(|text| upstream_sim::land::parse_height_bands(text, 3).unwrap());
+            let mut g = Game::new(package, DEFAULT_WARMUP_YEARS).unwrap();
+            let mut q = Vec::new();
+            while let Some(r) = g.advance_season() {
+                assert!(r.balance_error_mm().abs() < 1e-6);
+                q.extend(r.daily_discharge_m3s);
+            }
+            q
+        };
+        let head = "unit,share,temperature_k,precipitation\n";
+        let flat = format!("{head}0,1,0,1\n1,1,0,1\n2,1,0,1\n");
+        let steep = format!("{head}0,0.5,4,0.8\n0,0.5,-4,1.2\n1,0.5,3,1\n1,0.5,-3,1\n");
+        let plain = run(None, 0.0);
+        for (a, b) in plain.iter().zip(&run(Some(&flat), 0.0)) {
+            assert!((a - b).abs() < 1e-9 * a.max(1.0), "{a} {b}");
+        }
+        assert_ne!(plain, run(Some(&steep), 0.0));
+        assert_ne!(plain, run(None, 0.34));
+    }
+
     /// With the frozen-ground routine off the season truth still carries a frozen fraction (the
     /// diagnostic index): high in winter, zero in summer, and the hydrology is unchanged.
     #[test]
@@ -2339,6 +2383,7 @@ pub(crate) mod tests {
             velocity_reference_km2: None,
             channel_routing_km2: None,
             local_store: false,
+            local_store_exponent: 0.0,
         };
         let zoned = |other: crate::package::Parameters| {
             let mut p = package_with_karst(6, 4.0, true, true);

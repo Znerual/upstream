@@ -68,7 +68,7 @@ with it. Five ways:
 - **Build steps** download their own inputs when they run: eHYD gauges, SPARTACUS, ERA5-Land, RGI 7, the Austrian glacier
   inventories, CORINE, HILDA+, WorldCover, GLHYMPS, UTrack, HydroWASTE, OSM, Eurostat, population (GHSL, Statistik
   Austria), INVEKOS, GLWD v2, CMIP6 (Pangeo), EURO-CORDEX (ESGF), RCMIP and PRIMAP-hist, and for the country Copernicus
-  GLO-90, HYRAS-DE, GKD Bayern, GeoNames and GHSL built-up.
+  GLO-90, HYRAS-DE, GeoNames and GHSL built-up.
 - **Economic model**: the folders `economy-*` come from `pipeline/economy_download.py` (standalone, about 1.5 GB). Without `economy-eurostat` the
   country package is built without the tables of the model, says so, and the game runs without it.
 - **`pipeline/raw_fetch.py`** (step `downloads`): the EEA Industrial Reporting v16 tables (Zenodo copy), the geology map of Austria (GeoSphere), Global Dam Watch, HydroLAKES,
@@ -77,7 +77,7 @@ with it. Five ways:
   for the country population abroad BKG VG250, CUZK RUIAN, CZSO censuses, UN WPP 2024 and the Bavarian Heft 451.
 - **Standalone scripts** for experiments: `geosphere_hourly_download.py` (the rain cascade), `gdp_series.py`, the
   satellite albedo, soil temperature and ISIMIP scripts.
-- **By hand**, with instructions in the manifest: the Bavarian municipal population table (GENESIS-Online needs a browser
+- **By hand**, with instructions in the manifest: the Bavarian gauges (GKD; its `robots.txt` closes the download to programs, `docs/modules/country.md`), the Bavarian municipal population table (GENESIS-Online needs a browser
   session; country only), and a few validation sources (E-Control balances, GZUEV station layer, mire inventories, the
   text sources of the water-use table).
 

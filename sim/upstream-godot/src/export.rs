@@ -186,6 +186,9 @@ pub struct Options {
     /// Factor on the precipitation corrections per unit (CSV `unit,factor`,
     /// `pipeline/precipitation_factors.py`): column `precipitation_factor` of the attributes.
     pub precipitation_factors: Option<String>,
+    /// Height bands of the units for snow and rain (CSV `unit,share,temperature_k,precipitation`,
+    /// `pipeline/height_bands.py`): copied to `height_bands.csv`.
+    pub height_bands: Option<String>,
     /// Unit resolution, the `n` of `units-<n>` (200 for 5 km, 40 for 1 km units).
     pub units: u32,
     /// Package directory; must already hold the display terrain (`terrain.json`, `band.u8`).
@@ -471,6 +474,15 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         }
         None => None,
     };
+    let height_bands = match &options.height_bands {
+        Some(path) => {
+            let text = read_text(path)?;
+            upstream_sim::land::parse_height_bands(&text, units)
+                .map_err(|e| format!("{path}: {e}"))?;
+            Some(text)
+        }
+        None => None,
+    };
     let mut attributes = String::from("unit,elevation_m,latitude_deg,karst_share");
     if percolation.is_some() {
         attributes.push_str(",percolation_share,percolation_mm_day");
@@ -586,6 +598,13 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     if let Some(text) = &owners_text {
         write(out, "owners.csv", text)?;
     }
+    let bands_file = Path::new(out).join("height_bands.csv");
+    match &height_bands {
+        Some(text) => write(out, "height_bands.csv", text)?,
+        // An export without the bands takes away those of an earlier one.
+        None if bands_file.exists() => fs::remove_file(&bands_file).map_err(|e| e.to_string())?,
+        None => {}
+    }
     write(out, "dates.txt", &dates_text)?;
     write(out, "forcing.f32", &forcing_bytes)?;
     write(out, "unit_attributes.csv", &attributes)?;
@@ -615,6 +634,9 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     ];
     if geology_written {
         files.extend(["geology.json", "lithology.u8", "unit_geology.csv"]);
+    }
+    if height_bands.is_some() {
+        files.push("height_bands.csv");
     }
     if owners_text.is_some() {
         files.push("owners.csv");

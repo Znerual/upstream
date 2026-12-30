@@ -11,6 +11,11 @@ name = "austria-5km"
 channel_routing_km2 = 1
 local_store = true
 
+# The flood form of the 10 km network (country.toml) was fitted and tested there only; its bands and sets are not made for
+# 5 km units.
+[peaks]
+enabled = false
+
 [grid]
 unit_blocks = 25
 # The 200 m grid, the rasters on it and the domain-indexed forcing exports of the 10 km model are read from its folder

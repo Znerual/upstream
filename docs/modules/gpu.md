@@ -138,6 +138,8 @@ balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier me
   counting it four times overestimated the CPU path by half: a spring costs more than the mean of the year.)
   With `auto` the GPU path is taken when its preview lasts no longer than the CPU path's, stays within
   `gpu_budget_s`, or has more members within it.
+- **Height bands** (`docs/modules/snow-glacier.md`): the kernels have one snow store per unit, so `choose` gives the CPU path for a package with
+  `height_bands.csv`, the 10 km country since 2026-12-29, whatever the setting; `Lockstep::new` refuses such a basin.
 - **Preview members** of the GPU path: as many as fit into `gpu_budget_s` (3 s per preview, both ensembles), at least
   the CPU path's 24, at most `gpu_members_max` (200) (`regions/common/actions.toml`, `[preview]`). On a large package,
   where 24 members take longer than the budget, a faster path shortens the wait; it does not add members.

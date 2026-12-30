@@ -492,6 +492,7 @@ fn state_of(v: &[f32]) -> State {
         upper: f64::from(v[3]),
         lower: f64::from(v[4]),
         frost: f64::from(v[5]),
+        ..State::default()
     }
 }
 
@@ -992,6 +993,9 @@ impl Lockstep {
         threads: usize,
     ) -> Result<Self, String> {
         let first = members.first().ok_or("no members")?;
+        if first.has_height_bands() {
+            return Err("height bands run on the CPU only".into());
+        }
         let storm: Vec<bool> = (0..first.columns.len())
             .map(|u| first.storm_basins.get(u).is_some_and(Option::is_some))
             .collect();

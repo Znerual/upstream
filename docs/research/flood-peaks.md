@@ -1,6 +1,6 @@
 # Flood peaks of the country model: evidence, protocol and results
 
-Round 1 (sections 1 to 8) and round 2 (sections 9 to 14) both missed their test, so the game runs without the changes.
+Round 1 (sections 1 to 8) and round 2 (sections 9 to 14) both missed their test. Round 3 (sections 15 to 20) passed: the game runs with its frozen form, number 94.
 
 Branch `game/flood-peaks-1` from main e4f93f00 (2026-12-28). Sections 1 to 5 are the evidence note and the protocol. They were
 committed before any change to the model and before any peak skill of a gauge was computed in this round.
@@ -543,6 +543,298 @@ By year: 1999 0.47 to 0.33 (15 floods), 2002 0.73 to 0.84 (51), 2005 0.24 to 0.3
 **What is in the repository.** Nothing new runs: no step, switch or table was added, and the default results are those of main. The rule, its parameter values and the checksums stand in section 13. Not measured,
 because the test failed before: effects on low-flow rules, hydropower, sediment, the water fund, irrigation, campaigns, references, scenario targets, play time, saves and the weather
 generator.
+
+# Round 3
+
+Branch `game/flood-peaks-3` from main bc81e05d (2026-12-28). Sections 15 to 17 were committed before any fit of this round and before any model output at the new
+gauges was read. All 360 gauges of rounds 1 and 2 (180, 93 and 87) are development gauges now. **Decided before the round:** number 63 is not adopted. Low flow is the
+centre of the game, so this round guards it in its own right.
+
+## 15. What is left to test on
+
+| Source | What it offers | Taken |
+|---|---|---|
+| eHYD, gauges never used | 79 gauges of 15 km2 or more with 15 complete years or more, on the grid with their area within 10 %, runoff within a factor of 1.6 of the regression of section 9, not nested above 80 % with a used gauge. **Only 19 have 50 km2 or more** (45 floods); 60 have 15 to 50 km2, less than a unit of the model | yes |
+| CHMI (Czech Republic), gauges of the Thaya basin, which is in the model | 30 gauges without a reservoir above them, 24 of 50 km2 or more. Daily discharge at `https://opendata.chmi.cz/hydrology/historical/data/daily/`, no `robots.txt` (404), CC BY 4.0 (terms of use of chmi.cz, read 2026-12-28) | yes, for low flow and KGE |
+| Years after 2023 | the eHYD bundle ends on 2023-12-31 (same size on the server today) | no |
+| Bavaria (GKD) | no path that its `robots.txt` allows (`docs/modules/country.md`) | no |
+| Switzerland, Slovenia, South Tyrol | the model holds 127, 78 and 336 km2 of them (the Inn is cut at Martina, the Rhine at Bangs): one gauge at most, so no request was made | no |
+
+**Unseen set: 109 gauges, 61 river systems, 494 floods above HQ10 (327 at the eHYD gauges, 167 at the Czech ones); 47 gauges lie below 600 m.** Periods with ten years or more: 63 gauges in 1963
+to 1992, 108 in 1993 to 2023. The Czech units have no rain gauges in the correction and keep the scaled reanalysis, so they test the parameters only.
+
+**Too few remain for the absolute criteria.** The gauges are small: number 63 finds 0.45 of the floods at 50 to 100 km2, main 0.36, and a regression on the rain found 0.48 at the harder set of round 2. A
+hit rate of 0.50 at catchments of 15 to 50 km2 would measure the size of the units and not the form. So the absolute limits are tested on the 273 known gauges of 100 km2 or more, each scored by a fit
+that did not see its river system, with a safety margin; the unseen set tests what the form gains over main and what it loses. The first part is not blind: the form is chosen with the same gauges. In round 2 this
+way of scoring gave 0.49 for the mix of the test set and the test gave 0.475.
+
+eHYD (HZB): 200154 200246 200287 200360 200428 201996 202127 202135 202275 202549 202622 202630 203042 203067 203596 203661 203844 203992 204685 204693 205047 205096 205229 205476 205583 205690 205765 205872 206003 206268 206292 206540 206664 206771 207704 207712 207720 207787 208066 208520 208769 208793 208868 208892 209130 209403 209460 209502 209593 209627 209817 209882 210542 210740 211623 211722 211805 211995 212068 212118 212225 212233 212837 213173 213389 213447 213520 213611 213769 213819 214254 214445 214536 214775 215020 230755 230896 230912 230938.
+
+CHMI (DBC): 427500 431000 432000 441000 441500 442000 444000 445100 447000 447300 448500 450500 452000 452500 455100 455200 456000 456510 456600 459000 461000 463000 465000 465100 468000 470000 472000 476000 480000 483100.
+
+## 16. Criteria of round 3
+
+Terms. *Change* of a gauge: value of the form less value of main, limited to -0.5 and +0.5, mean of the two periods 1963-1992 and 1993-2023 that have 3,650 days, then the mean over the gauges. *Q95 error*: absolute
+logarithm of simulated over observed Q95 (0.02 l/s/km2 added to both). *Summer error*: the same for the Q95 of June to September. *Low flow*: mean of the two errors. A paired mean replaces the difference of
+two medians of round 2, whose resampling error (0.059) was three times its margin.
+
+**A. Known gauges of 100 km2 or more, left out by river system (273 gauges, 1,714 floods)**
+
+| No. | Criterion | Limit | Resampling error | A form at 0.50 / 0.50 passes |
+|---|---|---|---|---|
+| A1 | hit rate | >= 0.530 | 0.023 | 10 % (0.55 passes 81 %) |
+| A2 | false alarm ratio | <= 0.475 | 0.019 | 10 % |
+| A3 | ratio of the mean annual maximum: median; quartiles | 0.90 to 1.10; 0.75 to 1.25 | 0.027; 0.026 and 0.041 | at the limit 50 % |
+| A4 | factor of the return period 2002, 2005, 2013 | <= 3 each | - | at the limit 50 % |
+
+The limits of A1 and A2 lie 1.28 resampling errors inside 0.50, so a pass says with 90 % that the form finds half of the floods. This is stricter than the plain limit and makes up for the choice on the same gauges.
+Number 63 has about 0.525 / 0.447 here: it would miss A1 as well.
+
+**B. Unseen set, one run**
+
+| No. | Criterion | Gauges | Limit | Power |
+|---|---|---|---|---|
+| B1 | hit rate less that of main | 79 eHYD | >= +0.05 | no gain passes 3 %, a gain of 0.10 97 % |
+| B2 | false alarm ratio of main less that of the form | 79 eHYD | >= +0.04 | no gain passes 9 %, a gain of 0.10 98 % |
+| B3 | change of the KGE | 109 | >= -0.022 | equal passes 90 %, worse by 0.04 fails 85 % |
+| B4 | change of the low flow | 109 | <= +0.030 | equal passes 90 %, worse by 0.05 fails 81 % |
+| B5 | change of the Q95 error in 1993-2023 | 109 | <= +0.030 | equal passes 90 %, worse by 0.05 fails 80 % |
+| B6 | change of the low flow below 600 m | 47 | <= +0.047 | equal passes 90 %, worse by 0.05 fails 54 %, by 0.08 80 % |
+
+**G. Low-flow guard for the game's own use**: 195 known gauges on the rivers of the water works (units of the transfers and those that supply 60 % of the public demand; 135 gauges) and of the irrigation
+regions (units with 80 % of the irrigated area; 133), and all 91 known gauges below 600 m; left out by river system, against main as it is.
+
+| No. | Criterion | Limit | Power |
+|---|---|---|---|
+| G1 | change of the Q95 error, 195 gauges | <= +0.023 | equal passes 90 %, worse by 0.05 fails 94 % |
+| G2 | the same, 1993-2023 | <= +0.024 | 90 %, 92 % |
+| G3 | change of the summer error, 195 gauges | <= +0.030 | 90 %, 79 % |
+| G4 | change of the Q95 error, 91 gauges below 600 m | <= +0.035 | 90 %; worse by 0.05 fails 70 %, by 0.08 94 % |
+
+0.05 is five per cent of the low flow, about the accuracy to which a rule for residual flow can be kept. Number 63 fails G4 today (+0.058, seen by its own fit).
+
+The power comes from 4,000 sets drawn by river system from the development gauges with the sizes and heights of the unseen set, with the changes of number 63; a form that changes single gauges more has less.
+B6 has no good power, and there are no more lowland gauges. Each criterion alone passes an equal form in 90 % of cases; all of them together pass it less often, about 6 in 10.
+
+**Adoption.** The form goes into the game only if **all** of A, B and G hold. Reported beside them, deciding nothing: every limit of rounds 1 and 2 on the unseen set and on the known gauges, the absolute hit
+rate and false alarm ratio of the unseen set, the KGE of the logarithms, and the floods at the Czech gauges.
+
+## 17. Rules of round 3
+
+- No choice uses the unseen set. Rain gauges are not discharge: their number and the constants of the interpolation are chosen by leaving rain gauges out.
+- The rule is countrywide; nothing is set per gauge or event. Sets and factors come from 1963 to 1992.
+- One form is frozen by a commit with its checksums. Then one call prints parts A, B and G. The protocol is not amended after its commit: if it cannot be carried out as written, the round stops and says so.
+
+## 18. Diagnosis of round 3 (360 known gauges)
+
+**Why number 63 lost low flow in the lowland.** The change of the Q95 error (part B of section 16) was taken apart step by step, each run with everything before it:
+
+| Step | Hit rate / false alarm ratio, 100 km2 or more | Q95 error, all, 1963-92 / 1993-2023 | Q95 error below 600 m | Summer error, all |
+|---|---|---|---|---|
+| corrected rain | 0.461 / 0.521 | +0.001 / +0.002 | -0.006 / -0.010 | +0.002 / +0.003 |
+| and the exponent of the local store | 0.461 / 0.511 | +0.002 / +0.005 | -0.003 / -0.002 | +0.005 / +0.010 |
+| and rule E on main's own choice of sets | 0.507 / 0.465 | -0.002 / +0.008 | +0.005 / +0.023 | +0.048 / +0.042 |
+| rule E, sets chosen again, main's factors | 0.525 / 0.451 | -0.003 / +0.003 | **+0.083 / +0.058** | +0.015 / +0.004 |
+
+Main has 0.411 / 0.577. The rain, its dry days, the percolation and the cap of the fast karst path are not the cause. **The loss came with the new choice of sets**: the score of the choice has no
+term for low flow, and at 49 of 91 lowland gauges it took another set than main. Floods gained little from it (0.507 to 0.525). So a threshold of wetness for the fast flow would have repaired
+nothing, and the repair is in the choice: a term for the Q95 of the year and of the summer, and the votes of all 360 known gauges instead of the 180 of the model's list.
+
+**Rain between stations** (rain gauges left out in ten folds, relative daily rain):
+
+| Interpolation | Period | Error (rmse) | The largest days found |
+|---|---|---|---|
+| SPARTACUS alone | 2012-2023 | 1.061 | 0.609 |
+| eHYD residuals on SPARTACUS, with GeoSphere stations | 2012-2023 | 0.796 | 0.714 |
+| INCA alone (hourly analysis, 1 km, with radar) | 2012-2023 | 0.796 | 0.710 |
+| residuals on the mean of SPARTACUS and INCA | 2012-2023 | 0.692 | 0.742 |
+
+On all years 780 stations of GeoSphere Austria raise the explained variance of the residual from 0.352 to 0.372; other lengths (20 to 50 km), error shares (0.08, 0.15) and a root of the rain change it by less
+than 0.01. **None of it finds more floods**: with the sets of number 63 the rain with the added stations gives 0.520 / 0.459 and the one with INCA from 2012 on 0.519 / 0.461, against 0.525 / 0.447. The rain of round 1 stays.
+
+**July showers and wet ground.** At 2,421 summer floods the ratio of modelled to recorded peak (each over its own mean flood) was explained by rain, area, height and season (0.11 of its variance, river systems left
+out), with the wetness of the 30 days before 0.19, with the largest hour at the nearest 5-minute gauges 0.15, with both 0.21. The sign is the reverse of the assumption: the model answers too much to wet
+ground (correlation +0.33) and too little to short rain on dry ground (-0.30 with the share of the largest hour). A flatter runoff curve (beta x 0.7) does not find more floods (section 19).
+
+**Height bands.** Five bands of equal area per unit, 6 K/km (median spread between the lowest and the highest band 280 m, 1,110 m in a tenth of the units), rain and snow, melt and pack in each band. They
+replace the wide range of the snow line of rule E, which stood for them: without both 0.506 / 0.472, with the bands 0.532 / 0.450, with the bands and half the range 0.534 / 0.443, with a KGE higher by 0.02.
+
+## 19. Forms of round 3 and the frozen form
+
+Numbers 66 to 80 use the sets and factors of number 63 (they saw their own gauges), to compare rules cheaply. All 360 gauges, hit rate / false alarm ratio at 100 km2 or more and at 50 to 100 km2, change of the KGE and of
+the Q95 error against main (1963-92 / 1993-2023).
+
+| No. | Form | 100 km2 or more | 50-100 km2 | KGE | Q95 error |
+|---|---|---|---|---|---|
+| 63 | as frozen in round 2 | 0.525 / 0.447 | 0.448 / 0.560 | +0.031 / +0.033 | -0.009 / +0.003 |
+| 66 | rain with GeoSphere stations | 0.520 / 0.459 | 0.439 / 0.560 | +0.030 / +0.033 | -0.010 / +0.002 |
+| 67 | and INCA from 2012 on | 0.519 / 0.461 | 0.446 / 0.551 | +0.030 / +0.036 | -0.011 / +0.003 |
+| 68 | 63 without the range of the snow line | 0.506 / 0.472 | 0.429 / 0.579 | +0.018 / +0.019 | -0.002 / 0.000 |
+| 69 | 68 with five bands, 6 K/km | 0.532 / 0.450 | 0.468 / 0.550 | +0.037 / +0.041 | +0.001 / +0.011 |
+| 70 | 69, rain + 40 % per km | 0.527 / 0.443 | 0.459 / 0.540 | +0.030 / +0.037 | -0.004 / +0.006 |
+| 71 | 69 with half the range | 0.534 / 0.443 | 0.476 / 0.545 | +0.038 / +0.043 | +0.006 / +0.015 |
+| 72 | 71, rain + 20 % per km | 0.535 / 0.443 | 0.478 / 0.542 | +0.035 / +0.042 | +0.003 / +0.012 |
+| 73, 74 | 71 with 5 and with 7 K/km | 0.532 / 0.449, 0.536 / 0.443 | 0.476 / 0.545, 0.476 / 0.535 | +0.043 / +0.045, +0.031 / +0.040 | 0.000 / +0.011, +0.011 / +0.018 |
+| 75, 76 | 71, melt x 1.2 and x 0.87 | 0.537 / 0.443, 0.529 / 0.449 | 0.476 / 0.544, 0.472 / 0.541 | +0.045 / +0.046, +0.030 / +0.039 | +0.009 / +0.016, +0.003 / +0.012 |
+| 77 | 71, beta x 0.7, satshare 0.35 | 0.528 / 0.460 | 0.465 / 0.545 | +0.027 / +0.026 | -0.006 / +0.004 |
+| 78 | 71, satshare 0.35 | 0.535 / 0.450 | 0.472 / 0.545 | +0.028 / +0.024 | +0.011 / +0.020 |
+| 79 | 71, k0 x 0.6 | 0.537 / 0.445 | 0.478 / 0.539 | +0.029 / +0.022 | +0.004 / +0.014 |
+| 80 | 71, UZL <= 5; and exponent 0.42 | 0.532 / 0.445; 0.536 / 0.445 | 0.478 / 0.541; 0.485 / 0.540 | +0.032 / +0.031; +0.038 / +0.042 | +0.001 / +0.010; +0.006 / +0.016 |
+
+Numbers 81 to 93 are fitted again (sets and factors from 1963 to 1992) and scored at gauges left out by river system. The pools: E as number 63; P = E without percolation x 1.6 and without the cap of the fast karst path;
+BE and BP the same two with bands and half the range; BK faster and with more melt; BM main's response with bands. Weights of the choice: KGE, KGE of the logarithms, annual maximum, floods, low flow
+(year and summer). G1 to G4 as in section 16.
+
+| No. | Pools | Weights | Hit / false (A1 >= 0.530, A2 <= 0.475) | Quartiles of the maximum | G1, G2, G3, G4 (<= 0.023, 0.024, 0.030, 0.035) |
+|---|---|---|---|---|---|
+| 81 | E | 2,1,1,1,0, votes of 180 gauges | 0.508 / 0.466 | 0.79, 1.21 | +0.037, +0.046, +0.024, **+0.134** |
+| 82 | E | 1,1,1,1,2 | 0.509 / 0.471 | 0.75, 1.20 | +0.001, +0.005, +0.003, +0.027 |
+| 83 | P | 1,1,1,1,2 | 0.507 / 0.478 | 0.74, 1.18 | +0.011, +0.023, -0.009, +0.047 |
+| 84 | E, P | 1,1,1,1,2 | 0.518 / 0.474 | 0.75, 1.16 | -0.005, +0.003, -0.019, +0.027 |
+| 85 | BE, BP | 1,1,1,1,2 | 0.525 / 0.458 | 0.77, 1.18 | -0.002, +0.011, -0.006, +0.048 |
+| 86 | BE, BP, factors from all gauges | 1,1,1,1,2 | 0.526 / 0.458 | 0.74, 1.17 | +0.011, +0.021, -0.001, +0.070 |
+| 87 | BE, BP | 2,0,1,3,2 | 0.536 / 0.454 | 0.77, 1.22 | +0.006, +0.012, -0.002, +0.055 |
+| 88 | BE, BP | 1,0,0,1,2 | 0.535 / 0.453 | 0.70, 1.18 | +0.007, +0.016, +0.017, +0.063 |
+| 89 | BE, BP | 1,1,1,3,4 | 0.5298 / 0.456 | 0.77, 1.20 | -0.010, -0.004, -0.010, +0.028 |
+| 90 | BE, BP | 1,0,1,3,4 | 0.5292 / 0.448 | 0.76, 1.24 | -0.004, -0.002, -0.007, +0.025 |
+| 91, 92 | BE, BP, BK, BM | 1,1,1,3,4 and 1,0,1,3,4 | 0.514 / 0.456, 0.506 / 0.459 | 0.76, 1.18; 0.79, 1.22 | all hold |
+| 93 | 89, then melt x 1.2, rain + 20 % per km | 1,1,1,3,4 | 0.5298 / 0.453 | 0.77, 1.19 | -0.010, -0.004, -0.009, +0.027 |
+| **94** | **BE, BP, then melt x 1.2, rain + 20 % per km** | **2,0,1,3,4** | **0.532 / 0.450** | **0.752, 1.193** | **-0.010, -0.007, -0.012, +0.033** |
+
+- The term for low flow and the votes of all gauges take the loss below 600 m from +0.134 to +0.027 without costing floods (81 to 82).
+- Bands bring about 0.01 to 0.02 in the hit rate; they are the only change of structure that helped. More pools do not help.
+- **Number 94 is the only one of fourteen fits that holds all of parts A and G, and it does so by three floods in 1,714 and by 0.002 at the lower quartile and at G4.** Fits 85 to 90, 93 and 94 differ by less than the resampling error (0.023).
+  The best of many near a limit looks better than it is, so part A must not be read as proof of 0.53; the unseen set decides.
+
+**Frozen form: number 94.** Rain `oi25` of round 1 (`rain_from_gauges.py`, 25 km, 0.15, eHYD only); exponent of the local store 0.34; `--height-bands` from `height_bands.py --gradient 0.2`; rule for all sets: UZL <= 10, k0 x 2.6,
+ddf x 0.9 (0.75 x 1.2), t_snow - 1.5, t_rain + 1.5, satshare 0.25, and as a second version of every set also perc x 1.6 and conduit <= 1; choice by unit and factors on all known gauges in 1963 to 1992. The glacier donor stays.
+
+Fit on all known gauges: 0.543 / 0.454, KGE +0.052 / +0.037, Q95 error -0.084 / -0.059 (these gauges were in the fit). Checksums (sha256, first 16 digits):
+
+| File | Checksum |
+|---|---|
+| sets per unit (`unit_donors.csv`) | `3add6cf852a9ff5a` |
+| factors | `15c3f491ef6e90d0` |
+| parameter files of the sets, in the order of their names | `4ff855e113fe9069` |
+| height bands | `5a0cf01453090ce8` |
+| corrected forcing | `b47148406b3d6611` |
+| flow of all units, frozen form | `7b40685ef62c848a` |
+| flow of all units, main | `8129048e8308e09f` |
+| flows at the known gauges, left out | `70640a3490e16f17` |
+| test script (`final.py`) | `be58e4355176ebb0` |
+
+## 20. Test of round 3 (once, 109 unseen gauges and the 273 known ones left out)
+
+Freeze 1bc92822, then one call of the test script (2026-12-29). **All fourteen criteria hold. Number 94 goes into the game.**
+
+| No. | Criterion | Limit | Number 94 |
+|---|---|---|---|
+| A1 | hit rate, 273 known gauges left out by river system (1,714 floods) | >= 0.530 | 0.532 |
+| A2 | false alarm ratio | <= 0.475 | 0.450 |
+| A3 | ratio of the mean annual maximum; quartiles | 0.90 to 1.10; 0.75 to 1.25 | 0.977; 0.752, 1.193 |
+| A4 | factor of the return period 2002, 2005, 2013 | <= 3 | 1.51, 1.90, 1.87 |
+| **B1** | **gain of the hit rate, 79 unseen gauges (327 floods)** | >= +0.05 | **+0.135 (0.367 to 0.502)** |
+| B2 | fall of the false alarm ratio | >= +0.04 | +0.115 (0.635 to 0.520) |
+| B3 | change of the KGE, 109 unseen gauges | >= -0.022 | +0.033 |
+| B4 | change of the low flow | <= +0.030 | -0.013 |
+| B5 | change of the Q95 error, 1993-2023 | <= +0.030 | -0.016 |
+| B6 | change of the low flow below 600 m, 47 gauges | <= +0.047 | +0.039 |
+| G1 | Q95 error at water works and irrigation, 195 known gauges left out | <= +0.023 | -0.010 |
+| G2 | the same, 1993-2023 | <= +0.024 | -0.007 |
+| G3 | summer error there | <= +0.030 | -0.012 |
+| G4 | Q95 error below 600 m, 91 known gauges left out | <= +0.035 | +0.033 |
+
+A minus is an improvement for errors, a plus for hit rate and KGE.
+
+**How far this carries.** A1, A3, G4 and B6 hold by little. A1 to A4 and G1 to G4 are not blind (section 19); B1 to B6 are. The gain in floods is five resampling errors. The low flow of the lowland
+is probably a little worse than in main (B6 +0.039, G4 +0.033, both inside the margin, and the margin of B6 has little power), better elsewhere.
+
+**Limits of rounds 1 and 2 on the unseen set** (they decide nothing). These gauges are smaller than those of rounds 1 and 2: 60 of 79 lie below 50 km2, less than a unit.
+
+| Limit of rounds 1 and 2 | Main | Number 94 | |
+|---|---|---|---|
+| hit rate >= 0.50 | 0.367 | 0.502 | holds |
+| false alarm ratio <= 0.50 | 0.635 | 0.520 | missed |
+| mean annual maximum 0.90 to 1.10; quartiles 0.75 to 1.25 | 0.75 | 0.84; 0.66, 1.03 | missed |
+| return period 2002 / 2005 / 2013 <= 3 | 1.83 / 10.4 / 2.36 | 1.56 / 3.52 / 2.02 | 2005 missed |
+| median KGE, 1963-92 / 1993-2023, 79 eHYD gauges | 0.543 / 0.541 | 0.613 / 0.610 | holds |
+| median Q95 error, 1963-92 / 1993-2023, 79 eHYD gauges | 0.512 / 0.370 | 0.315 / 0.378 | holds (+0.02 allowed) |
+| median KGE of the logarithms, both periods | 0.421 | 0.447 | holds |
+
+At the 30 Czech gauges the KGE rises in the median (0.426 to 0.452, 0.491 to 0.514) and not in the mean (+0.002); floods there stay poor (0.23 to 0.28 hits, 0.83 to 0.79 false), because their rain
+is the scaled reanalysis. At the 19 eHYD gauges of 50 km2 or more (45 floods) 0.42 to 0.60 hits and 0.64 to 0.50 false alarms. All gauges with records are known gauges now.
+
+## 21. Effects in the game
+
+**Record years (observed weather, main against number 94; the weather generator plays no part).** None of these numbers was used in the choice of the form.
+
+| Quantity | Main | Number 94 |
+|---|---|---|
+| groundwater heads 2003-2019, yearly means, error (rmse, m) and correlation: Marchfeld, 131 wells | 0.246, 0.60 | 0.191, 0.80 |
+| the same, Seewinkel, 75 wells | 0.210, 0.68 | 0.157, 0.83 |
+| the same, Weinviertel, 41 wells | 0.336, 0.62 | 0.317, 0.77 |
+| irrigation 2002-2023, mean; 2022 (million m3) | 56.0; 71.8 | 57.7; 71.5 |
+| irrigation of the Marchfeld, mean; highest over lowest year (record 3.1 to 6.9) | 25.9; 1.89 | 26.2; 1.91, missed in both |
+| Seewinkel, share of the irrigated area under a restriction, summer 2012; 2022 | 0.18; 0.76 | 0.73; 0.85 |
+| hydropower 2005-2022, TWh a year | 37.46 | 37.77 |
+| lowest 7-day flow of a unit, new over main: 10 %, 50 %, 90 % of the units | | 0.82, 1.03, 1.53 |
+| campaign 1950-2023 without decisions, seed 1: points; safe water; flood repair (million EUR) | 48.0; 0.951; 2,757 | 50.8; 0.956; 2,656 |
+| the same: freight stopped by closures (kt) | 5,035 | 6,362 |
+
+The columns compare main of 2026-12-29 with and without the form. **On the final state** (main 3b5cab9f with the fourth round of the irrigation, and the form; "main" is that round without the form, `irrigation-record.md`, section 16):
+
+| Quantity | Main with irrigation round 4 | Final state |
+|---|---|---|
+| groundwater heads 2003-2019, correlation: Marchfeld, Seewinkel, Weinviertel | 0.58, 0.68, 0.62 | 0.79, 0.83, 0.77 |
+| irrigation 2002-2023, mean; 2010; 2022 (million m3) | 55.0; 28.4; 77.9 | 54.7; 29.2; 74.4 |
+| Marchfeld, highest over lowest year (record 3.1 to 6.9) | 2.33 | 2.47 (37.1 over 15.0), missed in both |
+| Seewinkel restricted in summer 2012, 2020, 2022 | 0.59, 0.15, 0.59 | 0.66, 0.03, 0.62 |
+| Seewinkel restricted, fourth quarter of 2022 (record 0.15 to 0.58) | 0.67 | 0.62, missed in both |
+
+The heads of the groundwater follow the wells better in all three regions. **The restrictions in the Seewinkel get worse**: the record of 2022 allows 11 to 44 % of the area on 1 September and 15 to 58 % in the
+fourth quarter (criteria 19 and 30 of `irrigation-record.md`); main fails both (0.76 in summer, 0.82 in autumn), number 94 fails both by more (0.85, 0.85). The closure of 2012 contradicts the wells (below). These figures are those of main of 2026-12-29; the final state has 0.62 in summer and autumn. The campaign is one seed, and its
+points also move with the draws of the elections (seven lost against six).
+
+**Seewinkel 2012, against the wells** (diagnosis after the test, nothing changed). No statement of the authority on 2012 was found, but the eHYD wells of the region (16.72 E or more, 47.6 to 47.95 N) speak against the closure. In
+summer 2012 one of 36 wells with 20 full years of 1970 to 1997 fell below its lowest month of those years, the measure of the model's own limit level; in 2020 it was 24 %, in 2022 60 %. The final state closes 66 % of the
+area in 2012, 3 % in 2020 and 62 % in 2022, so 2022 agrees with this measure and 2012 does not. The summer level of 58 wells with a full record, against the mean of 2002 to 2023, was -0.17 m in 2012, -0.25 m in 2020 and -0.49 m in 2022; the final state has -0.61, -0.42 and
+-0.61 m. The summer of 2012 is thus 0.4 m too low, and it was so before (main of 2026-12-29: -0.50 m). The form is not the cause: main with the fourth round of the irrigation closes 59 % in 2012. The jump from 18 to 73 % in the table
+above came from sub-regions close to their limits, where 0.05 m decided.
+
+**Marchfeld, spread between the years** (criterion 12; diagnosis, nothing changed). With the irrigation of main of 2026-12-29 the volume of the permits, 133 mm on the equipped area taken from the Seewinkel, capped the dry years: 22,434 ha times
+133 mm is 29.8 million m3, reached in 2003, 2007, 2015 and 2017. The fourth round of the irrigation removed that ceiling in effect: the final state goes up to 37.1 million m3 (2012), against 44.9 in the record of 1992 to 2005. What remains is
+mostly the wet end: 15.0 million m3 in 2010 and 19.8 in 2008, against 9.8 in the record. The largest year is 2012, as in main, which is again the summer that the model makes too dry.
+
+**Weather generator.** Fitted again on the corrected rain (1961 to 2023, 1,216 units, rank 800; digest `b5de25099dd2c2cc`). 63 generated years of one seed over the years of the fit, median of the units:
+
+| Rain of a unit | Old generator over the gridded rain | New generator over the corrected rain |
+|---|---|---|
+| annual sum; June to August | 1.004; 1.020 | 1.004; 1.019 |
+| days of 1 mm or more | 1.006 | 1.004 |
+| standard deviation of the annual sum | 1.15 | 1.13 |
+| largest day of the year, mean; 95 % | 0.998; 1.027 | 1.031; 1.067 |
+| largest three days, mean; 95 % | 1.025; 1.031 | 1.046; 1.060 |
+
+Both generators make the years differ too much, and the largest days of the new one are about 3 to 6 % above its record, against 0 to 3 % for the old one. This is one seed, so a part of it may be chance.
+
+**Campaigns to 2100** (elections held, means of seeds 1 to 3, against main 4aa0f96c of 2026-12-29). The seeds share one weather, so after 2023 the table compares one realisation of the old generator with
+one of the new; differences of single periods are mostly the draw of the floods.
+
+| Without decisions, million EUR | 1950-2023 | 2024-2050 | 2051-2075 | 2076-2100 |
+|---|---|---|---|---|
+| flood repair, main | 2,751 | 2,669 | 2,106 | 1,196 |
+| flood repair, number 94 | 2,656 | 2,300 | 2,836 | 519 |
+| freight stopped, kt, main | 6,127 | 2,440 | 1,639 | 2,619 |
+| freight stopped, kt, number 94 | 6,939 | 2,198 | 3,502 | 2,675 |
+| drought cost, main | 0.10 | 0.08 | 0.24 | 0.10 |
+| drought cost, number 94 | 0.62 | 0.28 | 0.53 | 0.32 |
+
+GDP, electricity demand and people with public supply change by less than 0.1 % in every period. Flood repair over 2024 to 2100 falls from 5,971 to 5,655. The fund ends with a smaller reserve without decisions, because other
+governments set other levies in these runs (levy and tariff explain it in seeds 1 and 3), not because of the floods. These runs were played before the merges of 2026-12-30.
+
+**Final state** (main 3b5cab9f and the form, seeds 1 to 3, no decisions; periods as above): flood repair 2,656, 2,301, 2,836 and 519 million EUR, freight stopped 6,875, 2,299, 3,913 and 2,720 kt, drought cost 44, 6.9, 9.2 and 11 million EUR.
+The drought cost comes with the small supplies of the fourth round of the irrigation. Points without decisions 50.2, 52.8 and 51.9 to 2000, 2050 and 2100, scripted 53.4, 58.2 and 59.2; main's references were
+48.3, 51.1, 50.2 and 51.5, 56.2, 57.5, measured before its ranges of class C. All 39 scripted scenario runs win and all 39 runs without decisions lose.
 
 ## Sources
 
