@@ -1,0 +1,51 @@
+# Data that waits for the owner (2026-12-30)
+
+**The owner's rule (2026-12-30):** he sends no e-mails or written requests. He registers online and downloads by hand; the coordinator does the rest. An application under the freedom of information act is a written request too.
+
+## 1. To do by hand
+
+| Data set | What it unlocks | Where | What it takes; what the form asks |
+|---|---|---|---|
+| **Core data of the state road departments** (ANKÖ; CC BY 4.0 per data.gv.at) | State roads in the works on lines (`transport.md`, sections 26 and 27: place, size and payer; the state roads were left out before the test of section 27). Needs a protocol of its own before the notices are read | <https://ogd.ankoe.at/api/v1/notices> | No registration. Run the script (below); about 60 hours for 43,000 notices, may be stopped and resumed |
+| **STATcube: road freight by pair of states** (cube `degvk_dtab`, Statistics Austria) | The trade between the states of the economic model, which differs from the published estimates most in the self-supply (validation 2026-12-25-02); the investment that `transport.md`, section 17, puts before the search for shared pairs. No criterion is written yet | <https://statcube.at/statcube/opendatabase?id=degvk_dtab> | **Guest access, no registration** ("Login als Gast"), 10,000 cells a table, download by click. The terms forbid programs, so by hand only; reuse with the source "STATcube - Statistische Datenbank von Statistik Austria". Not checked: whether the pair of loading and unloading state is free or marked "ABO" (paid, from 62 EUR for 14 days). Only lorries registered in Austria |
+| **ENTSO-E Transparency Platform, API token** | Redispatch by element (13.1.A) and outages of lines (10.1.A/B): a target for the internal lines of the grid (`power-grid-data.md`) | <https://transparency.entsoe.eu/> | The owner has registered; the token is expected in a few days. Nothing to do now. `power-grid-data.md` says that the access is granted on request by e-mail: if no token comes, this is the likely reason |
+| **Firmenbuch web service, key** (CC BY 4.0) | Balance sheets of real firms (`economy-data.md`); `economy_download.py` skips the folder without the key | <https://justizonline.gv.at/jop/web/iwg/register> | Login with ID Austria or USP; application for "Unternehmensdaten gemäss Anhang 5 der DV (EU) 2023/138"; the key then stands in the profile (not checked again today) |
+| **Bösch 2010, "Die Lawinenbedrohung der Arlberg Westrampe"; Tiefenthaler 1973, "Natur und Verkehr auf der Arlberg-Westseite"** | Counts of interruptions of the Arlberg line: a second record for the closures of the line (`transport.md`, section 22) | Vorarlberg state library | Visit or loan. Not verified that either holds dated counts |
+| Trafikverket open interface, key (road closures in Sweden; not Austrian; whether it holds an archive is unknown) | A further record for the closures of the avalanches (`avalanche.md`, end) | <https://www.trafikverket.se/e-tjanster/trafikverkets-oppna-api-for-trafikinformation/> | Online registration and accepted licence; fields not read |
+| phaidra record `o:1312109` (University of Vienna) | unknown; it came up in the search for the limit levels | <https://phaidra.univie.ac.at/o:1312109> | Open in a browser: the server answers programs with a bot check, which was not passed around |
+
+Other registrations that earlier research names and that were not checked again: Media Cloud key (`news-data.md`, section 5), Google BigQuery with billing for GDELT (the same), Destatis GENESIS account (`klimaticket.md`).
+
+Command for the core data, from any directory (standard library only):
+
+```
+uv run --no-project python -I /home/ruzickal/Code/Privat/upstream-chains/pipeline/ankoe_download.py \
+    --out /home/ruzickal/Code/Privat/upstream-chains/data/logs/transport-works-5
+```
+
+`--hours 8` stops after a night; the same command resumes. After the merge into main the script also lies in the main checkout; `--out` stays. The robots file of the host excludes AI agents and says `ai-input=no`: decide whether a model may later be given the text of the notices, or ordinary programs only.
+
+**Note for the coordinator.** `pipeline/economy_download.py` still holds the address of ANKÖ in `PROCUREMENT`, and its folder `economy-links` fetched 418 notices from it on 2026-12-23. A rerun (`raw_sources.toml`, `docs/reproduce.md`) by an agent would request the host again. It was not changed in this round.
+
+## 2. To decide, no download needed
+
+**Limit levels of the Seewinkel.** They are published: Land Burgenland offers a study of December 2021 whose table 13 gives the release, warning and limit levels of all 18 sub-regions (`irrigation-record.md`, section 13, with the address). It states no open licence and is headed "Interner Bericht". Open: may the numbers, cited, be constants of the game, or only a check offline? With them criteria 19, 20, 30 and 32 of the irrigation can be run again (not blind).
+
+## 3. Not obtainable under the owner's rule
+
+| Data set | Only by | What stays untested |
+|---|---|---|
+| Closure logs of state roads (Vorarlberg since 2005, Tyrol since about 2013, Salzburg), Felbertauernstraße AG | written request | The rate of each stretch from the record (`transport.md`, section 23); the transfer of the place of closures to Austria (section 24); galleries and dams against closures stay out of the build menu (sections 22 to 25) |
+| Closure logs of ÖBB-Infrastruktur (railways) and ASFINAG (motorways) | written request | The same for railways; a test of the closures of Austrian lines on winters not used before (`avalanche.md`, end). The switch `release` stays off unless another record is found |
+| Speeds or lost time at motorway and railway works (ASFINAG, ÖBB); renewal programme of ÖBB by line and year | written request | The effect of works on the traffic: never tested, stays a judgement (`transport.md`, sections 26 to 28) |
+| Benefit-cost sheets of about 20 projects of the torrent and avalanche control | written request | Which entry carries the gain of a protection work (`transport.md`, section 23) |
+| Ratings of the other six avalanche warning services, with permission for a fit | letter | A common law of the danger level fitted outside Tyrol (`avalanche.md`) |
+| New limit levels of the Seewinkel (study on the system of observation, September 2023) | written request, unless published | Whether table 13 of the study of 2021 held in 2022 and 2023; limit levels of the Parndorfer Platte outside the 18 sub-regions, if any exist |
+| Sales of the KlimaTicket and the state tickets; rail person-km by quarter (`klimaticket.md`) | written request | The holders' own travel; test U3 |
+| Cantons of Uri and Bern, Iceland, Colorado (closures of roads) | written or records request | Further unseen records for the closures; not Austrian |
+
+## 4. Searched on 2026-12-30, so that it is not searched again
+
+**Closure logs: nothing found.** No open list of closures by road or line and day, and no count by year, for Vorarlberg, Tyrol, ASFINAG or ÖBB turned up. Read and empty: the yearly reports of the Tyrolean state roads of 2018 and 2025 (they name closures, count none; the other years were not read); the report on the holding in Felbertauernstraße AG for 2024; BOKU IAN report 121 (volume 1); the BOKU thesis on the life-cycle costs of temporary avalanche protection; Schweiger 2018 (TU Wien, natural hazards and railways). Web searches without a hit: parliamentary answers, Landtag answers of Tyrol and Vorarlberg, Rechnungshof and state audit reports, avalanche warning services and commissions, ASFINAG and ÖBB yearly and sustainability reports, Schienen-Control, theses. Those searches returned titles and summaries; a report that no search showed was not opened (most yearly reports of ASFINAG, ÖBB and the warning services among them). Not searched again: what `avalanche.md` and `transport.md` already list. The limit levels of Burgenland were found (section 2). `statcube` above was recorded before as "no open access"; the guest access was found today.
+
+Also seen: Statistics Austria offers files of the road freight by loading state and by unloading state, one side each (`GVK_auf_Oesterreichs_Strassen_Versand_Einladebundesland.ods` and its sisters on <https://www.statistik.at/statistiken/tourismus-und-verkehr/gueterverkehr/gueterverkehr-strasse/gueterverkehr-auf-oesterreichs-strassen>); licence not read, nothing taken.
