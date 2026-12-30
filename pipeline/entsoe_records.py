@@ -173,7 +173,7 @@ def inventory(opened: bool) -> None:
                 c["hours"] += r["hours"]
                 c["mwh"] += r["mwh"]
                 c["zero"] += r["mwh"] == 0
-                c["real"] += any(n and not n.startswith("Virtual") for _, _, n in r["assets"])
+                c["real"] += any(n not in ("", "-") and not n.startswith("Virtual") for _, _, n in r["assets"])
             rows = {y: f"{c['n']} measures, {c['hours']:.0f} h, {c['mwh'] / 1000:.1f} GWh, {c['zero']} with 0 MWh, {c['real']} with a real element"
                     for y, c in count.items()}
         elif folder.parent.name == "costs":

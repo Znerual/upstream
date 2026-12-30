@@ -1,6 +1,6 @@
 # Open data for the electricity grid: borders, congestion, lines (read 2026-12-27)
 
-Sources for `docs/modules/power.md`, sections 6 and 7. The licences of the first table were read at the source on 2026-12-27, those of the third round (last sections) on 2026-12-28.
+Sources for `docs/modules/power.md`, sections 6 to 8. The licences of the first table were read at the source on 2026-12-27, those of the third round (last sections) on 2026-12-28.
 
 | Source | Content | Licence, attribution | Use |
 |---|---|---|---|
@@ -34,6 +34,36 @@ Sources for `docs/modules/power.md`, sections 6 and 7. The licences of the first
 
 Not opened in this round: OPSD, Ember, JRC-IDEES, Global Energy Monitor, the network development plans and the operators of the state grids. The first four carry no flow by line or balance by state and season as far as their published descriptions
 are known here; that was not checked at the source.
+
+## Fourth round (2026-12-30): what the ENTSO-E Transparency Platform holds for Austria
+
+Fetched with the owner's token by `pipeline/entsoe_download.py` (at most one request a second), read by `pipeline/entsoe_records.py inventory`. Source line: "Source: ENTSO-E Transparency Platform (transparency.entsoe.eu), CC BY 4.0; modified".
+
+**Terms.** Free re-use under CC BY 4.0 holds for the items on the platform's list: 10.1.A/B, 11.1, 12.1.F/G, 13.1.A/B/C. Generation and outages of plants (14 to 16) are not on it: a check only, nothing derived from them ships. The current page of the terms answered a program with
+HTTP 403 and was not opened; the list is known at second hand and should be read in a browser by the owner before a release.
+
+Development years; the years from 2022 on were sealed until the test of `docs/modules/power.md`, section 8.
+
+| Item | Series | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 |
+|---|---|---|---|---|---|---|---|---|
+| 13.1.A measures inside Austria | number | 0 | 2 | 0 | 57 | 275 | 171 | 70 |
+| | GWh | - | 0 | - | 2.9 | 25.9 | 0.5 | 0.2 |
+| 13.1.A towards TenneT | number | 367 | 428 | 712 | 693 | 629 | 508 | 545 |
+| | GWh | 43.8 | 0 | 0 | 1,801 | 1,620 | 1,301 | 2,478 |
+| 13.1.A from TenneT | number | 3 | 3 | 25 | 47 | 57 | 42 | 32 |
+| 13.1.C cost | million EUR | 22.4 | 28.8 | 90.3 | 116.6 | 148.5 | 133.7 | 99.8 |
+| 10.1.A/B lines, zone border with Germany (each way) | outages | not asked | not asked | not asked | 10 and 9 | 148 and 149 | 174 | 0 |
+| 10.1.A/B lines, control area of TenneT (each way) | outages | not asked | not asked | not asked | 5 | 132 | 199 | 45 (5 forced) |
+| 15.1.A/B outages of units | forced | 50 | 54 | 83 | 101 | 188 | 341 | 457 |
+| | planned | 51 | 107 | 176 | 249 | 148 | 113 | 128 |
+
+Cost (13.1.C), million EUR, later years: 94.1 in 2022, 138.9 in 2023, 84.6 in 2024, 88.9 in 2025, 70.8 in 2026 to November.
+
+- **Gaps.** The energy of the measures is missing (0 MWh) in every year before July 2018 and in 561 of the 573 internal measures of 2018 to 2021. The element is a placeholder ("Virtual Tieline APG-TENNETDE", "Virtual Internal Line APG"), "-" or missing in 97 % of the measures of 2018 to 2021 towards TenneT and in all internal ones.
+  From 2015 to 2017 118 of 1,542 entries towards TenneT name St. Peter - Altheim, - Pleinting, - Simbach or Hausruck.
+- **Lines** are listed only where they cut an exchange between zones; there is no list of outages of lines inside Austria (request by control area: empty).
+- **Offered capacity** (11.1.A): every hour of 2018 to 2021 for Switzerland, Slovenia, Hungary and the Czech Republic, from October 2018 for Italy; for Germany only October 2018 to March 2020. **Physical flows** (12.1.G): every hour from 2018 (Germany and Italy from October 2018, the start of the bidding zone), Switzerland from 2015; at most 71 hours a year missing (Hungary 2020).
+- The rows of measures count after identical ones are joined. The outages count the latest revision, without withdrawn ones.
 
 ## What only the owner can obtain
 
