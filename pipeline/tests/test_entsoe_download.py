@@ -75,7 +75,7 @@ def test_refusals_stop_without_showing_the_token(monkeypatch, capsys):
 
 def test_an_answer_cut_off_on_the_way_is_asked_again(monkeypatch):
     monkeypatch.setattr(e.time, "sleep", lambda s: None)
-    opener = Opener([http.client.IncompleteRead(b"<x"), b"<x/>"])
+    opener = Opener([http.client.IncompleteRead(b"<x"), ACK % b"An unexpected error occurred: Timeout", b"<x/>"])
     assert e.call({"documentType": "A63"}, TOKEN, opener) == b"<x/>"
 
 

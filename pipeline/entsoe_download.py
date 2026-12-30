@@ -108,10 +108,13 @@ def call(params: dict[str, str], token: str, opener=None) -> bytes:
         time.sleep(PAUSE_S)
         try:
             with opener.open(request, timeout=300) as answer:
-                return answer.read()
+                body = answer.read()
+            if "unexpected error" not in (acknowledgement(body) or ""):
+                return body
+            last, wait = "error inside the platform", 30 * (attempt + 1)  # its own timeout, sent as an acknowledgement
         except urllib.error.HTTPError as e:
             body = e.read()
-            if e.code == 400 and b"Acknowledgement_MarketDocument" in body:
+            if e.code == 400 and "unexpected error" not in (acknowledgement(body) or "unexpected error"):
                 return body
             last = f"HTTP {e.code}"
             if e.code in (401, 403):
