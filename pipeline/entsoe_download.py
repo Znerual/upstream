@@ -22,6 +22,7 @@ Usage: uv run --project pipeline python -I pipeline/entsoe_download.py [--items 
 
 import argparse
 import datetime
+import http.client
 import os
 import pathlib
 import re
@@ -116,7 +117,7 @@ def call(params: dict[str, str], token: str, opener=None) -> bytes:
             if e.code in (401, 403):
                 raise Refused(f"{last} for {clean(url, token)}") from None
             wait = 660 if e.code == 429 else 30 * (attempt + 1)
-        except OSError as e:
+        except (OSError, http.client.HTTPException) as e:  # the second: an answer cut off on the way
             last = clean(f"{type(e).__name__}: {e}", token)
             wait = 30 * (attempt + 1)
         print(f"  {last}, waiting {wait} s", flush=True)

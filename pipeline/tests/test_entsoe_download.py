@@ -1,6 +1,7 @@
 """The token never leaves the request header, and windows, batches and halving cover every hour once."""
 
 import datetime
+import http.client
 import io
 import itertools
 import sys
@@ -70,6 +71,12 @@ def test_refusals_stop_without_showing_the_token(monkeypatch, capsys):
     with pytest.raises(e.Refused):
         e.call({"a": "b"}, TOKEN, opener)
     assert len(opener.requests) == 1
+
+
+def test_an_answer_cut_off_on_the_way_is_asked_again(monkeypatch):
+    monkeypatch.setattr(e.time, "sleep", lambda s: None)
+    opener = Opener([http.client.IncompleteRead(b"<x"), b"<x/>"])
+    assert e.call({"documentType": "A63"}, TOKEN, opener) == b"<x/>"
 
 
 def test_a_saved_answer_holds_no_token(tmp_path):
