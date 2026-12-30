@@ -84,7 +84,7 @@ of the weather or of the draws leaves the campaign without a closure, choose oth
 
 | Option of `merge` and `identity` | What it adds or changes |
 |---|---|
-| `--changed-results` | a difference from main is a note, not a failure. The Austria campaign from 2023 must then differ from main |
+| `--changed-results` | a difference from main is a note, not a failure. The Austria campaign from 2023 must then differ from main. A package that main cannot read is not compared (below) |
 | `--economy off` | Austria from 2023 with the economic model refused (`UPSTREAM_ECONOMY=off`) must equal that of main |
 | `--with FILE:KEY=VALUE,...` | Austria from 2023 with these values in a copy of `regions/`, e.g. `--with austria/market:enabled=true,common/economy2:chains.enabled=true`: resumed equals uninterrupted. Can be given several times, one campaign each |
 | `--with-elections FILE:KEY=VALUE,...` | as `--with`, for switches that act only on elections, e.g. `--with-elections austria/voters:coupling.elections=true`. The other campaigns keep the office whatever an election says (`UPSTREAM_DEV_KEEP_OFFICE`), so such a switch does nothing in them. These campaigns can lose it, and the defaults are played once more in the same way for the comparison |
@@ -160,6 +160,12 @@ What the results prove:
   wrong, or the change does not take part (no tables in the package, a switch that is off). A campaign that does not reach these years says
   so in a note. A branch that changes nothing in Austria after 2023 goes without the flag; if the Ybbs or the record years differ then,
   that failure is the change, and the report of the branch has to say so.
+- A branch may give the package something that main's program refuses, such as a new parameter in `params.txt`. When the package
+  loader of main's program rejects it (`save_check compare` exits with 3; a parse or schema error, a missing file of the package),
+  `--changed-results` notes `note <name>: main <sha> cannot read this package (<error>); no comparison with main`. The campaign of the
+  branch is still played, its resumed run must equal the uninterrupted one, and the third campaign must reach the simulated economy.
+  A crash of main's program, a failure while it plays or in anything but the package loader fails the gate, and so does a rejected
+  package without the flag. A main from before this exit code exits with 1 and fails too.
 - `--with` fails when the switches change nothing against the defaults. It does not compare with main.
 
 ## What the gate does not cover

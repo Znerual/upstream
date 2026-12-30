@@ -139,6 +139,10 @@ expect "damage: the program" "$(go i)$(grep -c 'program save_check .* damaged' "
 arguments=(compare PACKAGE 3 2 nonsense:1)
 if go j > /dev/null; then bad "a failed run passes"; else ok "a failed run fails"; fi
 expect "a failed run is not kept" "$(grep -rl nonsense "$store"/runs/*/key.txt | wc -l)" 0
+expect "a failed run: its exit code" "$(cat "$work/j/exit-code")" 1
+arguments=(compare PACKAGE 3 2 campaign:1960)
+cp -a "$package" "$work/rejected" && echo "no_such_parameter = 1" >> "$work/rejected/params.txt"
+if go l "$work/rejected" > /dev/null; then bad "a rejected package passes"; else expect "a package that the loader rejects: exit code" "$(cat "$work/l/exit-code")" 3; fi
 arguments=(compare PACKAGE 1 1 campaign:1960)
 sources=""
 expect "sources without a key: played" "$(go k)" "run played"

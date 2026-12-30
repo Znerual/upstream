@@ -226,7 +226,7 @@ records_folder() { # PROGRAM SOURCES PACKAGE CONTENT REGIONS
 # play_run LABEL PROGRAM SOURCES FROM PACKAGE CONTENT REGIONS_FOLDER REGIONS TO PLACE: plays one run and puts it at PLACE; when it must not
 # be kept, its files go to TO alone and the result is 3. (Under the lock of the run.)
 play_run() {
-    local label="$1" package="$5" content="$6" folder="$7" new start program_file records keep=1
+    local label="$1" package="$5" content="$6" folder="$7" new start program_file records keep=1 code=0
     program "$2" "$3" "$4"
     case $? in 0) ;; 3) keep=0 ;; *) return 1 ;; esac
     start=$SECONDS
@@ -240,11 +240,12 @@ play_run() {
     exec 5> "$store/locks/use-$(basename "$(dirname "$program_file")").lock" 6> "$store/locks/use-$(basename "$records").lock"
     flock -s 5; flock -s 6
     mkdir -p "$records" && touch "$records/used"
-    if ! start_run "$package" "$folder" "$new/out" "$records"; then
-        # The caller sees what the run said; a failed run is not kept.
+    start_run "$package" "$folder" "$new/out" "$records" || code=$?
+    if ((code)); then
+        # The caller sees what the run said, and its exit code in the file exit-code of TO; a failed run is not kept.
         echo "error: the run failed: $label"
         tail -n 20 "$new/out/stdout" "$new/out/stderr"
-        [[ -z "$9" ]] || { rm -rf "$9"; mkdir -p "$(dirname "$9")"; cp -a "$new/out" "$9"; }
+        [[ -z "$9" ]] || { rm -rf "$9"; mkdir -p "$(dirname "$9")"; cp -a "$new/out" "$9"; echo "$code" > "$9/exit-code"; }
         rm -rf "$new"
         return 1
     fi
