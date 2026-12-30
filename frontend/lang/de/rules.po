@@ -2328,12 +2328,12 @@ msgid "Published figures, quoted one by one. The game has no lines between the f
 msgstr "Veröffentlichte Einzelwerte. Das Spiel kennt keine Leitungen zwischen den Bundesländern und simuliert keine Engpässe, daher folgt aus diesen Werten nichts."
 
 #: regions/common/feature_classes.toml
-msgid "Austrian Power Grid (APG), annual balances and report on the grid reserve of August 2026; Federal Ministry of Economy, Energy and Tourism (BMWET)"
-msgstr "Austrian Power Grid (APG), Jahresbilanzen und Bericht zur Netzreserve vom August 2026; Bundesministerium für Wirtschaft, Energie und Tourismus (BMWET)"
+msgid "ENTSO-E Transparency Platform (transparency.entsoe.eu), costs of congestion management 13.1.C, CC BY 4.0; Austrian Power Grid (APG), annual balances and report on the grid reserve of August 2026; Federal Ministry of Economy, Energy and Tourism (BMWET)"
+msgstr "ENTSO-E Transparency Platform (transparency.entsoe.eu), Kosten des Engpassmanagements 13.1.C, CC BY 4.0; Austrian Power Grid (APG), Jahresbilanzen und Bericht zur Netzreserve vom August 2026; Bundesministerium für Wirtschaft, Energie und Tourismus (BMWET)"
 
 #: regions/common/feature_classes.toml
-msgid "2022 to 2025"
-msgstr "2022 bis 2025"
+msgid "2016 to 2025"
+msgstr "2016 bis 2025"
 
 #: regions/common/feature_classes.toml
 msgid "Prices, holders and cost of the tickets as they were recorded. No travel, no approval and no budget follows from them. If you change a price, the simulation moves the last count: that rule passed its test and is no part of this record."
