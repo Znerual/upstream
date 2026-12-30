@@ -391,3 +391,22 @@ fn reads_a_file() {
         }
     }
 }
+
+#[test]
+fn a_source_with_its_own_entry_is_translated_also_when_it_names_a_licence() {
+    let c = german(&[
+        ("Source:", "Quelle:"),
+        (
+            "Records of the office, CC BY 4.0",
+            "Aufzeichnungen des Amts, CC BY 4.0",
+        ),
+    ]);
+    assert_eq!(
+        c.translate("Source: Records of the office, CC BY 4.0."),
+        "Quelle: Aufzeichnungen des Amts, CC BY 4.0."
+    );
+    assert_eq!(
+        c.translate("Source: A paper, CC BY 4.0."),
+        "Quelle: A paper, CC BY 4.0."
+    );
+}

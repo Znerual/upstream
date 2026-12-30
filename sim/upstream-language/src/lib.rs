@@ -727,7 +727,12 @@ impl Catalogue {
                 && let Some(hit) =
                     self.exact_entry(&format!("{head}:"), &lower(&format!("{head}:")))
             {
-                return (format!("{hit} {rest}"), 0);
+                // A source with an entry of its own is translated, with or without the full stop of the line.
+                let body = rest.strip_suffix('.').unwrap_or(rest);
+                let own = self
+                    .exact_entry(body, &lower(body))
+                    .map(|own| format!("{own}{}", &rest[body.len()..]));
+                return (format!("{hit} {}", own.as_deref().unwrap_or(rest)), 0);
             }
             return (text.to_string(), 0);
         }
