@@ -26,7 +26,21 @@ It acts on the import price of food, by it the consumer food price, the farm inc
 
 ## Campaigns at both ends of the range
 
-@@ENDS@@
+Austria to 2100, seed 1, on the branch with main 13118337 merged, played on 2026-12-30. Low end: chance 3.9 % a year, size 8.5 %. High end: 14.0 % and 16.0 %. Indices are means over the period, 1 is no change.
+
+| | without decisions, low | without decisions, high | steady strategy, low | steady strategy, high |
+|---|---|---|---|---|
+| Points to 2000 / 2050 / 2100 | 48.7 / 51.2 / 50.3 | the same | 52.5 / 56.8 / 58.4 | the same |
+| Import price of food, 2028 to 2050 | 1.020 | 1.052 | 1.020 | 1.052 |
+| Import price of food, 2051 to 2100 | 1.023 | 1.049 | 1.023 | 1.049 |
+| Consumer food price, 2028 to 2050 | 1.006 | 1.016 | 1.006 | 1.016 |
+| Consumer food price, 2051 to 2100 | 1.007 | 1.016 | 1.007 | 1.016 |
+| Farm income, 2028 to 2050 | 1.009 | 1.024 | 1.009 | 1.025 |
+| Farm income, 2051 to 2100 | 0.981 | 0.994 | 0.981 | 0.994 |
+| Mean approval, whole campaign | 65.9 | 65.5 | 54.9 | 54.6 |
+| Elections lost | 3 | 3 | 8, the same years | 8, the same years |
+
+The range moves food prices and farm income visibly and the approval by 0.3 to 0.4 points. It changes neither points nor the outcome of an election, and GDP by less than 0.001 %. With a drawn position (the default) the points are those of both ends.
 
 With the switch off the runs to 2100 without decisions (three packages, seed 1) equal those of the build before the card in every figure.
 
