@@ -108,7 +108,7 @@ def cooling(first, last, limit: float | None) -> dict:
     forced = sum(daily(lost[p][1]) * in_service(p, year) for p in RIVER)
     base = sum((PLANTS[p][0] - daily(lost[p][0] - lost[p][1])) * in_service(p, year) for p in RIVER)
     low, high = summer & (q < limit), summer & (q >= limit)
-    share = lambda s: forced[s].sum() / base[s].sum()  # noqa: E731 - used three times below
+    share = lambda s: forced[s].sum() / base[s].sum()
     # Blocks of ten days, because an outage lasts for days.
     block = np.arange(len(q)) // 10
     boot = []
@@ -179,6 +179,42 @@ def lines(first, last) -> dict:
     chance = [compare(h, np.roll(out, s), key)[0] for s in range(14, len(h) - 14)]
     return {"days": len(h), "days_out": int(out.sum()), "hours": float(h.sum()), "ratio": ratio, "extra_share": extra,
             "p": float(np.mean(np.array(chance) >= ratio))}
+
+
+BORDERS = ["de-lu", "ch", "it-north", "si", "hu", "cz"]
+
+
+def series(item: str, first, last) -> np.ndarray:
+    """MW by hour of a series of flows or capacities; hours without a value are NaN."""
+    n = hours(first, last)
+    total, weight = np.zeros(n), np.zeros(n)
+    for doc in records.documents(records.RAW / item, last):
+        for ts in doc:
+            for p in ts:
+                if records.tag(p) != "Period":
+                    continue
+                for a, h, v in records.points(p):
+                    k = (a - first).total_seconds() / 3600
+                    if h <= 1.0:
+                        if 0 <= k < n:
+                            total[int(k)] += h * v
+                            weight[int(k)] += h
+                    else:
+                        s = span(first, n, a, h)
+                        total[s] += v
+                        weight[s] += 1.0
+    return np.where(weight > 0, total / np.maximum(weight, 1e-9), np.nan)
+
+
+def imports(first, last) -> dict:
+    """Net import over all borders (12.1.G) and the capacity offered for imports by border (11.1.A, day ahead), MW."""
+    net = sum(series(f"flows/{b}-at", first, last) - series(f"flows/at-{b}", first, last) for b in BORDERS)
+    out = {"hours": int((~np.isnan(net)).sum()), "highest_import": float(np.nanmax(net)), "highest_export": float(-np.nanmin(net)),
+           "import_999": float(np.nanquantile(net, 0.999)), "export_999": float(np.nanquantile(-net, 0.999))}
+    for way, name in (("import", "{}-at"), ("export", "at-{}")):
+        by = {b: series("capacities-day/" + name.format(b), first, last) for b in BORDERS}
+        out[way] = {b: [float(np.nanmean(x)), float(np.mean(~np.isnan(x)))] if (~np.isnan(x)).any() else [None, 0.0] for b, x in by.items()}
+    return out
 
 
 def show(name: str, values: dict) -> None:
