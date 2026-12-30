@@ -1423,6 +1423,9 @@ class Country:
                   "--karst-table", ROOT / self.region["lithology_settings"]["karst_table"],
                   *(["--waterbodies", bodies] if bodies.exists() else []),
                   *(["--unit-zones", residents[-1]] if residents else []))
+        small = table.with_name("small_supplies.csv")
+        if small.exists() and residents:
+            br.python("small_supplies.py", small, residents[-1], self.dir / "supply/small_supplies.csv")
 
     def climate_patterns_fit(self):
         """Pattern scaling fitted over the country's box, as for a catchment (build_region.py climate_patterns): the

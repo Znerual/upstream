@@ -129,10 +129,10 @@ Results marked "branch" were reported on branches that are not in main at 1b7c31
 | Holders of tickets after a change of the price | A | `klimaticket.md`, section 20; entry 2026-12-28-18 |
 | Days with damages of avalanches, danger level | A | `avalanche.md`, sections 34 to 39; entry 2026-12-28-19 |
 | Electricity of the states 2005 to 2025; recorded tickets | B | shown, act on nothing |
-| Food price spikes after 2024 | C, mark pending | `food-price-spikes.md`; the branch `game/water-demand-links-2` brings card and mark |
+| Food price spikes after 2024 | C | `food-price-spikes.md`, `docs/modules/food-trade.md` |
 | Closures of lines by the 95 mm snow rule | C, labelled | fitted to the frequency of one line, found none of three closures in the winter 2011/12; `avalanche-closures.md` |
 | Own water of industry and power stations | B, but it acts | the recorded volumes are an input of the water balance; section 13 |
-| Growth of air conditioning | table only | no usable record (`docs/research/food-spikes-heat-pumps.md`, section 3); a candidate for C |
+| Response of electricity to heat, growing with the climate (air conditioning) | A | three criteria met on unseen data (`docs/research/water-demand-round-2.md`) |
 
 ## 11. Decisions
 
@@ -174,7 +174,7 @@ Sizes are estimates. Their basis is that rounds of similar extent in this reposi
 | Tickets of the record | B | no | Economy window, tab "Travel this season" |
 | Own water of industry and power stations | B | **yes** | Supply window |
 | Days closed for avalanche danger, 0.6 to 5 days from 8 closures | C | yes | Economy window, tab "Trade"; map layer "Transport" |
-| World food price spikes, 3.9 to 14.0 % a year from 5 episodes | C | yes | pending, `game/water-demand-links-2` |
+| World food price spikes, 3.9 to 14.0 % a year from 5 episodes | C | yes | Food window |
 | Lines closed by debris flows, 0.5 to 1.5 closed railway lines a year from 8 events | C | yes | see below |
 | Lines blocked by deep snow, 0.5 to 1.1 events a year on main roads from 11 events | C | yes | see below |
 | Works on motorways, 0.9 to 12.9 million EUR a contract from 354 contracts | C | no | Economy window, tab "Trade" (section 14) |
@@ -198,7 +198,6 @@ Decided 2026-12-29: none is switched off, each carries a mark of its own kind (s
 | Lines closed by floods (`flood_km`, `flood_days_rail`, `flood_days_water`) | estimate | four dated closures of railways, four of the Danube; the days on roads come from 51 events; design levels by judgement | as debris flows |
 | Network of large firms (`firm_network`) | estimate | no open source names supplier links; on by decision of the owner | Economy window, tab "Trade" |
 | Damage of ice jams, debris flows and avalanches to waterworks (`hazards.toml`, `[damage]`) | estimate | sums for single flood years, no case with cause and cost | budget, front page, preview of a work |
-| Response of the electricity demand to hot days (`energy.toml`, `cooling_share`) | estimate | one study; `game/water-demand-links-2` replaces it | Energy window, spring to autumn |
 | Effects of world events (`world_events.toml`) | estimate | dates and the rise of prices are record (section 16); approval, output, laws and research are game design | newspaper, causes of the approval |
 | Flood damage (power law) | failed its test | 2 of 10 held-out floods within a factor of 2 (entry 2026-12-28-07); `game/flood-peaks-3` works on it | budget, front page, preview of a work |
 | Path of the economic model after the record | failed its test | does not beat an autoregression (entry 2026-12-23-08); on by an earlier decision of the owner | Economy window |
@@ -227,7 +226,7 @@ says what it is, in both languages, in every view that shows its effect.
 
 1. **Closed list.** Both kinds are for rules that were in the game on 2026-12-28. No new feature may enter with them; a new feature is class A, B or C, or it is not built. The list stands in the code
    (`OLDER_RULES` in `sim/upstream-godot/src/feature_classes.rs`), and a test refuses every other name.
-2. **The list only shrinks.** A rule leaves it when five cases give a range (class C), when a law passes a test (class A), or when the rule is removed. Debris flows and deep snow left it on 2026-12-29.
+2. **The list only shrinks.** A rule leaves it when five cases give a range (class C), when a law passes a test (class A), or when the rule is removed. Debris flows and deep snow left it on 2026-12-29, the response of the electricity demand to hot days on 2026-12-30: the law that grows with the climate (class A, section 10) took its place; saves from before keep the constant share.
 3. **Class C stays closed to a refuted mechanism** (section 2). A rule of kind F can only be replaced.
 4. An estimate that comes to five cases is refused by the check of the table until it has moved to class C.
 

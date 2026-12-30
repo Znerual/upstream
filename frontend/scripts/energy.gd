@@ -15,7 +15,6 @@ const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
 const WARN := Style.CAUTION
 const SEASONS := ["winter", "spring", "summer", "autumn"]
-const WARM := [1, 2, 3]  # seasons that can have days for cooling
 ## Symbol colours by the class of `hydro_views::class_of`: ink for a working plant, the caution
 ## colour for a stressed river, the faint ink for a plant not yet running.
 const CLASS_COLORS := [Style.INK, Style.INK, Style.CAUTION, Style.CAUTION, Style.INK_3, Style.INK, Style.INK]
@@ -277,10 +276,6 @@ func fill(panels, body: VBoxContainer) -> void:
 		_cell(row, r[0], 200)
 		_cell(row, "%.0f GWh" % r[1], 110)
 		_cell(row, r[2], 420, DIM_TEXT)
-		if r[0] == "Consumption" and int(m["season"]) in WARM:
-			var cooling := _row(body)
-			_cell(cooling, "of it cooling on hot days", 200)
-			ClassMark.add(cooling, "hot_day_demand")
 	var price := "no carbon price" if m["carbon_price"] <= 0.0 else "carbon price %.0f EUR per tonne" % m["carbon_price"]
 	if not idle.is_empty():
 		_label(body, "Nothing this season from %s." % " or ".join(idle), 11, DIM_TEXT)

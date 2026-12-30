@@ -236,7 +236,7 @@ impl SeasonWeather {
         let n = package.units();
         let values = &package.forcing[day * n * VARIABLES..(day + 1) * n * VARIABLES];
         let date = package.dates[day];
-        let doy = date.day_of_year();
+        let sun = pet::SunDay::new(date.day_of_year());
         let mut row = Vec::with_capacity(n);
         for u in 0..n {
             let v = |k: usize| f64::from(values[u * VARIABLES + k]);
@@ -253,7 +253,7 @@ impl SeasonWeather {
             };
             let snow = p * share * params.land.snow_correction;
             let p = p * (1.0 - share) + snow;
-            let ra = pet::extraterrestrial_radiation(package.latitude_deg[u], doy);
+            let ra = pet::radiation_on(package.latitude_deg[u], &sun);
             let wind = if v(5).is_finite() { v(5).max(0.0) } else { 0.0 };
             row.push(UnitDay {
                 rain_mm: (p - snow) as f32,

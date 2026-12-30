@@ -390,6 +390,11 @@ larger towns. Prior for `away_share`: 59 % of the employed in Styria work outsid
 municipality (Landesentwicklung Steiermark 2023), about half of the people are employed, a third of
 the day at work; the Altona check below.
 
+`Mixing::force` leaves out the origins without infected people and the places without a hazard, whose terms are exact zeros: on
+a day without cholera the first sum is not formed at all. The sums keep their order, so the bits are those of
+the plain loops (test `force_equals_the_plain_sums_bit_for_bit`). The pool of threads takes part only from 4 million pairs on;
+for the 1,216 units of Austria, waking it cost more than the sums.
+
 | Symbol | Value | Source and status |
 |---|---|---|
 | alpha, N50 | 0.25, 243 cells | Beta-Poisson fit of the Hornick et al. 1971 volunteer data with buffer (Haas, Rose and Gerba 1999), as listed in the QMRA Wiki (experiment 249) and used in a 2024 river QMRA (Discover Water, doi 10.1007/s43832-024-00059-z); partial (QMRA Wiki not re-read) |
@@ -631,6 +636,11 @@ modelled, so the river FC comes from the plants only.
   the stores with the steady state for mean flows and the lateral flows of the spin-up heads, cells
   taken by falling head so that every feeding cell comes first (a store without outflow is capped
   at 200 years of residence).
+- **Reduced part of a cell** (`coupling::ReducedPart`, package file `landscape/quality/redox-units.csv`, 2026-12-28). A groundwater body
+  with oxygen measurements has a share of reduced water (`regions/austria/groundwater_redox.csv`, only the Seewinkel, 0.46). The cell then
+  consists of an oxic and a reduced part that exchange no water. Each gets its share of the recharge, the nitrate and the outflow; only the
+  reduced part loses nitrate, with the half-life above, also beside the subsurface loss law. At steady state the cell holds `(1 - s) + s / (1 + k T)`
+  of the nitrate without decay, `T` being the residence time. One mixed box with the rate `s k` would lose far more, because all its water decays.
 - **Mixing volume of the aquifer cells** (`GroundwaterQuality::mixing_m3`, 2026-12-21; opt-in, off for Austria). With
   `[groundwater.mixing_volume]` at 1 in the region's `quality.toml` (or `UPSTREAM_MIXING_VOLUME=1`; default 0) the nitrate
   and dissolved solids of an aquifer cell mix in a volume of their own, `area outside karst x mixing depth x effective porosity`

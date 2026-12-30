@@ -1,5 +1,7 @@
 # Two tables of the society module: world food price spikes, heat pumps and air conditioning (2026-12-28)
 
+The second round, with other data, is in `water-demand-round-2.md`: the cooling water of power stations and the response of the electricity demand to heat passed, the water of industry failed again.
+
 Written before the series below were opened or any model was fitted. Seen before: the spike years named in
 `docs/modules/food-trade.md` (1973-74, 2008, 2011, 2022), and from search results the heat pump stock of all types in 2023 and 2024
 (about 491,000 and 537,000) and the sales of 2022 and 2024. The heat pump test is therefore not fully blind for its last end point.

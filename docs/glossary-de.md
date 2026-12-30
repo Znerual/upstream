@@ -53,6 +53,8 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | government, coalition, junior partner | Regierung, Koalition, Juniorpartner | |
 | seat, term | Sitz, Amtszeit | |
 | campaign, scenario, sandbox | Kampagne, Szenario, Sandbox | |
+| untested range (mark of class C) | ungeprüfte Spanne | `docs/design/feature-classes.md`, section 6 |
+| scenario event | Szenario-Ereignis | drawn, without a cause in the game |
 | debrief | Bilanz | |
 | save (noun) | Spielstand | |
 | Day Zero | Tag Null | the day the capital runs dry |

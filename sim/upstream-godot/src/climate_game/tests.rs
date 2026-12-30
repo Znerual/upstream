@@ -208,6 +208,7 @@ pub(crate) fn package() -> Package {
         aquifer_pattern: None,
         pet_co2_rise: None,
         start: None,
+        sites: Default::default(),
     }
 }
 

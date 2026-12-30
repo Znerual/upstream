@@ -472,6 +472,10 @@ msgid "No electricity for the pumps and works"
 msgstr "Kein Strom für die Pumpen und Werke"
 
 #: regions/common/explain.toml
+msgid "House wells and small springs run short. The wells and pipes of the town do not reach these people."
+msgstr "Hausbrunnen und kleine Quellen geben zu wenig Wasser. Die Brunnen und Leitungen des Ortes erreichen diese Menschen nicht."
+
+#: regions/common/explain.toml
 msgid "The river at {place}"
 msgstr "Der Fluss bei {1}"
 
@@ -2352,8 +2356,8 @@ msgid "Own water of industry and power stations"
 msgstr "Eigenes Wasser von Industrie und Kraftwerken"
 
 #: regions/common/feature_classes.toml
-msgid "The volumes are those of the national statistics, and the game takes this water from rivers and wells. For years after the record the last recorded volumes are carried on, which is an assumption. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
-msgstr "Die Mengen stammen aus der österreichischen Statistik, und das Spiel entnimmt dieses Wasser aus Flüssen und Brunnen. Für Jahre nach der Aufzeichnung gelten die letzten erfassten Mengen weiter; das ist eine Annahme. Vor 1980 und von 2003 bis 2017 sind die meisten Jahre geschätzt, und das Kühlwasser nach 2019 ist eine Untergrenze."
+msgid "The volumes are those of the national statistics, and the game takes this water from rivers and wells. After the record the last year stays; from then on the cooling water of the power stations follows their generation, a rule that passed its test and is no part of this record. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
+msgstr "Die Mengen stammen aus der österreichischen Statistik, und das Spiel entnimmt dieses Wasser aus Flüssen und Brunnen. Nach der Aufzeichnung gilt das letzte Jahr weiter; das Kühlwasser der Kraftwerke folgt ab dann ihrer Erzeugung, eine Regel, die ihre Prüfung bestanden hat und nicht Teil dieser Aufzeichnung ist. Vor 1980 und von 2003 bis 2017 sind die meisten Jahre geschätzt, und das Kühlwasser nach 2019 ist eine Untergrenze."
 
 #: regions/common/feature_classes.toml
 msgid "Statistik Austria, water use in industry; Eurostat, water abstraction; environmental statements of single works"
@@ -2384,8 +2388,8 @@ msgid "World food price spikes"
 msgstr "Preissprünge bei Lebensmitteln am Weltmarkt"
 
 #: regions/common/feature_classes.toml
-msgid "After the record a spike of the import prices comes with the frequency of the record. Nothing in the game causes it."
-msgstr "Nach der Aufzeichnung kommt ein Sprung der Importpreise so häufig wie in der Aufzeichnung. Nichts im Spiel verursacht ihn."
+msgid "After the record a spike of the import prices comes with the frequency of the record. Nothing in the game causes it. Its size is that of a recorded spike, 8.5 to 16.0 %, and half of it comes again in the next year."
+msgstr "Nach der Aufzeichnung kommt ein Sprung der Importpreise so häufig wie in der Aufzeichnung. Nichts im Spiel verursacht ihn. Seine Höhe ist die eines aufgezeichneten Preissprungs, 8,5 bis 16,0 %, und die Hälfte davon kommt im nächsten Jahr noch einmal."
 
 #: regions/common/feature_classes.toml
 msgid "FAOSTAT, import values of Austria"
@@ -2526,22 +2530,6 @@ msgstr "Kein Verzeichnis beschädigter Wasserwerke ist öffentlich"
 #: regions/common/feature_classes.toml
 msgid "Reports give only sums for a flood year, such as 10 million EUR for the waterworks in 2002, and no single case with its cause, its cost and the number of waterworks at risk."
 msgstr "Berichte nennen nur Summen für ein Hochwasserjahr, etwa 10 Mio. EUR für die Wasserwerke im Jahr 2002, aber keinen einzelnen Fall mit Ursache, Kosten und Zahl der gefährdeten Wasserwerke."
-
-#: regions/common/feature_classes.toml
-msgid "Electricity for cooling"
-msgstr "Strom für Kühlung"
-
-#: regions/common/feature_classes.toml
-msgid "On hot days the consumption rises with the heat above 21 °C. The part is small: 0.1 % of the consumption of a normal year follows the hot days."
-msgstr "An heißen Tagen steigt der Verbrauch mit der Hitze über 21 °C. Der Anteil ist klein: 0,1 % des Verbrauchs eines normalen Jahres folgt den heißen Tagen."
-
-#: regions/common/feature_classes.toml
-msgid "Töglhofer and others 2012, Graz University of Technology"
-msgstr "Töglhofer und andere 2012, Technische Universität Graz"
-
-#: regions/common/feature_classes.toml
-msgid "It rests on one study of the Austrian load. The record of air conditioners was too poor for a test."
-msgstr "Sie beruht auf einer einzigen Studie zum österreichischen Stromverbrauch. Die Aufzeichnung der Klimageräte war für eine Prüfung zu dürftig."
 
 #: regions/common/feature_classes.toml
 msgid "Effects of world events"
@@ -3608,8 +3596,8 @@ msgid "Strategic food reserve"
 msgstr "Lebensmittelreserve"
 
 #: regions/common/policies.toml
-msgid "A reserve of grain and oils that the state sells when world food prices jump after droughts abroad. It costs storage every year and softens the price spikes for the households."
-msgstr "Ein Vorrat an Getreide und Ölen, den der Staat verkauft, wenn die Weltmarktpreise nach Dürren im Ausland springen. Er kostet jedes Jahr Lagergeld und dämpft die Preissprünge für die Haushalte."
+msgid "A reserve of grain and oils that the state sells when the prices of imported food jump. It costs storage every year and softens the price spikes for the households."
+msgstr "Ein Vorrat an Getreide und Ölen, den der Staat verkauft, wenn die Preise importierter Lebensmittel springen. Er kostet jedes Jahr Lagergeld und dämpft die Preissprünge für die Haushalte."
 
 #: regions/common/policies.toml
 msgid "Food reserve at {value} of its full size"
@@ -5052,8 +5040,8 @@ msgid "Import prices are {size} % above normal"
 msgstr "Importpreise liegen {1} % über dem Normalwert"
 
 #: regions/common/news.toml
-msgid "Poor harvests or crises in the exporting countries raise the price of imported food."
-msgstr "Schlechte Ernten oder Krisen in den Exportländern verteuern importierte Lebensmittel."
+msgid "Imported food costs clearly more than in the years around it."
+msgstr "Importierte Lebensmittel kosten deutlich mehr als in den Jahren davor und danach."
 
 #: regions/common/news.toml
 msgid "Bread and oil cost more"

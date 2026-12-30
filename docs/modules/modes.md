@@ -49,16 +49,16 @@ against the default and cannot play the scenarios (`actions/run.rs`, `package_id
 | Ybbs at Opponitz | 2000 | 66.3 | 74.6 |
 | | 2050 | 69.4 | 78.5 |
 | | 2100 | 68.8 | 78.3 |
-| Austria | 2000 | 48.9 | 52.1 |
-| | 2050 | 51.3 | 56.5 |
-| | 2100 | 50.3 | 57.8 |
+| Austria | 2000 | 48.3 | 51.5 |
+| | 2050 | 51.1 | 56.2 |
+| | 2100 | 50.2 | 57.5 |
 
-Measured on 2026-12-28 after the third round of the irrigation (validation entry 2026-12-28-15), with the default settings of a new run, so with the economic model and
+Measured on 2026-12-30 after the fourth round of the irrigation (validation entry 2026-12-30-01), with the default settings of a new run, so with the economic model and
 the firm network on in Austria; means of seeds 1 to 3, elections held, script of "The reference script". To 2100 the seeds agree within 0.4 points on the
-Ybbs at Opponitz, 1.5 on Greimpersdorf and 0.8 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
+Ybbs at Opponitz, 1.5 on Greimpersdorf and 0.7 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
 seeds print "excellent" or "good" by the chance of the elections and by rounding. On Austria to 2000 the two references lie only 3.2 points apart,
 so the limits of "good" and "excellent" are 1.3 points apart: the spread of the scripted seeds there (0.9) is nearly as large as a grade. Earlier values: entries 2026-12-23-06, 2026-12-24-01,
-2026-12-27-22 and 2026-12-28-06.
+2026-12-27-22, 2026-12-28-06 and 2026-12-28-15.
 The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
 safe water. The integration of 2026-12-20 (channel routing with local stores, 07:00 rain day, storm field, society links, flood maps and
 zoning laws; validation entries 2026-12-19-02 to 2026-12-20-02) raised Austria by a further 2 to 4 points (passive) and 2 to 3 (scripted),
@@ -171,32 +171,32 @@ conditions and the packages it is balanced for. An objective takes a quantity (`
 first year that count, and a direction. The threshold is set per package. The scenario is won when every
 objective is met at the end. The format names no place, so another region writes its own file.
 
-The scenarios of Austria and what the two headless runs reached (seed 1, measured on 2026-12-28 after the second round of the irrigation; the thresholds lie
-between the two runs). The scripted floods in Austria stay 72 to 123 million EUR below the target over seeds 1 to 3:
+The scenarios of Austria and what the two headless runs reached (seed 1, measured on 2026-12-30 after the fourth round of the irrigation; the thresholds lie
+between the two runs). The scripted floods in Austria stay 70 to 122 million EUR below the target over seeds 1 to 3:
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 94.7 % | 94.6 % |
-| | | ecology index | 0.553 | 0.541 | 0.574 |
-| | | debt, share of the GDP, at most | 0.32 % | 0.52 % | 0.24 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 93.9 % | 93.9 % |
+| | | ecology index | 0.553 | 0.541 | 0.561 |
+| | | debt, share of the GDP, at most | 0.32 % | 0.54 % | 0.18 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
 | | | ecology index | 0.680 | 0.617 | 0.725 |
 | | Opponitz | ecology index | 0.710 | 0.658 | 0.755 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.537 | 0.597 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.536 | 0.592 |
 | | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.733 |
 | | Opponitz | ecology index | 0.730 | 0.658 | 0.792 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,624 | 5,224 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,627 | 5,226 |
 | | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,475 | 21 |
-| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 99 % | 99.8 % | 99.9 % |
+| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 99 % | 99.9 % | 99.9 % |
 | | | ecology index | 0.545 | 0.539 | 0.551 |
 | | Greimpersdorf | demand delivered, worst summer | 99 % | 100 % | 100 % |
 | | | ecology index | 0.635 | 0.617 | 0.652 |
-| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 99 % | 99.9 % | 100 % |
+| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 99 % | 100 % | 100 % |
 | | | ecology index | 0.547 | 0.540 | 0.554 |
 | | Greimpersdorf | demand delivered, mean summer | 99 % | 100 % | 100 % |
 | | | ecology index | 0.680 | 0.617 | 0.742 |
 | The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 100 % | 100 % |
-| | | standing abroad, mean | 45 | 37.9 | 49.6 |
+| | | standing abroad, mean | 45 | 37.9 | 50.1 |
 
 Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is the one of "The reference script" with a debt limit of
 0.1 % of the GDP (`UPSTREAM_RUNS_DEBT=0.001`) and without climate policy (`laws,rivers,health,supply`). The floods take levees and the laws
@@ -206,7 +206,7 @@ fish passes, strips and treatment plants alone reached 0.66 to 0.67 there.
 Since the irrigation by district (entry 2026-12-27-18) the towns get their water without any decision, so a passive run won "The summer of 2003" on both packages and "The dry
 years" on Austria. Since 2026-12-28 an ecology target in the middle between the two runs decides there. The targets for delivered water rose to 99 %: they
 do not separate the two runs, they keep the player from saving the rivers at the cost of the taps. The scripted run meets every target with each of the seeds 1 to 3, the passive run
-misses at least one of every scenario (entries 2026-12-28-06 and 2026-12-28-15).
+misses at least one of every scenario (entries 2026-12-28-06, 2026-12-28-15 and 2026-12-30-01).
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).

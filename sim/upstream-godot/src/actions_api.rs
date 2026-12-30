@@ -368,7 +368,9 @@ impl UpstreamActions {
             .collect();
         d.set("sectors", &sectors);
         // Industry and power stations with their own water: `name`, `requested_m3`, `delivered_m3`, `river_m3`, `wells_m3`;
-        // `link` is the factor on the volume if it followed output or generation (a shadow, 0 before the economic model acts).
+        // `link` is the factor on the volume if it followed output or generation (0 before the economic model acts), `linked`
+        // whether the game uses it.
+        let linked = upstream_game::economy2::works_linked(campaign.config(), campaign.state());
         let shadow = (campaign.state().economy2.as_ref())
             .filter(|s| s.active)
             .map(|s| s.works_shadow);
@@ -392,6 +394,7 @@ impl UpstreamActions {
                         e.set(key, v);
                     }
                     e.set("link", shadow.map_or(0.0, |s| s[k]));
+                    e.set("linked", linked[k]);
                     e.to_variant()
                 })
             })

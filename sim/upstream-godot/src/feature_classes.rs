@@ -24,14 +24,13 @@ pub enum Class {
     F,
 }
 
-/// The rules that were in the game on 2026-12-28 without the cases of class C or with a failed test, less the two that have reached
-/// class C since (debris flows and deep snow on the lines). The list is closed: a rule leaves it when it reaches another class, and no new
+/// The rules that were in the game on 2026-12-28 without the cases of class C or with a failed test, less the three that have left it
+/// since (debris flows and deep snow on the lines to class C; the response to hot days, replaced by a tested law). The list is closed: a rule leaves it when it reaches another class, and no new
 /// feature may enter (`docs/design/feature-classes.md`, section 15).
-pub const OLDER_RULES: [&str; 7] = [
+pub const OLDER_RULES: [&str; 6] = [
     "flood_closures",
     "firm_links",
     "works_damage",
-    "hot_day_demand",
     "event_effects",
     "flood_damage",
     "economy_path",

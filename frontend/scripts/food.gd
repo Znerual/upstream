@@ -6,6 +6,7 @@ extends RefCounted
 
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
 
@@ -64,6 +65,25 @@ static func briefs(f: Dictionary) -> Array:
 	return out
 
 
+## What the prices line says about a spike: after the record it is a draw (docs/design/food-price-spikes.md).
+static func _spike_note(y: Dictionary) -> String:
+	if not y["spike"]:
+		return ""
+	return " (a spike: scenario event, untested range)" if y["drawn"] else " (a spike)"
+
+
+## The scenario card of the price spikes after the record: range, cases, and what the measure misses.
+static func spike_card(c: Dictionary) -> String:
+	var cases := PackedStringArray()
+	for e in c["cases"]:
+		cases.append("%s +%.1f %%" % ["-".join(Array(e["years"]).map(func(v): return str(v))), 100.0 * e["size"]])
+	var text := "After %d the game draws price spikes of imported food as scenario events, not caused by anything in the game. The chance of a year lies between %.1f and %.1f %%, the size between %.0f and %.0f %%, from %d recorded episodes in %d years: %s." % [
+		c["last_year"], 100.0 * c["chance_low"], 100.0 * c["chance_high"], 100.0 * c["size_low"], 100.0 * c["size_high"], c["cases"].size(), c["years"], ", ".join(cases)]
+	if not c["not_seen"].is_empty():
+		text += " The measure compares a year with the years around it and misses the world crises of %s." % ", ".join(Array(c["not_seen"]).map(func(v): return str(v)))
+	return text
+
+
 ## A tonnage of the food table: "-" where the group has none.
 static func _mt(v: float) -> String:
 	return "%.2f Mt" % v if v >= 0.005 else "-"
@@ -97,14 +117,17 @@ func fill(_panels, body: VBoxContainer) -> void:
 		_cell(row, ("%.0f m3" % g["footprint"]) if g["water"] and g["footprint"] > 0.5 else "-", 110, DIM_TEXT, true)
 	var irrigation := ""
 	if y["irrigated_ha"] >= 1.0:
-		irrigation = " (%.2f km3 of it irrigation: %.0f million m3 on %.0f ha)" % [y["wf_production_blue"], y["irrigation_mm3"], y["irrigated_ha"]]
+		irrigation = " (%.2f km3 of it irrigation: %.0f million m3 on %.0f ha with equipment)" % [y["wf_production_blue"], y["irrigation_mm3"], y["irrigated_ha"]]
 	_label(body, "The country's fields used %.1f km3 of water%s; the imports carried %.1f km3 from abroad, the exports %.1f km3 out. %.0f %% of the water in the country's food lies abroad; the temperate crops cover %.0f %% of their consumption." % [
 		y["wf_production"], irrigation, y["vw_import"], y["vw_export"], 100.0 * y["dependence"], 100.0 * y["self_sufficiency"]], 12, TEXT)
 	var prices := "World food prices stood at %.0f %% of their trend%s; food prices for the households at %.0f %%, farm income at %.0f %% of the trend." % [
-		100.0 * y["price_index"], " (a spike: droughts or crises in the exporting countries)" if y["spike"] else "", 100.0 * y["consumer_index"], 100.0 * y["farm_income"]]
+		100.0 * y["price_index"], _spike_note(y), 100.0 * y["consumer_index"], 100.0 * y["farm_income"]]
 	if y["programme_meur_year"] >= 0.05:
 		prices += " The food laws cost %.1f million EUR a year." % y["programme_meur_year"]
 	_label(body, prices, 12, DIM_TEXT)
+	if f.has("spikes"):
+		ClassMark.add(body, "food_spikes")
+		_label(body, spike_card(f["spikes"]), 12, DIM_TEXT)
 	var h: Dictionary = f["history"]
 	if h["year"].size() >= 2:
 		var w := Chart.new("Year", "Water in the food", "km3 per year", 150.0)

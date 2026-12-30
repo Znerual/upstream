@@ -59,6 +59,7 @@ fn main() {
     );
     let mut zones = String::from("year,season,zone,unit,share\n");
     let mut flows = String::from("year,season,unit,mean_m3s,low7_m3s\n");
+    let mut small = String::from("year,season,unit,people_own,low_mm,short\n");
     let laws: Vec<(String, f64)> = std::env::var("LAWS")
         .unwrap_or_default()
         .split(',')
@@ -74,6 +75,21 @@ fn main() {
         }
         c.advance(&mut g).unwrap();
         let last = c.last().unwrap();
+        if let Some(t) = g.basin().water.as_ref().and_then(|w| w.small.as_ref()) {
+            let rows = c.demand_now(&g);
+            for (u, (s, r)) in t.units.iter().zip(&rows).enumerate() {
+                if let Some(s) = s {
+                    small.push_str(&format!(
+                        "{},{:?},{u},{:.0},{:.5},{:.4}\n",
+                        last.year,
+                        last.season,
+                        r.population - r.connected_population,
+                        s.low_mm,
+                        s.short
+                    ));
+                }
+            }
+        }
         let daily = &last.report.daily_unit_outflow_m3s;
         for u in 0..region_of.len() {
             let q: Vec<f64> = daily.iter().map(|d| d[u]).collect();
@@ -195,6 +211,9 @@ fn main() {
     }
     if let Ok(path) = std::env::var("ZONES") {
         std::fs::write(path, zones).unwrap();
+    }
+    if let Ok(path) = std::env::var("SMALL") {
+        std::fs::write(path, small).unwrap();
     }
     if let Ok(path) = std::env::var("FLOWS") {
         std::fs::write(path, flows).unwrap();

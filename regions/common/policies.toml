@@ -585,10 +585,10 @@ effect_scale = 1.0
 supporters = [{ group = "households", weight = 5.0 }]
 opponents = []
 status = "estimated"
-source = "Game design: a stock of grain and oils released when world food prices spike (droughts in the exporting regions). Buffer and cost in food.toml are estimates."
+source = "Game design: a stock of grain and oils released when world food prices spike (a scenario card after the record, food/card.rs). Buffer and cost in food.toml are estimates."
 
 [policy.display]
-explain = "A reserve of grain and oils that the state sells when world food prices jump after droughts abroad. It costs storage every year and softens the price spikes for the households."
+explain = "A reserve of grain and oils that the state sells when the prices of imported food jump. It costs storage every year and softens the price spikes for the households."
 format = "percent"
 decimals = 0
 text = "Food reserve at {value} of its full size"

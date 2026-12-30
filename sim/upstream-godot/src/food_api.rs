@@ -35,6 +35,29 @@ impl UpstreamActions {
         };
         d.set("available", true);
         let st = c.state();
+        // The scenario card of the price spikes after the record (`food/card.rs`): range and recorded cases.
+        if st.food.card.is_some() {
+            let mut x = VarDictionary::new();
+            let (low, high) = f.chance_range();
+            let sizes = || f.episodes.iter().map(|e| e.size);
+            x.set("chance_low", low);
+            x.set("chance_high", high);
+            x.set("size_low", sizes().fold(f64::INFINITY, f64::min));
+            x.set("size_high", sizes().fold(0.0, f64::max));
+            x.set("years", f.price_record.len() as i64);
+            x.set("last_year", i64::from(f.last_record_year()));
+            let years = |v: &[i32]| v.iter().copied().collect::<PackedInt32Array>();
+            x.set("not_seen", &years(&f.region.crises_not_seen));
+            let mut cases = VarArray::new();
+            for e in &f.episodes {
+                let mut r = VarDictionary::new();
+                r.set("years", &years(&e.years));
+                r.set("size", e.size);
+                cases.push(&r.to_variant());
+            }
+            x.set("cases", &cases);
+            d.set("spikes", &x);
+        }
         let mt = |t: f64| t / 1e6;
         let km3 = |m: f64| m / 1e9;
         // Totals over the food groups that carry water (animal products have no footprint here).
@@ -59,6 +82,7 @@ impl UpstreamActions {
             x.set("farm_income", y.farm_income_index);
             x.set("self_sufficiency", y.self_sufficiency);
             x.set("spike", y.spike);
+            x.set("drawn", y.year > f.last_record_year());
             x.set("irrigation_mm3", y.irrigation_m3 / 1e6);
             x.set("irrigated_ha", y.irrigated_ha);
             x.set("programme_meur_year", y.programme_meur_year);

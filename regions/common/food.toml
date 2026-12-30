@@ -60,9 +60,13 @@ name = "Meat, milk and eggs"
 export_share_of_change = 0.5
 
 [prices]
-# A record year whose import unit value exceeds its centred five-year mean by more than 8 % counts as a price spike;
-# the record's frequency and mean size of the spikes are drawn after the record (estimate of the threshold).
+# A record year whose import unit value exceeds its centred five-year mean by more than 8 % counts as a price spike (estimate of
+# the threshold).
 spike_threshold = 0.08
+# Spikes after the record are a scenario card (class C, range, untested; docs/design/food-price-spikes.md, food/card.rs): the
+# chance is drawn once per campaign from the 80 % interval of the recorded frequency of episodes, the size from the recorded
+# episodes. false: the frequency of the spike years and their mean size, as before 2026-12-28.
+scenario_card = true
 # Share of the import price change in the consumer food price per unit import share of the supply, and in the farm-gate
 # price (estimates; food commodities are a minor part of retail food prices).
 pass_through = 0.5

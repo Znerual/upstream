@@ -1,0 +1,21 @@
+# People on small supplies (own well or spring, or a cooperative of at most 50 people) by area, share of the residents about 2018
+# (docs/research/irrigation-record.md, section 13.4). zones: prefixes of the municipality codes; the longest prefix wins.
+# Lower Austria: Rechnungshof, report 2024/1, p. 40, by supply region, 2018. The districts of a region are estimated from its name; the
+# districts of no named region get the share of the Wienerwald. Upper Austria: Land OOe (228,000 people on house wells). Styria: 1 minus
+# the public supply of 2012. Carinthia, Salzburg, Burgenland: search summaries only. Tyrol, Vorarlberg: the national share of 2023.
+# Vienna: supplied as a whole. status as given.
+area,zones,people_share,status
+Lower Austria other,3,0.077,estimated
+Bucklige Welt,318;323,0.145,derived
+Waldviertel,309;311;313;322;325,0.179,derived
+Western foreland,305;314;315;319;320,0.192,derived
+Marchfeld,308,0.131,derived
+Weinviertel,310;312;316,0.003,derived
+Upper Austria,4,0.15,verified
+Styria,6,0.10,derived
+Carinthia,2,0.089,estimated
+Salzburg,5,0.15,estimated
+Burgenland,1,0.01,estimated
+Tyrol,7,0.07,estimated
+Vorarlberg,8,0.07,estimated
+Vienna,9,0.0,estimated

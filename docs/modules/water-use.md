@@ -185,7 +185,7 @@ allocation) with `IrrigationSystem::step`, so a shortage lowers `ETa/ETm` and th
 passes the trigger, and the sum of the requests exceeds the need several times (`docs/research/irrigation-record.md`).
 
 **Irrigated area.** The class shares hold inside an irrigation district. In the country package each district of
-`regions/austria/irrigation_districts.csv` has one factor on them, such that its irrigated area is the one of the record
+`regions/austria/irrigation_districts.csv` has one factor on them, such that its land with irrigation equipment is the one of the surveys (`equipped_ha`)
 (`pipeline/irrigation_districts.py`, package file `landscape/irrigation/unit_scale.csv`). Inside a district the land is weighted by the water that the
 groundwater body below it gives for irrigation (`irrigation_bodies.csv`, m3 a year over the body's irrigable crops) plus `[place] floor_mm` for water
 from rivers; the floor over the sum is the share of the land without wells (`well_share`). Units without a row and the catchment
@@ -200,7 +200,18 @@ potatoes, the reduced irrigation of LBEG (2018). Vegetables for processing (peas
 applied, and the next one waits for the trigger again (`Field::pass_left_mm`). Without it a field asks for water on every day at the trigger, which keeps the whole surface wet and raises its evaporation.
 
 **Area of the year.** `[[soil_class]]` (share, `theta_fc`, `theta_wp`) splits the irrigated land of every (unit, crop, method) by soil; the rainfed fields keep `[soil]`. A field on deep soil does not reach the trigger in a wet
-year and stays dry, so the irrigated area follows the weather: `IrrigationSystem::watered_area_ha` counts the fields that got water. Austria has three equal soils of 120, 160 and 200 mm of usable water per metre. No other rule moves the area.
+year and stays dry, so the irrigated area follows the weather: `IrrigationSystem::watered_area_ha` counts the fields that got water. Austria has three equal soils of 120, 160 and 200 mm of usable water per metre.
+
+**Different farms.** `[rule] start_lowest_usable_capacity` spreads the start of the farms: two groups on every soil, from the start of the crop down to this share of the usable water, one from the early and one from the late half. A farm below 0
+never irrigates its equipped land. Austria has -0.06, fitted to the mean irrigated area of 2013 and 2016. Vegetables, peas and potatoes, crops of contracts, keep one start (`[crop_rule.*] fixed_start`).
+
+**Winter.** With `[model] winter_carry_over` the irrigated fields lie bare between two seasons and lose water as FAO-56 chapter 11 has it (`Field::carry_over`). What the winter does not refill lies in the deep layers and meets the roots as
+they grow down; percolation refills it first. The rainfed fields still start full.
+
+**Small supplies** (`small_supply.rs`, `[supply.small]`). The people on house wells and springs of hamlets do not draw on the works of the town. Each unit has one shallow linear store fed by the recharge of its soils, with a half-life by
+rock (90 days, 185 in crystalline rock and gravels; the 13 to 33 days of whole small catchments gave no usable fit). It is an index of the yield and holds no water of the balance. The supplies are built for the usual lowest yield of a year (`supply/small_reference.csv`, median of 1971 to 1997 from the campaign of `export_well_limits`) plus a
+reserve that is exponentially distributed over them; the mean reserve (12.5 times the usual lowest yield) is fitted to one survey, Upper Austria in 2018, and is an effective number. At a lower yield a part of them runs short (`small_supply::shortage`). The water comes from the aquifer cell of the unit, before the town and the farms.
+`regions/austria/small_supplies.csv` gives the share of people by area about 2018; it moves with the connection rate of the demand table. Links tell the two kinds of households apart by the bit `OWN_SUPPLY`.
 
 **Own wells.** In the game the irrigation is claim 3 of a unit. It is no claim on the public network, so it bears no pipe loss. The farms have wells of their own:
 a second source on the unit's aquifer cell, open to agriculture only (`Node::link_sectors`), sized for `farm_wells_mm_day` over the land with wells. Towns cannot use these pumps, and
@@ -220,11 +231,11 @@ of a passive campaign from 1970 to 1997 (`export_well_limits`, package file `lev
 *Sub-regions* (`level_rule::Zone`). Where the region names the sub-regions of the authority (`irrigation_zones.csv`), each closes and opens on its own, and a unit loses the share of its irrigated land that lies in closed ones. Austria has the 18
 sub-regions of the Seewinkel (two with the same wells count as one). A cell belongs to the nearest centre (`level_zones.csv`). The limit of a sub-region lies as many standard deviations below the mean of 1970 to 1997 as at its observation wells: the
 lowest month at the middle one of three, because the authority closes when two of three are below (`pipeline/irrigation_zones.py`). This rule is stricter than the authority, whose limits are not published: on the wells themselves it closes 70 % of the area in the third quarter
-of 2022, the authority 18 %. A law of the player uses the same zones.
+of 2022, the authority 18 %. A law of the player uses the same zones. The irrigated land of the sub-regions follows their permitted land (`permitted_ha`, 23,613 ha in 2020).
 
 **Bound of the programme.** `[model] irrigable_ha` (155,084 ha in Austria) caps `irrigation_max_expansion` of `food.toml` at the load, for the area and the cost.
 
-**Old saves** keep the fields they were saved with (areas, soil, start and depth of irrigation, no passes, no limits by level or one per unit), the size of the town's works (`WaterModel::intake_factors`), and permits that count
+**Old saves** keep the fields they were saved with (areas, soil, start and depth of irrigation, no passes, no winter, no limits by level or one per unit), their people on the works of the town (no small supplies), the groundwater without a reduced part, the size of the town's works (`WaterModel::intake_factors`), and permits that count
 only under a quota. Their farms get wells of their own at the next season; the town keeps its own part.
 
 Coupling (the caller owns the loop, as for the other demands): before `Basin::step`, call
@@ -325,9 +336,16 @@ The works are a system of their own and not claims of the town allocation. So ta
 **Shortage** acts through the coupling that exists: the closures of the economic model and the shortage of the groups industry and energy take
 `1 - (1 - public)(1 - own)`; a plant stands still without the water of the town or without its own. Without a shortage of the works nothing changes.
 
-**The link to output** (water by product times output to the power 0.45, trend -1.08 % a year; cooling by thermal generation) failed its test
-on held-out years: a constant forecasts the national volume better, the sign of 2020 is wrong, and cooling misses 1999 to 2002. It is computed as
-a shadow (`economy2/works.rs`) and shown in the supply window; `couplings.works_water` of `economy2.toml` switches it on.
+**Cooling water follows the generation** (`economy2/works.rs`, `couplings.works_cooling`, on since the second round): the volume of a station is that of the last
+year of the record times `(steam generation of the last four seasons / that of the last year of the record)^0.36`, a MWh from gas counted as 0.44 of one from coal.
+The exponent was fitted on the yearly changes of nine countries and tested once on seven others (0.59, standard error 0.12; five years ahead the error is 0.36 against 0.46 of a constant;
+`docs/research/water-demand-round-2.md`). The yearly level of Austria before 2003 is not explained by it. Campaigns saved before keep the volume of the record.
+
+**The water of industry does not follow output.** The link (water by product times output to the power 0.45, trend -1.08 % a year) failed twice: on Austria's own years, and in the
+second round on nine unseen countries, where the slope is 0.06 (standard error 0.11). It is computed as a shadow and shown in the supply window; `couplings.works_water` switches it on.
+
+**A shortage of cooling water does not lower the generation in the electricity mix.** Checked and not built: the stations get at least 99.7 % of their water in every season until
+2100, no river at a station reaches the usual permit limit of 28 °C, and no Austrian record of curtailments was found (section 2.4 of the note).
 
 **Switch.** `[works] enabled` of `water_use.toml`. Packages without the table (the Ybbs) and campaigns saved before have no works and play as before.
 
@@ -379,8 +397,8 @@ and that every shortage has a reason.
 2. Daily versus seasonal granularity of permits (m3/day cap or season volume with carry-over).
 3. Water markets and tariffs (demand response to price) belong to the society module. The per-capita household
    demand of the game answers tariff and building code, the season's temperature and the use restrictions after
-   shortages (section above); livestock and the own water of industry and power stations follow their tables. For the latter a link to output
-   was tested and failed (section Works).
+   shortages (section above); livestock and the own water of industry follow their tables, the cooling water of power stations
+   the generation (section Works).
 4. Desalination and reuse are plain sources; their cost, energy and stranded-asset risk are not modelled.
 5. Reservoir operating rules (module 3) decide `available_m3d` and `reserved_m3d` of reservoirs.
 6. Crop model: dual coefficient and root-zone storage are implemented (below). Not modelled: rice
@@ -388,9 +406,8 @@ and that every shortage has a reason.
    same everywhere, one soil for the rainfed fields), climate adjustment of Kcb (standard u2 = 2 m/s, RHmin = 45 %), stage-wise Ky.
 7. Place of the irrigation inside a district: weighted by the water of the groundwater bodies, not by permits. The water register
    (Wasserbuch) holds them; it is not open as data.
-8. Farmer practice: every field of a crop in a unit starts on the same day, and the irrigated area is the same in every year of a
-   period. In the record the area itself swings by 2.6 times between a wet and a dry year. The volume in the Marchfeld therefore varies by
-   1.8 times in the model and 4.6 in the record (`docs/research/irrigation-record.md`, section 8).
+8. Farmer practice: the season limits by crop bind in every dry year, so the volume of the Marchfeld varies less in the model than in
+   the record (`docs/research/irrigation-record.md`, section 16).
 9. The volume of the permits is one value for the country, taken from the Seewinkel.
 10. The farm wells grow with the irrigated area and are never too small, so irrigation is short only where a source is dry, a law cuts it or
    the level rule closes it. The limit levels are statistics of the model; the rule closes a whole unit where the authority closes one of 18 sub-regions.

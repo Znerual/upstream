@@ -47,7 +47,7 @@ pub fn share_cells(
             let link = node.links.iter().position(|l| l.source == s);
             let (mut sum, mut best) = (0.0, u32::MAX);
             for d in &node.demands {
-                if d.demand_m3d > 0.0 && link.is_some_and(|k| node.may_use(k, d.sector)) {
+                if d.demand_m3d > 0.0 && link.is_some_and(|k| node.may_use(k, d.sector, d.public)) {
                     let gross = if d.public {
                         1.0 / ((1.0 - node.treatment_loss_fraction.clamp(0.0, 0.99))
                             * (1.0 - node.network_loss_fraction.clamp(0.0, 0.99)))

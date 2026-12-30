@@ -796,8 +796,12 @@ msgid "They pay no water tariff, and nearly all of the water returns to the rive
 msgstr "Sie zahlen keinen Wassertarif, und fast das ganze Wasser kehrt in den Fluss zurück. Die Mengen folgen der österreichischen Statistik."
 
 #: frontend/scripts/action_panels.gd
-msgid "If this water followed output and power generation, it would differ by: %s. The record does not bear this link out, so the game does not use it."
-msgstr "Folgte dieses Wasser der Produktion und der Stromerzeugung, wiche es so ab: {1}. Die Statistik bestätigt diesen Zusammenhang nicht, daher verwendet ihn das Spiel nicht."
+msgid "%s: the water follows the generation from coal, oil and gas, %s against the last year of the record."
+msgstr "{1}: Das Wasser folgt der Erzeugung aus Kohle, Öl und Gas, {2} gegenüber dem letzten Jahr der Statistik."
+
+#: frontend/scripts/action_panels.gd
+msgid "%s: if the water followed output, it would differ by %s. The record does not bear this link out, so the game does not use it."
+msgstr "{1}: Folgte das Wasser der Produktion, wiche es um {2} ab. Die Statistik bestätigt diesen Zusammenhang nicht, daher verwendet ihn das Spiel nicht."
 
 #: frontend/scripts/action_panels.gd
 msgid "No season has been simulated yet. Press Next season."
@@ -3196,10 +3200,6 @@ msgid "%.0f GWh"
 msgstr "{1} GWh"
 
 #: frontend/scripts/energy.gd
-msgid "of it cooling on hot days"
-msgstr "davon Kühlung an heißen Tagen"
-
-#: frontend/scripts/energy.gd
 msgid "no carbon price"
 msgstr "kein CO2-Preis"
 
@@ -3576,6 +3576,22 @@ msgid "against the trend."
 msgstr "gegenüber dem Trend."
 
 #: frontend/scripts/food.gd
+msgid "(a spike: scenario event, untested range)"
+msgstr "(ein Preissprung: Szenario-Ereignis, ungeprüfte Spanne)"
+
+#: frontend/scripts/food.gd
+msgid "(a spike)"
+msgstr "(ein Preissprung)"
+
+#: frontend/scripts/food.gd
+msgid "After %d the game draws price spikes of imported food as scenario events, not caused by anything in the game. The chance of a year lies between %.1f and %.1f %%, the size between %.0f and %.0f %%, from %d recorded episodes in %d years: %s."
+msgstr "Nach {1} zieht das Spiel Preissprünge importierter Lebensmittel als Szenario-Ereignisse, nicht durch etwas im Spiel verursacht. Die Wahrscheinlichkeit in einem Jahr liegt zwischen {2} und {3} %, die Höhe zwischen {4} und {5} %, aus {6} aufgezeichneten Episoden in {7} Jahren: {8}."
+
+#: frontend/scripts/food.gd
+msgid "The measure compares a year with the years around it and misses the world crises of %s."
+msgstr "Das Maß vergleicht ein Jahr mit den Jahren davor und danach und übersieht die Weltkrisen von {1}."
+
+#: frontend/scripts/food.gd
 msgid "%.2f Mt"
 msgstr "{1} Mio. t"
 
@@ -3616,8 +3632,8 @@ msgid "Water per t"
 msgstr "Wasser pro t"
 
 #: frontend/scripts/food.gd
-msgid "(%.2f km3 of it irrigation: %.0f million m3 on %.0f ha)"
-msgstr "(davon {1} km³ Bewässerung: {2} Mio. m³ auf {3} ha)"
+msgid "(%.2f km3 of it irrigation: %.0f million m3 on %.0f ha with equipment)"
+msgstr "(davon {1} km³ Bewässerung: {2} Mio. m³ auf {3} ha mit Bewässerungsanlagen)"
 
 #: frontend/scripts/food.gd
 msgid "The country's fields used %.1f km3 of water%s; the imports carried %.1f km3 from abroad, the exports %.1f km3 out. %.0f %% of the water in the country's food lies abroad; the temperate crops cover %.0f %% of their consumption."
@@ -3626,10 +3642,6 @@ msgstr "Die Felder des Landes verbrauchten {1} km³ Wasser{2}; die Importe brach
 #: frontend/scripts/food.gd
 msgid "World food prices stood at %.0f %% of their trend%s; food prices for the households at %.0f %%, farm income at %.0f %% of the trend."
 msgstr "Die Weltmarktpreise für Lebensmittel standen bei {1} % ihres Trends{2}; die Lebensmittelpreise der Haushalte bei {3} %, das Einkommen der Landwirte bei {4} % des Trends."
-
-#: frontend/scripts/food.gd
-msgid "(a spike: droughts or crises in the exporting countries)"
-msgstr "(ein Preissprung: Dürren oder Krisen in den Exportländern)"
 
 #: frontend/scripts/food.gd
 msgid "The food laws cost %.1f million EUR a year."
