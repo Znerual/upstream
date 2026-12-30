@@ -5,6 +5,10 @@ Done: criteria (m2), old saves of rounds 2 and 3 load (r3/resume*.log), referenc
 one campaign on austria-5km to 2100, passive, seed 1 (run5km, run5km.log; not evaluated yet).
 Not done, a slip in the scripts: the time log was edited while it was written, so pairs 2 to 6 of the play time are lost and refs5.sh waited for ever. Tests, packages, references and scenarios after the last code change have NOT run.
 Why the references must be played again: the script built about 1,000 useless wells for house wells that ran dry; since the commit "shortages of house wells count apart" it looks at the works alone. The new test for it in water.rs has never run.
+Continued on 2026-12-30:
+- Step 1 done: t2.sh ends with exit 0 (41 tests, test2.log), the new test of water.rs among them.
+- Step 2 running: `setsid nohup bash data/logs/irrigation4/refs5.sh </dev/null >/dev/null 2>&1 &` (packages, references into refs5, scenarios into scen5). Restart after a reboot with the same line; runs already played come from the campaign store. The packages (pack4.sh) are built again by it.
+- bin/modes_run replaced by the build of the final sources (the old one was of 06:02 on 2026-12-29, before 71fb5b9a; time.log pair 1 is discarded).
 Next, in this order (VK_LOADER_DRIVERS_DISABLE='*nvidia*'; at most 2 processes, 3 threads and 6 GB each; load below 24):
 1. bash data/logs/irrigation4/t2.sh; test2.log must end with exit 0 (remove the wait for time.log: it is not in the file).
 2. bash data/logs/irrigation4/refs5.sh: packages (pack4.sh, log pack5.log), references into refs5, scenarios into scen5 (log *.log, last line exit 0); about 4 hours.
