@@ -98,31 +98,32 @@ def river_flow(first, last) -> np.ndarray:
     return np.array([found.get((first + datetime.timedelta(days=i)).date(), np.nan) for i in range((last - first).days)])
 
 
-def cooling(first, last, limit: float | None) -> dict:
-    """Forced loss as a share of the power not in planned maintenance, on summer days with the river below and above the limit."""
+def river_days(first, last) -> dict[str, np.ndarray]:
+    """Summer days with a river record: year, flow of the Danube, forced loss and power not in planned maintenance, MW."""
     lost = lost_power(first, last)
     q = river_flow(first, last)
     year, month = calendar(first, len(q))
     summer = np.isin(month, (6, 7, 8, 9)) & ~np.isnan(q)
-    limit = float(np.quantile(q[summer], 0.2)) if limit is None else limit
     forced = sum(daily(lost[p][1]) * in_service(p, year) for p in RIVER)
     base = sum((PLANTS[p][0] - daily(lost[p][0] - lost[p][1])) * in_service(p, year) for p in RIVER)
-    low, high = summer & (q < limit), summer & (q >= limit)
-    share = lambda s: forced[s].sum() / base[s].sum()
-    # Blocks of ten days, because an outage lasts for days.
-    block = np.arange(len(q)) // 10
-    boot = []
-    for _ in range(2000):
-        parts = []
-        for s in (low, high):
-            ids = np.unique(block[s])
-            pick = rng.choice(ids, len(ids))
-            f = np.bincount(block[s], forced[s], block.max() + 1)[pick].sum()
-            parts.append(f / np.bincount(block[s], base[s], block.max() + 1)[pick].sum())
-        boot.append(parts[0] - parts[1])
-    return {"limit_m3s": limit, "low_days": int(low.sum()), "other_days": int(high.sum()), "low": share(low), "other": share(high),
-            "excess": share(low) - share(high), "upper": float(np.quantile(boot, 0.95)),
-            "rule_days": int((q[summer] < 0.3 * np.nanmean(q)).sum())}
+    return {"year": year[summer], "q": q[summer], "forced": forced[summer], "base": base[summer], "block": (np.arange(len(q)) // 10)[summer],
+            "mean": float(np.nanmean(q))}
+
+
+def cooling(d: dict, limit: float, draws: int = 2000) -> dict:
+    """Forced loss as a share of the power not in planned maintenance, on days with the river below and above the limit. The bound
+    comes from blocks of ten days, because an outage lasts for days."""
+    low = d["q"] < limit
+    share, boot = [], []
+    for s in (low, ~low):
+        n = d["block"].max() + 1
+        f, b = np.bincount(d["block"][s], d["forced"][s], n), np.bincount(d["block"][s], d["base"][s], n)
+        pick = rng.choice(np.unique(d["block"][s]), (draws, len(np.unique(d["block"][s]))))
+        share.append(f.sum() / b.sum())
+        boot.append(f[pick].sum(1) / b[pick].sum(1))
+    return {"limit_m3s": limit, "low_days": int(low.sum()), "other_days": int((~low).sum()), "low": float(share[0]), "other": float(share[1]),
+            "excess": float(share[0] - share[1]), "upper": float(np.quantile(boot[0] - boot[1], 0.95)),
+            "rule_days": int((d["q"] < 0.3 * d["mean"]).sum())}
 
 
 def availability(first, last) -> dict[str, float]:
@@ -170,8 +171,7 @@ def compare(h: np.ndarray, out: np.ndarray, month: np.ndarray) -> tuple[float, f
     return float((w * x).sum() / (w * y).sum()), float((a[ok] * (x - y)).sum() / h.sum())
 
 
-def lines(first, last) -> dict:
-    h, out = redispatch_hours(first, last), line_days(first, last)
+def lines(h: np.ndarray, out: np.ndarray, first) -> dict:
     year, month = calendar(first, len(h))
     key = year * 12 + month
     ratio, extra = compare(h, out, key)
@@ -223,22 +223,65 @@ def show(name: str, values: dict) -> None:
 
 def fit() -> dict:
     last = records.SEALED
-    k = cooling(FIRST, last, None)
+    river = river_days(FIRST, last)
+    k = cooling(river, float(np.quantile(river["q"], 0.2)))
     v = availability(FIRST, last)
-    l_ = lines(LINES_FROM, last)
+    l_ = lines(redispatch_hours(LINES_FROM, last), line_days(LINES_FROM, last), LINES_FROM)
     means = {s: float(np.mean([x for n, x in v.items() if n.endswith(s)])) for s in SEASONS}
     for name, values in (("K", k), ("V", v), ("V means", means), ("L", l_)):
         show(name, values)
     return {"K": {"limit_m3s": k["limit_m3s"]}, "V": means, "development": {"K": k, "V": v, "L": l_}}
 
 
+def power() -> None:
+    """The rules of section 8.3 on resampled development years, with and without the effect they look for."""
+    last = records.SEALED
+    d = river_days(FIRST, last)
+    limit = float(np.quantile(d["q"], 0.2))
+    years = [y for y in np.unique(d["year"]) if (d["q"][d["year"] == y] < limit).sum() >= 10]
+    for added in (0.0, 0.05, 0.1, 0.2, 0.3):
+        bound = []
+        for i, a in enumerate(years):
+            for b in years[i + 1:]:
+                s = np.isin(d["year"], (a, b))
+                x = {k: v[s] if isinstance(v, np.ndarray) else v for k, v in d.items()}
+                x["forced"] = np.minimum(x["base"], x["forced"] + added * x["base"] * (x["q"] < limit))
+                bound.append(cooling(x, limit, 500)["upper"])
+        print(f"K: loss of {added:.2f} added on low days: bound below 0.15 in {np.mean(np.array(bound) < 0.15):.2f} of {len(bound)} pairs of summers")
+    v = availability(FIRST, last)
+    by = {s: {int(n[:4]): x for n, x in v.items() if n.endswith(s)} for s in SEASONS}
+    left = np.array([[abs(x - np.mean([z for w, z in by[s].items() if w != y])) for s in SEASONS for y, x in by[s].items() if y == year]
+                     for year in range(2016, 2022)])
+    full = np.array([[1 - by[s][y] for s in SEASONS] for y in range(2016, 2022)])
+    pick = rng.integers(0, 6, (5000, 5))
+    e, f = left[pick].mean((1, 2)), full[pick].mean((1, 2))
+    print(f"V: error of a year left out {left.mean():.3f}, of the full fleet {full.mean():.3f}; mean at most 0.15 in {np.mean(e <= 0.15):.2f}, "
+          f"below half of the full fleet's in {np.mean(e < f / 2):.2f} of the draws of five years")
+    h, out = redispatch_hours(LINES_FROM, last), line_days(LINES_FROM, last)
+    year, month = calendar(LINES_FROM, len(h))
+    key = year * 12 + month
+    for added in (0.0, 3.0, 6.0, 12.0):
+        x = np.minimum(24.0, h + added * out)
+        got = []
+        for _ in range(1000):
+            chosen = rng.choice(np.unique(key), 59)
+            days = [np.flatnonzero(key == m) for m in chosen]
+            got.append(compare(x[np.concatenate(days)], out[np.concatenate(days)], np.repeat(np.arange(59), [len(q) for q in days])))
+        got = np.array(got)
+        true = compare(x, out, key)
+        print(f"L: {added:.0f} h a day added: share on top {true[1]:.3f}; draws of 59 months with ratio of 1.1 or more {np.mean(got[:, 0] >= 1.1):.2f}, "
+              f"share of 0.1 or more {np.mean(got[:, 1] >= 0.1):.2f}, of 0.3 or more {np.mean(got[:, 1] >= 0.3):.2f}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["fit", "power", "test"])
-    parser.add_argument("frozen", type=pathlib.Path)
+    parser.add_argument("frozen", type=pathlib.Path, nargs="?")
     parser.add_argument("--open-the-seal", action="store_true")
     args = parser.parse_args()
     if args.command == "fit":
         args.frozen.write_text(json.dumps(fit(), indent=1) + "\n")
+    elif args.command == "power":
+        power()
     elif not args.open_the_seal:
         sys.exit("the years from 2022 on are sealed: --open-the-seal after the freeze")
