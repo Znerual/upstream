@@ -555,7 +555,7 @@ Passive campaign from 2002, seed 1, with the repairs of section 15 and the secon
 | 20 | The same in 2018, 2019, 2020 | at most 5 % | 4, 1, 21 % | 0, 0, 15 % | **fails** (2020) |
 | 21 | Area with the programme, ha | at most 155,084 | 117,979 | 132,175 | passes |
 | 22 | Quota: irrigation of the first summer | -10 to -65 % | -43 % | -23 % | passes |
-| 23 | Play time of a season | at most +5 % | +2.0 % | @23@ | @23p@ |
+| 23 | Play time of a season | at most +5 % | +2.0 % | +4.7 % (six pairs, +3.6 to +5.4 %) | passes, narrowly |
 | 24 | Irrigated area 2010, 2013, 2016, 2022, thousand ha | 18 to 40, 35 to 78, 25 to 57, 45 to 102 | 33.3, 50.7, 42.0, 53.8 | 30.2, 55.7, 34.0, 62.2 | passes; 2013 and 2016 are the fit |
 | 25 | The same, mean of 2020 and 2021 | 42 to 94 | 48.3 | 47.2 | passes |
 | 26 | Area 2022 over 2010 | 1.7 to 3.8 | 1.62 | 2.06 | passes |
@@ -574,9 +574,15 @@ Passive campaign from 2002, seed 1, with the repairs of section 15 and the secon
 | 39 | Upper Austria, small supplies against the trips: rank correlation; largest year | at least 0.5; 2003 | no model | 0.74; 2016 | **fails** (year) |
 | 40 | The same, dry over wet years | 1.9 to 7.7 | no model | 5.8 | passes |
 | 41 | Nitrate of the Seewinkel, 2007 to 2011 and 2011 to 2015, mg/l | 24 to 54, 25 to 56 | not measured | 65, 64 | **fails** |
-| 42 | Largest memory of `export_well_limits` on the 5 km map | at most 6 GB | 7.2 | @42@ | @42p@ |
+| 42 | Largest memory of `export_well_limits` on the 5 km map | at most 6 GB | 7.2 | 5.8 million kB (5.5 GiB) | passes |
 
 Values of 16, 35 and 38 to 40 are those of the final package, with the fitted reserve of 12.5. With the reserve of 1, before the fit, 35 would pass (5.9); the fit to the one survey takes the shortage below its bound. The bounds and the fit rule stay as they were written.
+
+**Play time (23).** 1950 to 1965, one thread, six pairs side by side with the order alternating: the program and package of round 3 against this round. Single pairs, %: +3.6, +5.1, +4.4, +5.1, +3.6, +5.4; median +4.7. Two pairs lie above the bound. The load of the machine was 10.4 to 13.3 (16 logical processors, other agents at work). A first set of pairs of 2026-12-29 was lost by a slip in the scripts and one pair of an older program was discarded.
+
+**Effects**, seeds 1 to 3 to 2100, against main 4aa0f96c. Points without any decision on Austria 48.9, 51.3 and 50.3 (to 2000, 2050 and 2100) become 48.3, 51.1 and 50.2; with the reference script 52.1, 56.5 and 57.8 become 51.5, 56.2 and 57.5. The Ybbs does not move. The GDP of Austria summed to 2100 changes by -0.003 to -0.015 % (worst season -0.33 %). Household water not delivered over 1950 to 2100 rises from 0 to 0.026 to 0.028 % of the demand (the small supplies are the new way to run short; not broken down). Every scripted scenario run still wins with seeds 1 to 3 and every run without a decision still loses.
+
+**5 km map.** One campaign without decisions to 2100, seed 1, on the package of 2026-12-28 (built before the separate count of house wells, which does not act on a run without decisions): 49.9 points against 50.2 on the usual map (47.1 against 48.1 to 2000, 49.9 against 51.0 to 2050), ecology 0.547 against 0.528, safe water 0.952 against 0.957. Play 5,488 s, loading 601 s. The largest memory of `export_well_limits` was 5,787,248 kB.
 
 - **The year-to-year swing** is larger and rests on one number: two farms on every soil with their own start, equipped land of the surveys, soil water that carries over the winter. The area answers as recorded in the four years that were not used for the fit (2010, 2020, 2021, 2022). Criterion 26 is repaired. The Marchfeld swings by 2.3 and not by 3.1 or more, and the depth of 2022 is 125 mm against 120: in dry years the season limits by crop hold the volume, and the year 2012, with a dry spring, is the largest and not 2003, 2015 or 2017.
 - **Seewinkel** (19, 20, 30, 32): the closed share falls from 76 to 59 % by the permitted land alone. The rule still closes too much, because the limits come from the gauges' low years. No limit, warning or all-clear level is published anywhere (section 13.3). **This part waits for the request to the Land Burgenland.** No limit was fitted to the audit.
