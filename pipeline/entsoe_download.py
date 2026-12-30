@@ -57,6 +57,10 @@ NEIGHBOURS = {
     "cz": "10YCZ-CEPS-----N",
 }
 
+# The platform keys an item by control area or by bidding zone, and the common German-Austrian zone ended in September 2018.
+AREAS = ["tennet", "transnet", "de-lu", "ch", "it", "si", "hu", "cz"]
+ZONES = ["de-lu", "de-at-lu", "tennet", "ch", "it", "it-north", "si", "hu", "cz"]
+
 
 class Refused(Exception):
     """The platform refused the request; the text holds no token."""
@@ -143,28 +147,28 @@ def windows(first_year: int, until: datetime.datetime, days: int | None):
 def jobs(items: list[str]) -> list[tuple[str, dict[str, str], int | None, bool]]:
     """(folder, parameters, days of a window or None for a year, answer in batches)."""
     out: list[tuple[str, dict[str, str], int | None, bool]] = []
-    pairs = [(f"at-{n}", AT, c) for n, c in NEIGHBOURS.items()] + [(f"{n}-at", c, AT) for n, c in NEIGHBOURS.items()]
-    ends = {name: {"out_Domain": o, "in_Domain": i} for name, o, i in pairs}
+    areas, zones = ({n: {"out_Domain": o, "in_Domain": i} for k in keys for n, o, i in
+                     ((f"at-{k}", AT, NEIGHBOURS[k]), (f"{k}-at", NEIGHBOURS[k], AT))} for keys in (AREAS, ZONES))
     inside = {"out_Domain": AT, "in_Domain": AT}
     if "redispatch" in items:
         out.append(("redispatch/at-at", {"documentType": "A63", "businessType": "A85", **inside}, None, False))
-        out += [(f"redispatch/{n}", {"documentType": "A63", "businessType": "A46", **e}, None, False) for n, e in ends.items()]
+        out += [(f"redispatch/{n}", {"documentType": "A63", "businessType": "A46", **e}, None, False) for n, e in areas.items()]
     if "countertrade" in items:
-        out += [(f"countertrade/{n}", {"documentType": "A91", **e}, None, False) for n, e in ends.items()]
+        out += [(f"countertrade/{n}", {"documentType": "A91", **e}, None, False) for n, e in areas.items()]
     if "costs" in items:
         out.append(("costs/at-at", {"documentType": "A92", **inside}, None, False))
     if "lines" in items:
         out += [(f"lines/{n}", {"documentType": "A78", "Out_Domain": e["out_Domain"], "In_Domain": e["in_Domain"]}, None, True)
-                for n, e in ends.items()]
+                for n, e in zones.items()]
         out.append(("lines/area", {"documentType": "A78", "ControlArea_Domain": AT}, None, True))
     if "flows" in items:
-        out += [(f"flows/{n}", {"documentType": "A11", **e}, None, False) for n, e in ends.items()]
+        out += [(f"flows/{n}", {"documentType": "A11", **e}, None, False) for n, e in zones.items()]
     if "schedules" in items:
         out += [(f"schedules/{n}", {"documentType": "A09", "contract_MarketAgreement.Type": "A05", **e}, None, False)
-                for n, e in ends.items()]
+                for n, e in zones.items()]
     if "capacities" in items:
         out += [(f"capacities-{k}/{n}", {"documentType": "A61", "contract_MarketAgreement.Type": c, **e}, None, False)
-                for k, c in (("day", "A01"), ("year", "A04")) for n, e in ends.items()]
+                for k, c in (("day", "A01"), ("year", "A04")) for n, e in zones.items()]
     if "units" in items:
         out.append(("units/generation", {"documentType": "A80", "BiddingZone_Domain": AT}, None, True))
         out.append(("units/production", {"documentType": "A77", "BiddingZone_Domain": AT}, None, True))
@@ -174,7 +178,7 @@ def jobs(items: list[str]) -> list[tuple[str, dict[str, str], int | None, bool]]
     return out
 
 
-ITEMS = ["costs", "redispatch", "countertrade", "lines", "capacities", "units", "flows", "schedules", "generation"]
+ITEMS = ["costs", "redispatch", "lines", "units", "capacities", "countertrade", "flows", "schedules", "generation"]
 
 
 def save(path: pathlib.Path, body: bytes, token: str) -> None:
