@@ -206,15 +206,18 @@ def series(item: str, first, last) -> np.ndarray:
     return np.where(weight > 0, total / np.maximum(weight, 1e-9), np.nan)
 
 
-def imports(first, last) -> dict:
-    """Net import over all borders (12.1.G) and the capacity offered for imports by border (11.1.A, day ahead), MW."""
-    net = sum(series(f"flows/{b}-at", first, last) - series(f"flows/at-{b}", first, last) for b in BORDERS)
-    out = {"hours": int((~np.isnan(net)).sum()), "highest_import": float(np.nanmax(net)), "highest_export": float(-np.nanmin(net)),
-           "import_999": float(np.nanquantile(net, 0.999)), "export_999": float(np.nanquantile(-net, 0.999))}
-    for way, name in (("import", "{}-at"), ("export", "at-{}")):
-        by = {b: series("capacities-day/" + name.format(b), first, last) for b in BORDERS}
-        out[way] = {b: [float(np.nanmean(x)), float(np.mean(~np.isnan(x)))] if (~np.isnan(x)).any() else [None, 0.0] for b, x in by.items()}
-    return out
+def net_import(first, last) -> np.ndarray:
+    """Net physical import over all borders by hour, MW (12.1.G)."""
+    return sum(series(f"flows/{b}-at", first, last) - series(f"flows/at-{b}", first, last) for b in BORDERS)
+
+
+def offered(way: str, first, last) -> dict[str, np.ndarray]:
+    """Capacity offered day ahead by border and hour, MW (11.1.A). `way`: import or export."""
+    return {b: series(f"capacities-day/{f'{b}-at' if way == 'import' else f'at-{b}'}", first, last) for b in BORDERS}
+
+
+def capacity(way: str, first, last) -> dict[str, float]:
+    return {b: float(np.nanmean(x)) for b, x in offered(way, first, last).items()}
 
 
 def show(name: str, values: dict) -> None:
@@ -227,10 +230,56 @@ def fit() -> dict:
     k = cooling(river, float(np.quantile(river["q"], 0.2)))
     v = availability(FIRST, last)
     l_ = lines(redispatch_hours(LINES_FROM, last), line_days(LINES_FROM, last), LINES_FROM)
+    ways = {way: capacity(way, LINES_FROM, last) for way in ("import", "export")}
+    net = net_import(LINES_FROM, last)
+    peak = {"import": float(np.nanmax(net)), "export": float(-np.nanmin(net))}
     means = {s: float(np.mean([x for n, x in v.items() if n.endswith(s)])) for s in SEASONS}
-    for name, values in (("K", k), ("V", v), ("V means", means), ("L", l_)):
+    for name, values in (("K", k), ("V", v), ("V means", means), ("L", l_), ("I import", ways["import"]), ("I export", ways["export"]), ("I highest hour", peak)):
         show(name, values)
-    return {"K": {"limit_m3s": k["limit_m3s"]}, "V": means, "development": {"K": k, "V": v, "L": l_}}
+    return {"K": {"limit_m3s": k["limit_m3s"]}, "V": means, "I": ways, "development": {"K": k, "V": v, "L": l_, "I": peak}}
+
+
+def verdict(rule: str, met: bool, text: str) -> None:
+    print(f"{rule} {'met   ' if met else 'NOT MET'} {text}")
+
+
+def test(frozen: dict) -> None:
+    """The rules of section 8.3 on the unseen years."""
+    first, last = records.SEALED, END
+    k = cooling(river_days(first, RIVER_END), frozen["K"]["limit_m3s"])
+    show("K", k)
+    verdict("K1", k["upper"] < 0.15, f"bound {k['upper']:.3f}")
+
+    v = availability(first - datetime.timedelta(days=31), last)
+    error = {n: abs(x - frozen["V"][n.split()[1]]) for n, x in v.items()}
+    e, full = float(np.mean(list(error.values()))), float(np.mean([1 - x for x in v.values()]))
+    show("V", v)
+    verdict("V1", e <= 0.15, f"mean error {e:.3f} over {len(v)} seasons")
+    verdict("V2", e < full / 2, f"{e:.3f} against half of {full:.3f}")
+
+    x = lines(redispatch_hours(first, last), line_days(first, last), first)
+    show("L", x)
+    verdict("L1", x["ratio"] >= 1.1 and x["p"] <= 0.05, f"ratio {x['ratio']:.2f}, chance {x['p']:.3f}")
+    verdict("L2", x["extra_share"] >= 0.10, f"share on top {x['extra_share']:.3f}")
+
+    net = net_import(first, last)
+    year = np.array([(first + datetime.timedelta(hours=i)).year for i in range(len(net))])
+    for way, sign, old in (("import", 1.0, 2500.0), ("export", -1.0, 2500.0)):
+        total = sum(frozen["I"][way].values())
+        high = {int(y): round(float(np.nanmax(sign * net[year == y]))) for y in np.unique(year)}
+        print(f"I {way}: highest hour by year {high}, hours without a value {int(np.isnan(net).sum())}")
+        verdict("I1", max(high.values()) <= total, f"{way}: {max(high.values())} MW against {total:.0f}")
+        now = offered(way, first, last)
+        published = {b: ~np.isnan(x) for b, x in now.items()}
+        print("  published share of the hours", {b: round(float(p.mean()), 3) for b, p in published.items()})
+        got = sum(np.nansum(x) for x in now.values())
+        want = sum(p.sum() * frozen["I"][way][b] for b, p in published.items())
+        verdict("I2", want > 0 and abs(got / want - 1) <= 0.2, f"{way}: offered over frozen {got / want if want else float('nan'):.3f}")
+        five = [b for b in BORDERS if b != "de-lu"]
+        every = np.all([published[b] for b in five], axis=0)
+        mean = float(sum(now[b][every].mean() for b in five)) if every.any() else float("nan")
+        new = sum(frozen["I"][way][b] for b in five)
+        verdict("I3", bool(every.any()) and abs(mean - new) < abs(mean - old), f"{way}: five borders {mean:.0f} MW in {int(every.sum())} hours; frozen {new:.0f}, estimate {old:.0f}")
 
 
 def power() -> None:
@@ -257,6 +306,12 @@ def power() -> None:
     e, f = left[pick].mean((1, 2)), full[pick].mean((1, 2))
     print(f"V: error of a year left out {left.mean():.3f}, of the full fleet {full.mean():.3f}; mean at most 0.15 in {np.mean(e <= 0.15):.2f}, "
           f"below half of the full fleet's in {np.mean(e < f / 2):.2f} of the draws of five years")
+    for way in ("import", "export"):
+        now = offered(way, LINES_FROM, last)
+        y = np.array([(LINES_FROM + datetime.timedelta(hours=i)).year for i in range(len(now["ch"]))])
+        for name, some in (("five borders", [b for b in BORDERS if b != "de-lu"]), ("Switzerland and Italy", ["ch", "it-north"])):
+            by = np.array([sum(np.nanmean(now[b][y == k]) for b in some) for k in (2018, 2019, 2020, 2021)])
+            print(f"I {way}, {name}: by year {by.round()}, each over the mean of the others {[round(float(x / np.delete(by, i).mean()), 2) for i, x in enumerate(by)]}")
     h, out = redispatch_hours(LINES_FROM, last), line_days(LINES_FROM, last)
     year, month = calendar(LINES_FROM, len(h))
     key = year * 12 + month
@@ -285,3 +340,5 @@ if __name__ == "__main__":
         power()
     elif not args.open_the_seal:
         sys.exit("the years from 2022 on are sealed: --open-the-seal after the freeze")
+    else:
+        test(json.loads(args.frozen.read_text()))
