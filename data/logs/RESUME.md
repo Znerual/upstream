@@ -20,3 +20,7 @@ Open (VK_LOADER_DRIVERS_DISABLE='*nvidia*'; at most 2 processes, 3 threads and 6
 4. gdp.py main-refs refs5; section 16: criteria 23 and 42 (@23@, @23p@, @42@, @42p@), effects, play on the 5 km map against refs/austria-2100-passive-1.
 5. Validation entry (pipeline/validation_index.py --new; next free number after 2026-12-28-17), docs/modules/modes.md (references, scenarios), steps for main, merge main, scripts/check_pipeline.sh, scripts/gate.sh merge --changed-results.
 Coordinator, 2026-12-30: main moved to cdb239d1 (faster hydrology, results byte-identical; documents). The merge changes water.rs: after merging, before the gate, re-export the demand tables from the repository root, checking each exit code: `cargo run --release -p upstream-godot --bin export_demand -- --catchment data/processed/<c> --water-use regions/austria/water_use.toml --units <n> --out data/export/<c>` for austria 50, ybbs-opponitz 200, ybbs-greimpersdorf 200.
+Checkpoint 2026-12-30 13:16:31 before a reboot: refs5.sh running, packages done (pack5.log, all exit 0), references 18 of 18 played (refs5.log), scenarios not started unless scen5.log exists.
+Restart exactly, from the worktree root (finished runs come from the campaign store, packages are rebuilt first):
+    cd /home/ruzickal/Code/Privat/upstream-tests && setsid nohup bash data/logs/irrigation4/refs5.sh </dev/null >/dev/null 2>&1 &
+Done when refs5.log and scen5.log each end with "exit 0". Then steps 3 to 5 above (merge of main cdb239d1 with the demand re-export). All source is committed.
