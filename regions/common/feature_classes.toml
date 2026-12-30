@@ -137,7 +137,7 @@ range = [0.5, 1.1]
 unit = "events on main roads a year"
 draw = "The rate is drawn once for a campaign, for roads and railways apart. A road is blocked as long as in one of 82 recorded events, a railway for 3 to 16 hours."
 doc = "docs/research/closure-cases.md"
-entry = "2026-12-29-03-range-untested-class-c-main-roads-blocked-by-deep-snow-0-5-t.md"
+entry = "2026-12-29-07-range-untested-class-c-main-roads-blocked-by-deep-snow-0-5-t.md"
 views = ["trade_transport.gd", "transport_map.gd"]
 
 [[feature]]

@@ -23,8 +23,8 @@ From `regions/common/feature_classes.toml`.
 - Class B: [Own water of industry and power stations](validation/2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md), acts on the game
 - Class B: [Tickets of the record](validation/2026-12-28-05-tickets-and-railway-travel-seventh-round-two-laws-and-a-slow.md), shown only
 - Class C: [Days closed for avalanche danger](validation/2026-12-25-64-snow-slows-the-lines-and-avalanche-danger-closes-them.md), acts on the game, 0.6 to 5 days from 8 cases
-- Class C: [Lines blocked by deep snow](validation/2026-12-29-03-range-untested-class-c-main-roads-blocked-by-deep-snow-0-5-t.md), acts on the game, 0.5 to 1.1 events on main roads a year from 11 cases
-- Class C: [Lines closed by debris flows](validation/2026-12-29-02-range-untested-class-c-railways-closed-by-debris-flows-0-5-t.md), acts on the game, 0.5 to 1.5 closed railway lines a year from 8 cases
+- Class C: [Lines blocked by deep snow](validation/2026-12-29-07-range-untested-class-c-main-roads-blocked-by-deep-snow-0-5-t.md), acts on the game, 0.5 to 1.1 events on main roads a year from 11 cases
+- Class C: [Lines closed by debris flows](validation/2026-12-29-06-range-untested-class-c-railways-closed-by-debris-flows-0-5-t.md), acts on the game, 0.5 to 1.5 closed railway lines a year from 8 cases
 - Class C: [Works on motorways](validation/2026-12-29-04-range-untested-class-c-motorway-works-0-9-to-12-9-million-eu.md), shown only, 0.9 to 12.9 million EUR a contract from 354 cases
 - Class C: [World food price spikes](validation/2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md), acts on the game, 3.9 to 14 % a year from 5 cases, mark pending (`game/water-demand-links-2`)
 - Estimate, fewer than five cases: [Damage to waterworks](validation/2026-11-25-07-river-ice-and-alpine-hazard-triggers-on-the-calibrated-count.md), acts on the game
@@ -37,9 +37,9 @@ From `regions/common/feature_classes.toml`.
 
 ## Ranges, untested (class C)
 
+- 2026-12-29: [Range, untested (class C): main roads blocked by deep snow, 0.5 to 1.1 a year from 11 cases](validation/2026-12-29-07-range-untested-class-c-main-roads-blocked-by-deep-snow-0-5-t.md)
+- 2026-12-29: [Range, untested (class C): railways closed by debris flows, 0.5 to 1.5 a year from 8 cases](validation/2026-12-29-06-range-untested-class-c-railways-closed-by-debris-flows-0-5-t.md)
 - 2026-12-29: [Range, untested (class C): motorway works, 0.9 to 12.9 million EUR from 354 contracts](validation/2026-12-29-04-range-untested-class-c-motorway-works-0-9-to-12-9-million-eu.md)
-- 2026-12-29: [Range, untested (class C): main roads blocked by deep snow, 0.5 to 1.1 a year from 11 cases](validation/2026-12-29-03-range-untested-class-c-main-roads-blocked-by-deep-snow-0-5-t.md)
-- 2026-12-29: [Range, untested (class C): railways closed by debris flows, 0.5 to 1.5 a year from 8 cases](validation/2026-12-29-02-range-untested-class-c-railways-closed-by-debris-flows-0-5-t.md)
 
 ## Results against observations
 
