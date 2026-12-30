@@ -328,6 +328,8 @@ farm_wells_mm_day = 10.0
 # reserve: mean reserve of the supplies above their usual lowest yield, fitted to the suppliers of Upper Austria in 2018 (6.6 % short or
 # asking to save). It is an effective number: it also holds second sources, tanks and thrift, which the model has not. status: calibrated.
 [supply.small]
+status = "derived"
+source = "Half-lives: supply plan of Styria, 2002, p. 203, and springs of Baden-Wuerttemberg (search summary); reserve: fitted to the suppliers of Upper Austria in 2018 (docs/research/irrigation-record.md, sections 13.4, 15.2 and 16)."
 year = 2018
 reserve = 12.5
 half_life_days_molasse = 90.0
