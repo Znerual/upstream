@@ -70,12 +70,33 @@ Later years, 2026 to November:
 | 15.1.A/B outages of units | forced | 441 | 479 | 384 | 276 | 271 |
 | | planned | 223 | 158 | 240 | 151 | 174 |
 
-Measures with Switzerland, Italy, Slovenia and TransnetBW: at most 60 a year for each border and direction. A named element stands in 5 of the 2,283 measures towards TenneT from 2022 on and in none inside Austria.
+Outages of lines at the other borders (10.1.A/B), from Austria / towards Austria, by year of the start, 2026 to November:
+
+| Border | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|
+| Switzerland | 312 / 164 | 19 / 14 | 21 / 14 | 48 / 34 | 135 / 20 | 213 / 71 | 88 / 62 | 71 / 43 | 104 / 77 |
+| Italy (north) | 65 / 6 | 180 / 18 | 67 / 18 | 130 / 46 | 99 / 75 | 374 / 371 | 423 / 388 | 57 / 56 | 492 / 482 |
+| Slovenia | 183 / 60 | 50 / 8 | 55 / 10 | 72 / 6 | 33 / 3 | 99 / 100 | 109 / 132 | 77 / 100 | 96 / 108 |
+| Hungary | 221 / 130 | 29 / 8 | 34 / 9 | 49 / 10 | 19 / 6 | 1 / 1 | 22 / 33 | 15 / 27 | 13 / 17 |
+| Czech Republic | 195 / 219 | 29 / 25 | 20 / 26 | 35 / 26 | 29 / 27 | 20 / 20 | 25 / 38 | 24 / 34 | 26 / 30 |
+
+Forced outages are at most 9 a year for each border. The same outage may stand under both directions, and up to 2020 under the bidding zone and the control area; the numbers may not be added up.
+
+Generation by unit (16.1.A), a sample of the 15th of each month from January 2015 to November 2026 (143 days, all with data; check only):
+
+| | 2015 to 2023 | 2024 | 2025 and 2026 |
+|---|---|---|---|
+| Units | 35 to 38 | 45 | 26 |
+| of these gas; hard coal; pumped storage; run-of-river; reservoir | 11 to 15; 1 to 5; 6 or 7; 9 or 10; 4 | 13; 0; 17; 10; 5 | 13; 0; 12; 0; 1 |
+
+The set of units is not constant: run-of-river plants are no longer reported in the sample of 2025 and 2026, and pumped storage rises from 7 to 17 units in 2024. A series over that change is not comparable.
+
+No countertrade (13.1.B) is on record with TenneT, TransnetBW or the German zone. Measures with Switzerland, Italy, Slovenia, Hungary, the Czech Republic and TransnetBW: at most 60 a year for each border and direction (the answer for the Czech Republic towards Austria in 2015 fails inside the platform). A named element stands in 5 of the 2,283 measures towards TenneT from 2022 on and in none inside Austria.
 
 - **Gaps.** The energy of the measures is missing (0 MWh) in every year before July 2018 and in 561 of the 573 internal measures of 2018 to 2021. The element is a placeholder ("Virtual Tieline APG-TENNETDE", "Virtual Internal Line APG"), "-" or missing in 97 % of the measures of 2018 to 2021 towards TenneT and in all internal ones.
   From 2015 to 2017 118 of 1,542 entries towards TenneT name St. Peter - Altheim, - Pleinting, - Simbach or Hausruck.
 - **Lines** are listed only where they cut an exchange between zones; there is no list of outages of lines inside Austria (request by control area: empty).
-- **Offered capacity** (11.1.A): every hour of 2018 to 2021 for Switzerland, Slovenia, Hungary and the Czech Republic, from October 2018 for Italy; for Germany only October 2018 to March 2020. **Physical flows** (12.1.G): every hour from 2018 (Germany and Italy from October 2018, the start of the bidding zone), Switzerland from 2015; at most 71 hours a year missing (Hungary 2020). From 2022 the flows are complete but for 18 hours (Italy 2024). The capacities of Slovenia, Hungary and the Czech Republic end on 8 June 2022, when the Core region began flow-based coupling; Switzerland and Italy go on.
+- **Offered capacity** (11.1.A): from 2015 to 2021 for Switzerland, Slovenia, Hungary and the Czech Republic (at most 70 hours a year missing), from October 2018 for Italy; for Germany only October 2018 to March 2020. **Physical flows** (12.1.G): every hour from 2015 (Germany and Italy from October 2018, the start of the bidding zone); at most 71 hours a year missing (Hungary 2020). From 2022 the flows are complete but for 18 hours (Italy 2024). The capacities of Slovenia, Hungary and the Czech Republic end on 8 June 2022, when the Core region began flow-based coupling; Switzerland and Italy go on.
 - The rows of measures count after identical ones are joined. The outages count the latest revision, without withdrawn ones.
 
 ## What only the owner can obtain
