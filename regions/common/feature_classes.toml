@@ -61,7 +61,7 @@ views = ["ticket_history.gd"]
 id = "works_water"
 class = "B"
 name = "Own water of industry and power stations"
-what = "The volumes are those of the national statistics, and the game takes this water from rivers and wells. After the record the last year stays. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
+what = "The volumes are those of the national statistics, and the game takes this water from rivers and wells. After the record the last year stays; from then on the cooling water of the power stations follows their generation, a rule that passed its test and is no part of this record. Before 1980 and between 2003 and 2017 most years are estimates, and the cooling water after 2019 is a lower bound."
 source = "Statistik Austria, water use in industry; Eurostat, water abstraction; environmental statements of single works"
 acts = true
 years = "1951 to 2024"
@@ -85,13 +85,11 @@ doc = "docs/design/avalanche-closures.md"
 entry = "2026-12-25-64-snow-slows-the-lines-and-avalanche-danger-closes-them.md"
 views = ["trade_transport.gd", "transport_map.gd"]
 
-# The game still draws with the frequency of the years (6 of 64) and the mean size. The branch named below brings the scenario card with
-# this range (decision of 2026-12-28, docs/design/food-price-spikes.md) and the mark.
 [[feature]]
 id = "food_spikes"
 class = "C"
 name = "World food price spikes"
-what = "After the record a spike of the import prices comes with the frequency of the record. Nothing in the game causes it."
+what = "After the record a spike of the import prices comes with the frequency of the record. Nothing in the game causes it. Its size is that of a recorded spike, 8.5 to 16.0 %, and half of it comes again in the next year."
 source = "FAOSTAT, import values of Austria"
 acts = true
 cases = 5
@@ -100,6 +98,5 @@ range = [3.9, 14.0]
 unit = "% a year"
 draw = "The chance is drawn once for a campaign, the year and the size of a spike for each spike."
 doc = "docs/design/food-price-spikes.md"
-entry = "2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md"
-views = []
-pending = "game/water-demand-links-2"
+entry = "2026-12-29-05-range-untested-class-c-price-spikes-of-imported-food-3-9-to.md"
+views = ["food.gd"]

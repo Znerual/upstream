@@ -2,6 +2,9 @@
 # area-weighted mean of 1991-2020 of `upstream-cli irrigation units` (build_country.py step irrigation,
 # data/processed/austria/irrigation/irrigation-seasons.csv). A year's yield anomaly is its relative yield over this
 # normal (sim/upstream-game/src/food.rs).
+# World food crises that the import price of Austria against its centred five-year mean does not show as a spike: 2011 +3.7 %, 2022 -0.7 %
+# (computed from food_history.csv, FAOSTAT, CC BY 4.0).
+crises_not_seen = [2011, 2022]
 source = "Field model run 1991-2020 on the calibrated country set with the irrigated area by district (docs/validation, virtual water and food trade; irrigation by district)."
 
 [normal_yield]

@@ -218,6 +218,9 @@ pub struct State {
     /// Own water of industry and of power stations if it followed output and generation, against the start ([`works`]).
     #[serde(default = "works_start")]
     pub works_shadow: works::Factors,
+    /// The cooling water follows the generation. Campaigns saved before the link existed keep `false`.
+    #[serde(default)]
+    works_cooling: bool,
     /// Place of the campaign in the spread of the water trends (standard normal).
     #[serde(default)]
     water_luck: f64,
@@ -747,6 +750,7 @@ impl Model {
             jobs: vec![0.0; self.weight.len()],
             water_factor: 1.0,
             works_shadow: works_start(),
+            works_cooling: true,
             water_luck: (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos(),
             names_seed: firm_seed.rotate_left(7),
             electricity_factor: 1.0,
@@ -1865,16 +1869,23 @@ fn works_start() -> works::Factors {
     [1.0; 2]
 }
 
-/// Factors on the own water of industry and power stations: the link while its coupling is on, else 1.
+/// Whether the own water of industry and of power stations follows output and generation.
+pub fn works_linked(cfg: &Config, st: &CountryState) -> [bool; 2] {
+    let (Some(e), Some(s)) = (cfg.economy2.as_ref(), st.economy2.as_ref()) else {
+        return [false; 2];
+    };
+    let c = &e.rules.couplings;
+    [
+        s.active && c.works_water.get(),
+        s.active && c.works_cooling.get() && s.works_cooling,
+    ]
+}
+
+/// Factors on the own water of industry and power stations: each link while its coupling is on, else 1.
 pub fn works_factors(cfg: &Config, st: &CountryState) -> works::Factors {
-    let on = cfg
-        .economy2
-        .as_ref()
-        .is_some_and(|e| e.rules.couplings.works_water.get());
-    match st.economy2.as_ref() {
-        Some(s) if on && s.active => s.works_shadow,
-        _ => works_start(),
-    }
+    let on = works_linked(cfg, st);
+    let shadow = (st.economy2.as_ref()).map_or(works_start(), |s| s.works_shadow);
+    std::array::from_fn(|k| if on[k] { shadow[k] } else { 1.0 })
 }
 
 /// The multipliers of the water demand with the industrial output of the model; unchanged without it.

@@ -373,7 +373,7 @@ warming of the game's climate lowers the heating and raises the cooling consumpt
 **Food price and harvest.** `food.rs` and `docs/modules/food-trade.md`: the simulated national yield anomaly against
 the mean of the last five harvests moves the farm-gate price of the domestic produce by `0.2 (1 - A / E)`; the consumer price takes it with the domestic share of the
 supply, the farm income with all of the production (a partial natural hedge). The chance and size of world price spikes
-after the record are not linked: no source ties a European harvest to world price spikes, and El Nino and the oil price failed their test
+after the record are a labelled scenario card (class C, `food-trade.md`) and not linked: no source ties a European harvest to world price spikes, and El Nino and the oil price failed their test
 (`docs/research/food-spikes-heat-pumps.md`).
 
 **Lasting output losses.** Flood damage destroys capital; 95 % of it is uninsured in Austria (Rechnungshof 2025). The

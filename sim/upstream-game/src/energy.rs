@@ -187,6 +187,9 @@ pub struct WeatherParams {
     /// Heat pumps after the record (none: the heating share stays).
     #[serde(default)]
     pub heat_pumps: Option<HeatPumps>,
+    /// Devices for cooling grow with the climate (none: the cooling share stays).
+    #[serde(default)]
+    pub cooling_growth: Option<CoolingGrowth>,
     pub status: Status,
     pub source: String,
 }
@@ -221,6 +224,27 @@ impl HeatPumps {
             return 0.0;
         }
         (self.stock(year) - self.stock(since)) * self.mwh_each
+    }
+}
+
+/// Response of the consumption to a cooling degree day, which grows with the climate of the last years because more people
+/// own devices (`docs/research/water-demand-round-2.md`, part C). It takes the place of the cooling share.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoolingGrowth {
+    /// Share of a mean day's consumption for each cooling degree day: `base + per_degree_day C`, with `C` the mean yearly degree
+    /// days of the last `years` years, at most `most_degree_days`.
+    pub base: f64,
+    pub per_degree_day: f64,
+    pub most_degree_days: f64,
+    pub years: i32,
+    pub status: Status,
+    pub source: String,
+}
+
+impl CoolingGrowth {
+    pub fn response(&self, climate: f64) -> f64 {
+        self.base + self.per_degree_day * climate.clamp(0.0, self.most_degree_days)
     }
 }
 
@@ -413,6 +437,14 @@ pub struct EnergySummary {
     /// Electricity a year of the heat pumps added since the record, GWh; it follows the heating degree days.
     #[serde(default)]
     pub heat_pump_gwh: f64,
+    /// Cooling degree days of the season itself and against their reference, K d, both over the units of the player's country alone.
+    #[serde(default)]
+    pub cdd_season: f64,
+    #[serde(default)]
+    pub cdd_home_anomaly: f64,
+    /// Mean yearly cooling degree days of the last years, K d (`EnergyState::cooling_climate`); 0: the cooling share stays.
+    #[serde(default)]
+    pub cooling_climate: f64,
     /// Hourly wind and solar and daily hydropower for the hourly balance (only when enabled).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hours: Option<SeasonHours>,
@@ -420,7 +452,8 @@ pub struct EnergySummary {
 
 /// Change of the season's consumption by its degree days, GWh: `D (h dHDD / HDD_n + c dCDD /
 /// CDD_n)` with the annual consumption `D` of the record year (module documentation), and the electricity of the heat
-/// pumps added after the record times `dHDD / HDD_n`; zero without `[weather]` or without a normal.
+/// pumps added after the record times `dHDD / HDD_n`; zero without `[weather]` or without a normal. With a known climate the
+/// cooling part is `D / 365.25 r(C) dCDD` ([`CoolingGrowth`]).
 pub fn weather_demand_gwh(p: &EnergyParams, annual_gwh: f64, s: &EnergySummary) -> f64 {
     let Some(w) = &p.weather else {
         return 0.0;
@@ -432,9 +465,13 @@ pub fn weather_demand_gwh(p: &EnergyParams, annual_gwh: f64, s: &EnergySummary) 
             0.0
         }
     };
-    annual_gwh
-        * (term(w.heating_share, s.hdd_anomaly, s.hdd_normal_year)
-            + term(w.cooling_share, s.cdd_anomaly, s.cdd_normal_year))
+    let cooling = match &w.cooling_growth {
+        Some(g) if s.cooling_climate > 0.0 => {
+            g.response(s.cooling_climate) * s.cdd_home_anomaly / 365.25
+        }
+        _ => term(w.cooling_share, s.cdd_anomaly, s.cdd_normal_year),
+    };
+    annual_gwh * (term(w.heating_share, s.hdd_anomaly, s.hdd_normal_year) + cooling)
         + term(s.heat_pump_gwh, s.hdd_anomaly, s.hdd_normal_year)
 }
 
@@ -487,6 +524,12 @@ pub struct EnergyState {
     /// Heat pumps added after the record follow the weather. Campaigns saved before this existed keep `false`.
     #[serde(default)]
     pub heat_pumps: bool,
+    /// The response to heat grows with the climate. Campaigns saved before this existed keep `false`.
+    #[serde(default)]
+    pub cooling_growth: bool,
+    /// Cooling degree days of the last years played, K d.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cooling_years: Vec<(i32, f64)>,
 }
 
 impl EnergyState {
@@ -494,6 +537,7 @@ impl EnergyState {
     pub fn new() -> Self {
         Self {
             heat_pumps: true,
+            cooling_growth: true,
             ..Self::default()
         }
     }
@@ -505,6 +549,49 @@ impl EnergyState {
             (Some(h), Some(last)) if self.heat_pumps => h.added_gwh(last.year, year),
             _ => 0.0,
         }
+    }
+
+    /// Mean yearly cooling degree days of the years before `year`, K d: the years played, else those of the `record`. 0 in
+    /// campaigns saved before the response grew, without the rule, or without a known year.
+    pub fn cooling_climate(
+        &self,
+        energy: &EnergyConfig,
+        year: i32,
+        record: impl Fn(i32) -> Option<f64>,
+    ) -> f64 {
+        let rule = (energy.params.weather.as_ref()).and_then(|w| w.cooling_growth.as_ref());
+        let Some(g) = rule.filter(|_| self.cooling_growth) else {
+            return 0.0;
+        };
+        let known: Vec<f64> = (year - g.years..year)
+            .filter_map(|y| {
+                let played = self.cooling_years.iter().find(|x| x.0 == y);
+                // The first year played may have begun in the middle.
+                let whole = played.filter(|_| self.cooling_years[0].0 != y);
+                whole
+                    .map(|x| x.1)
+                    .or_else(|| record(y))
+                    .or(played.map(|x| x.1))
+            })
+            .collect();
+        if known.is_empty() {
+            0.0
+        } else {
+            known.iter().sum::<f64>() / known.len() as f64
+        }
+    }
+
+    /// Keeps the degree days of a season for [`Self::cooling_climate`].
+    fn keep_cooling(&mut self, energy: &EnergyConfig, year: i32, cdd: f64) {
+        let rule = (energy.params.weather.as_ref()).and_then(|w| w.cooling_growth.as_ref());
+        let Some(g) = rule.filter(|_| self.cooling_growth) else {
+            return;
+        };
+        match self.cooling_years.last_mut() {
+            Some(last) if last.0 == year => last.1 += cdd,
+            _ => self.cooling_years.push((year, cdd)),
+        }
+        self.cooling_years.retain(|x| x.0 >= year - g.years);
     }
 
     pub fn last(&self) -> Option<&SeasonMix> {
@@ -889,6 +976,7 @@ pub fn step(
         eprintln!("energy: {x}; the season keeps the seasonal balance");
         seasonal
     });
+    st.energy.keep_cooling(e, year, s.energy.cdd_season);
     st.energy.recent.push(mix.clone());
     if st.energy.recent.len() > 4 {
         st.energy.recent.remove(0);
@@ -1021,6 +1109,38 @@ mod tests {
         let more =
             weather_demand_gwh(&e.params, 1e5, &warm) - weather_demand_gwh(&e.params, 1e5, &cold);
         assert!((more - 0.1 * at(2050)).abs() < 1e-9);
+    }
+
+    /// The response to heat grows with the last ten years, stops at the bound, and stays out of campaigns saved before.
+    #[test]
+    fn the_response_to_heat_grows_with_the_climate() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().expect("energy tables of Austria");
+        let w = e.params.weather.as_ref().expect("[weather]");
+        let g = w.cooling_growth.as_ref().expect("[weather.cooling_growth]");
+        let mut new = EnergyState::new();
+        let record = |y: i32| (y <= 2023).then_some(50.0);
+        assert_eq!(new.cooling_climate(e, 2020, record), 50.0);
+        for y in 2024..=2040 {
+            for cdd in [0.0, 20.0, 80.0, 0.0] {
+                new.keep_cooling(e, y, cdd);
+            }
+        }
+        assert_eq!(new.cooling_climate(e, 2041, record), 100.0);
+        assert!(new.cooling_years.len() <= 11);
+        let old: EnergyState = toml::from_str("programme_gwh_year = 0.0\nrecent = []").unwrap();
+        assert_eq!(old.cooling_climate(e, 2041, record), 0.0);
+        let hot = |climate: f64| EnergySummary {
+            cdd_anomaly: 30.0,
+            cdd_home_anomaly: 30.0,
+            cdd_normal_year: 33.3,
+            cooling_climate: climate,
+            ..summary(2, 0.0, 0.0)
+        };
+        let gwh = |c: f64| weather_demand_gwh(&e.params, 365.25, &hot(c));
+        assert!(gwh(100.0) > gwh(50.0) && gwh(1e4) == gwh(g.most_degree_days));
+        // Today's climate gives about the response that the cooling share stood for.
+        assert!((gwh(51.0) / gwh(0.0) - 1.0).abs() < 0.1);
     }
 
     /// A winter colder than the weather of the record raises the consumption by the heating share

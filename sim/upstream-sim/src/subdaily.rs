@@ -209,23 +209,22 @@ impl SubdailyLayer {
     pub fn begin_day(&mut self, precipitation_mm: &[f64], day_of_year: u32) {
         self.day += 1;
         let season = season_of(day_of_year);
+        let field = (self.cascade.storm.as_ref()).map(|f| f.day(self.seed, season, self.day));
         for (u, p) in precipitation_mm.iter().enumerate() {
             if !self.is_nested(u) {
                 continue;
             }
             let total = p.max(0.0);
-            let hours = match (&self.field, &self.cascade.storm) {
+            let hours = match (&self.field, &field) {
                 (Some(fd), Some(f)) => {
-                    let (point, day) = (fd.points[u], self.day);
+                    let point = fd.points[u];
                     self.cascade.disaggregate_field(
                         total,
                         day_of_year,
                         &self.prev_hours[u],
                         false,
                         &fd.tables,
-                        |level, hour| {
-                            f.uniform(self.seed, point, u as u64, season, level, day, hour as u64)
-                        },
+                        |level, hour| f.uniform(point, u as u64, level, hour as u64),
                     )
                 }
                 _ => {

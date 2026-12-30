@@ -115,6 +115,7 @@ pub(super) fn package(years: i32) -> Package {
         aquifer_pattern: None,
         pet_co2_rise: None,
         start: None,
+        sites: Default::default(),
     }
 }
 

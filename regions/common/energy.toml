@@ -82,6 +82,17 @@ cooling_share = 0.001
 status = "derived"
 source = "Toeglhofer, Habsburg-Lothringen, Prettenthaler, Rogler and Themessl 2012, EL.ADAPT: Impacts of Climate Change on Electricity Demand, 12. Symposium Energieinnovation, TU Graz (read, abstract and section 3.1): daily ENTSO-E load of Austria in a smooth-transition regression; for 2011-2050 against 1961-1990 (+1.4 to +2.5 K) the temperature-driven heating electricity falls by 7 to 14 %, the cooling electricity rises by 37 to 144 %, the net change is -270 to -670 GWh a year (-0.5 to -1.2 % of the consumption) and the fall of heating is 4 to 20 times the rise of cooling. Derived by us: the heating part is about 0.97 % of the consumption at the middle of the ranges (net 0.85 %, ratio 8), so the heating-sensitive share is 0.97 / 10.5 = 0.09 of the consumption; times the response of heating electricity to the heating degree days (-7 to -14 % against about -9 to -16 % of the degree days for that warming, about 230 heating days a year of 3,400 K d, Eurostat nrg_chdd) of about 0.85 this gives 0.08. Cooling: 0.12 % of the consumption over a change of about 90 %, times about 0.6 for the larger relative change of the cooling degree days, gives 0.001. The small net response agrees with Wenz, Levermann and Auffhammer 2017, PNAS 114(38), E7910-E7918 (read: Austria near neutral under warming). Degree days: Eurostat, metadata of Cooling and heating degree days by country (nrg_chdd), read 2026-12-19: HDD = 18 C - T on days with a mean temperature T at most 15 C, CDD = T - 21 C on days of at least 24 C."
 
+# Air conditioning: the response of the consumption to a cooling degree day (share of a mean day's consumption) grows with the mean
+# yearly degree days of the last years, because a warmer country owns more devices (docs/research/water-demand-round-2.md, part C).
+# The degree days are those of the units of the player's country alone. It takes the place of `cooling_share`, which campaigns saved before keep. Removing the section brings the constant share back.
+[weather.cooling_growth]
+base = 0.00998
+per_degree_day = 0.0000271
+most_degree_days = 529.0
+years = 10
+status = "derived"
+source = "Own regression: monthly electricity consumption of 20 European countries, May to September 2008 to 2020 (Eurostat nrg_cb_em, CC BY 4.0), on the cooling degree days of Eurostat (nrg_chdd_m): 0.0165 + 0.000074 C, C at most 320. Eurostat's degree days of Austria are 0.605 of those of the game (2005 to 2023, r 0.99), so both constants are converted. Tested once on 2021 to 2026: the law has a smaller error than one response for all countries, and the daily load of Austria (energy-charts.info, CC BY 4.0) rises by 1.28 times the value of 2015 to 2019. The constants stay those of the freeze and are rather low."
+
 # Heat pumps after the record: their electricity for room heating joins the part of the consumption that follows the heating
 # degree days (docs/research/food-spikes-heat-pumps.md). The growth of the whole consumption (`demand_growth`) holds them already.
 [weather.heat_pumps]

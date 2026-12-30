@@ -39,7 +39,7 @@
 //! The terrain files of the display grid (`terrain.json`, `elevation.f32`, ...) live in
 //! the same directory.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};
 use upstream_sim::{
@@ -733,6 +733,9 @@ pub struct Package {
     pub pet_co2_rise: Option<Vec<(i32, f64)>>,
     /// Start of the campaign in another year of the record (`start.rs`); `None`: its first spring.
     pub start: Option<crate::start::StartAt>,
+    /// Terms of the reference evapotranspiration that depend only on the unit, filled by
+    /// [`Package::forcing_from`]; not part of the package's data.
+    pub sites: OnceLock<Vec<pet::Site>>,
 }
 
 impl Package {
@@ -876,6 +879,7 @@ impl Package {
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
             pet_co2_rise: None,
             start: None,
+            sites: Default::default(),
         })
     }
 
@@ -987,9 +991,16 @@ impl Package {
         co2_rise_ppm: Option<f64>,
     ) -> Vec<Forcing> {
         let n = self.units();
+        let site = |u: usize| pet::Site::new(self.latitude_deg[u], self.elevation_m[u]);
+        let sites = self.sites.get_or_init(|| (0..n).map(site).collect());
+        let day = pet::SunDay::new(doy);
         (0..n)
             .map(|u| {
                 let v = |k: usize| f64::from(values[u * VARIABLES + k]);
+                let site = match sites.get(u) {
+                    Some(s) if s.is_at(self.latitude_deg[u], self.elevation_m[u]) => *s,
+                    _ => site(u),
+                };
                 let weather = pet::DailyWeather {
                     t_min_c: v(1),
                     t_max_c: v(2),
@@ -1006,12 +1017,12 @@ impl Package {
                 let mut et0 = if hargreaves {
                     pet::hargreaves(v(1), v(2), self.latitude_deg[u], doy)
                 } else {
-                    pet::penman_monteith(&weather, self.latitude_deg[u], doy)
+                    pet::penman_monteith_at(&weather, &site, &day)
                 };
                 if let Some(rise) = co2_rise_ppm.filter(|r| *r != 0.0) {
                     et0 *= pet::co2_resistance_ratio(
                         temperature,
-                        pet::pressure_from_elevation(self.elevation_m[u]),
+                        site.pressure_kpa,
                         v(5),
                         pet::CO2_REFERENCE_PPM + rise,
                         pet::CO2_REFERENCE_PPM,
@@ -1083,6 +1094,7 @@ impl Package {
             aquifer_pattern: self.aquifer_pattern.clone(),
             pet_co2_rise: self.pet_co2_rise.clone(),
             start: self.start,
+            sites: Default::default(),
         }
     }
 
@@ -1154,6 +1166,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
             aquifer_pattern: _,
             pet_co2_rise: _,
             start: _,
+            sites: _,
         } = self;
         let per_day = self.units() * VARIABLES;
         PackageDays {
@@ -1420,6 +1433,7 @@ mod tests {
             aquifer_pattern: None,
             pet_co2_rise: None,
             start: None,
+            sites: Default::default(),
         }
     }
 
