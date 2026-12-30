@@ -995,6 +995,8 @@ pub(crate) struct Inputs {
     precipitation_factor: Option<Vec<f64>>,
     /// Height bands of every unit for snow and rain (`--height-bands CSV`).
     height_bands: Option<Vec<Vec<upstream_sim::land::HeightBand>>>,
+    /// Ground of every unit whose storage spills late (`--late-ground CSV`).
+    late_ground: Option<Vec<Option<(upstream_sim::land::LateGround, Option<f64>)>>>,
     pattern: Option<basin::AquiferPattern>,
     /// Pattern level of every donor's calibration catchment (`None` for zones).
     levels: Vec<Option<basin::PatternLevel>>,
@@ -1096,6 +1098,16 @@ pub(crate) fn load_inputs(
             let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
             Some(
                 upstream_sim::land::parse_height_bands(&text, n)
+                    .map_err(|e| format!("{path}: {e}"))?,
+            )
+        }
+        None => None,
+    };
+    let late_ground = match options.0.get("late-ground") {
+        Some(path) => {
+            let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            Some(
+                upstream_sim::land::parse_late_ground(&text, n)
                     .map_err(|e| format!("{path}: {e}"))?,
             )
         }
@@ -1250,6 +1262,7 @@ pub(crate) fn load_inputs(
         percolation,
         precipitation_factor,
         height_bands,
+        late_ground,
         pattern,
         levels,
         velocity_reference_km2: (options.get::<u8>("downstream-velocity", 1)? != 0).then(|| {
@@ -1370,6 +1383,9 @@ impl Inputs {
                     }
                     if let Some(bands) = &self.height_bands {
                         land.bands = bands[units[k]].clone();
+                    }
+                    if let Some(late) = self.late_ground.as_ref().and_then(|l| l[units[k]]) {
+                        land.set_late_ground(late);
                     }
                     land
                 })

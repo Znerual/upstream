@@ -993,8 +993,8 @@ impl Lockstep {
         threads: usize,
     ) -> Result<Self, String> {
         let first = members.first().ok_or("no members")?;
-        if first.has_height_bands() {
-            return Err("height bands run on the CPU only".into());
+        if first.needs_cpu_columns() {
+            return Err("height bands and late ground run on the CPU only".into());
         }
         let storm: Vec<bool> = (0..first.columns.len())
             .map(|u| first.storm_basins.get(u).is_some_and(Option::is_some))

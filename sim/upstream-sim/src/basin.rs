@@ -1772,9 +1772,8 @@ impl Basin {
         start: &mut DayStart,
     ) -> Vec<land::Fluxes> {
         if let Some(handle) = self.land_engine.take() {
-            // Height bands are not part of the engine's column: such a basin stays on the CPU.
-            let bands = self.has_height_bands();
-            let result = if !bands && (weather.is_none() || self.snow.is_none()) {
+            let result = if !self.needs_cpu_columns() && (weather.is_none() || self.snow.is_none())
+            {
                 // Glaciers that take today's weather (the radiation model) stay on the CPU.
                 let glaciers =
                     weather.is_none() || !self.glaciers.as_ref().is_some_and(|g| g.use_weather);
@@ -1813,11 +1812,13 @@ impl Basin {
         self.land_phase_cpu(forcing, weather, &shapes, lower_zone)
     }
 
-    /// Whether a unit splits its snow over height bands ([`land::Params::bands`]).
-    pub fn has_height_bands(&self) -> bool {
+    /// Whether a unit has height bands or late ground ([`land::Params::bands`],
+    /// [`land::Params::late`]), which are not part of the engine's column: such a basin stays on
+    /// the CPU.
+    pub fn needs_cpu_columns(&self) -> bool {
         self.unit_land
             .as_ref()
-            .is_some_and(|u| u.iter().any(|p| !p.bands.is_empty()))
+            .is_some_and(|u| u.iter().any(|p| !p.bands.is_empty() || p.late.is_some()))
     }
 
     /// The land phase on the CPU (the reference implementation).

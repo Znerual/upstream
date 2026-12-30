@@ -62,6 +62,83 @@ pub struct Params {
     /// height only.
     #[serde(default)]
     pub bands: Vec<HeightBand>,
+    /// Ground of the unit whose storage spills late (see [`LateGround`]); `None`: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub late: Option<LateGround>,
+}
+
+/// Late ground: the share of a unit whose storage (debris, moraine, weathered rock above the tree
+/// line) lets ordinary storms run off little and great ones a lot. The ground holds stores of
+/// unequal size, so the part of it that is full is a power of the stored water (the distribution of
+/// capacities of Moore 1985, Hydrological Sciences Journal 30, 273-297), and water that falls on
+/// full ground runs off the same day (saturation excess above a storage threshold, Rogger et al.
+/// 2012, Water Resources Research 48, W05544). `docs/research/flood-peaks.md`, section 29.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LateGround {
+    /// Share of the unit's area, 0 to 1. At 0 the column is the one without late ground.
+    pub share: f64,
+    /// Water in the upper zone at which all late ground is full, mm.
+    pub capacity_mm: f64,
+    /// Exponent of the share of full ground, `(store / capacity)^shape`.
+    pub shape: f64,
+    /// Storage coefficient of the slow drainage in the place of `k1`, days.
+    pub drainage_days: f64,
+}
+
+impl LateGround {
+    /// Water that runs off when `inflow` (mm) meets a store of `stored` mm: the integral of the
+    /// share of full ground over the filling, and everything above the capacity. Between 0 and
+    /// `inflow`.
+    pub fn spill(&self, stored: f64, inflow: f64) -> f64 {
+        let capacity = self.capacity_mm.max(1e-9);
+        let power = self.shape.max(0.0) + 1.0;
+        let (from, to) = (stored.max(0.0), stored.max(0.0) + inflow.max(0.0));
+        let part = |x: f64| (x.min(capacity) / capacity).powf(power) * capacity / power;
+        let above = (to - capacity).max(0.0) - (from - capacity).max(0.0);
+        (part(to) - part(from) + above).clamp(0.0, inflow.max(0.0))
+    }
+}
+
+/// Late ground of the units from a table
+/// `unit,share,capacity_mm,shape,drainage_days,degree_day_factor` (`pipeline/late_ground.py`). The
+/// last column is the melt factor of the late ground, mm per degree C per day; empty: that of the
+/// unit's parameter set.
+pub fn parse_late_ground(
+    text: &str,
+    units: usize,
+) -> Result<Vec<Option<(LateGround, Option<f64>)>>, String> {
+    let mut out = vec![None; units];
+    for (n, line) in text.lines().enumerate().skip(1) {
+        let bad = |what: &str| format!("late ground, line {}: {what}", n + 1);
+        let v: Vec<&str> = line.split(',').map(str::trim).collect();
+        let [unit, share, capacity, shape, drainage, melt] = v[..] else {
+            return Err(bad("expected 6 values"));
+        };
+        let number = |x: &str| x.parse::<f64>().map_err(|e| bad(&e.to_string()));
+        let ground = LateGround {
+            share: number(share)?,
+            capacity_mm: number(capacity)?,
+            shape: number(shape)?,
+            drainage_days: number(drainage)?,
+        };
+        let melt = if melt.is_empty() {
+            None
+        } else {
+            Some(number(melt)?)
+        };
+        let positive = |x: f64| x.is_finite() && x > 0.0;
+        if !(0.0..=1.0).contains(&ground.share)
+            || !positive(ground.capacity_mm)
+            || !positive(ground.drainage_days)
+            || !(ground.shape.is_finite() && ground.shape >= 0.0)
+            || melt.is_some_and(|m| !positive(m))
+        {
+            return Err(bad("value out of range"));
+        }
+        let unit: usize = unit.parse().map_err(|_| bad("bad unit"))?;
+        *out.get_mut(unit).ok_or_else(|| bad("no such unit"))? = Some((ground, melt));
+    }
+    Ok(out)
 }
 
 /// One height band of a unit: rain, snowfall and melt are computed at its own temperature and
@@ -152,6 +229,7 @@ impl Default for Params {
             frost: None,
             layers: None,
             bands: Vec::new(),
+            late: None,
         }
     }
 }
@@ -180,6 +258,14 @@ pub const PARAM_BOUNDS: [(&str, f64, f64); 14] = [
 ];
 
 impl Params {
+    /// Gives the unit its late ground and, on that share, the melt factor of the late ground.
+    pub fn set_late_ground(&mut self, (ground, melt): (LateGround, Option<f64>)) {
+        if let Some(melt) = melt {
+            self.degree_day_factor += ground.share * (melt - self.degree_day_factor);
+        }
+        self.late = Some(ground);
+    }
+
     /// Scales the precipitation that reaches the column, rain and snow alike (the regional water
     /// balance of a unit, `docs/modules/country.md`, 1.3).
     pub fn scale_precipitation(&mut self, factor: f64) {
@@ -228,6 +314,7 @@ impl Params {
             frost: None,
             layers: None,
             bands: Vec::new(),
+            late: None,
         }
     }
 
@@ -437,6 +524,8 @@ pub fn parse_height_bands(text: &str, units: usize) -> Result<Vec<Vec<HeightBand
 pub struct Factors {
     /// Shares of the three linear stores that drain in a day.
     drained: [f64; 3],
+    /// Share of the upper zone of the late ground that drains in a day ([`Params::late`]).
+    late: f64,
     layers: soil::LayerFactors,
 }
 
@@ -451,11 +540,13 @@ impl Factors {
     /// Brings the shares of the response zones to `params`.
     pub fn set_drainage(&mut self, params: &Params) {
         self.drained = [params.k0, params.k1, params.k2].map(drained_fraction);
+        self.late = (params.late.as_ref()).map_or(0.0, |l| drained_fraction(l.drainage_days));
     }
 
     /// Takes the shares of the response zones from the factors of the same unit.
     pub(crate) fn take_drainage(&mut self, of: &Self) {
         self.drained = of.drained;
+        self.late = of.late;
     }
 
     /// Brings the factors of the layered soil to `params`.
@@ -555,7 +646,13 @@ pub fn soil_and_response_with(
     }
 
     // Response routine: upper zone drains by fast runoff, interflow and percolation;
-    // the lower zone drains by baseflow.
+    // the lower zone drains by baseflow. On late ground the water that meets full stores runs off
+    // at once, the threshold of the fast runoff is the capacity and the interflow is slow.
+    if let Some(late) = params.late.as_ref().filter(|l| l.share > 0.0) {
+        let spill = late.share * late.spill(state.upper, f.recharge);
+        surface += spill;
+        state.upper -= spill;
+    }
     state.upper += f.recharge;
     f.percolation = (params.percolation * (1.0 - frozen)).min(state.upper);
     state.upper -= f.percolation;
@@ -563,11 +660,17 @@ pub fn soil_and_response_with(
         state.lower += f.percolation;
     }
 
-    let above = (state.upper - params.upper_threshold).max(0.0);
+    let mut above = (state.upper - params.upper_threshold).max(0.0);
+    let mut slow = factors.drained[1];
+    if let Some(late) = params.late.as_ref().filter(|l| l.share > 0.0) {
+        let full = (state.upper - late.capacity_mm).max(0.0);
+        above += late.share * (full - above);
+        slow += late.share * (factors.late - slow);
+    }
     f.surface_runoff = surface;
     f.fast_runoff = above * factors.drained[0] + surface;
     state.upper -= f.fast_runoff - surface;
-    f.interflow = state.upper * factors.drained[1];
+    f.interflow = state.upper * slow;
     state.upper -= f.interflow;
     if lower_zone {
         f.baseflow = state.lower * factors.drained[2];
@@ -1098,5 +1201,100 @@ mod tests {
             assert_eq!(x, y);
         }
         assert_eq!(a.snow, b.snow);
+    }
+
+    fn late(share: f64) -> LateGround {
+        LateGround {
+            share,
+            capacity_mm: 200.0,
+            shape: 1.0,
+            drainage_days: 45.0,
+        }
+    }
+
+    /// Twenty years of a column with snow, storms and dry days: runoff per day and the end state.
+    fn played(params: &Params) -> (Vec<f64>, State) {
+        let mut state = params.initial_state(0.5, 50.0);
+        let mut runoff = Vec::new();
+        let begin = state.total();
+        let (mut input, mut output) = (0.0, 0.0);
+        for day in 0..7300 {
+            let season = (day as f64 / 365.0 * std::f64::consts::TAU).cos();
+            let forcing = Forcing {
+                precipitation: if day % 5 < 2 {
+                    (day * 37 % 71) as f64
+                } else {
+                    0.0
+                },
+                temperature: 4.0 - 10.0 * season,
+                pet: 1.5 - 1.4 * season,
+            };
+            let f = step(params, &mut state, forcing);
+            input += f.input();
+            output += f.evapotranspiration + f.runoff();
+            assert!(f.surface_runoff >= 0.0 && f.fast_runoff >= f.surface_runoff - 1e-12);
+            assert!(state.upper >= 0.0 && state.lower >= 0.0 && state.soil >= 0.0);
+            runoff.push(f.runoff());
+        }
+        assert!((begin + input - output - state.total()).abs() < 1e-8 * input);
+        (runoff, state)
+    }
+
+    #[test]
+    fn late_ground_closes_the_balance_and_a_share_of_zero_changes_no_bit() {
+        for layers in [
+            None,
+            Some(SoilLayers {
+                saturation_runoff_share: 0.25,
+                ..SoilLayers::default()
+            }),
+        ] {
+            let plain = Params {
+                layers,
+                ..Params::default()
+            };
+            let with = |share| {
+                played(&Params {
+                    late: Some(late(share)),
+                    ..plain.clone()
+                })
+            };
+            let none = played(&plain);
+            assert_eq!(none, with(0.0));
+            assert_ne!(none, with(0.5));
+            with(1.0);
+        }
+    }
+
+    #[test]
+    fn late_ground_spills_a_growing_share_of_the_storm() {
+        let l = late(1.0);
+        // Shape 1 on an empty store: the square of the storm over twice the capacity.
+        assert!((l.spill(0.0, 40.0) - 40.0 * 40.0 / 400.0).abs() < 1e-12);
+        assert!((l.spill(0.0, 100.0) - 25.0).abs() < 1e-12);
+        // A full store passes everything.
+        assert!((l.spill(200.0, 30.0) - 30.0).abs() < 1e-12);
+        assert!((l.spill(0.0, 300.0) - 200.0).abs() < 1e-9);
+        assert_eq!(l.spill(50.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn late_ground_table_and_saved_parameters() {
+        let head = "unit,share,capacity_mm,shape,drainage_days,degree_day_factor\n";
+        let rows = parse_late_ground(&format!("{head}1,0.5,200,1,45,4.8\n2,0.1,200,1,45,\n"), 3);
+        let rows = rows.unwrap();
+        assert_eq!(rows[0], None);
+        assert_eq!(rows[2].unwrap().1, None);
+        assert!(parse_late_ground(&format!("{head}0,1.5,200,1,45,\n"), 3).is_err());
+        assert!(parse_late_ground(&format!("{head}3,0.5,200,1,45,\n"), 3).is_err());
+        let mut p = Params::default();
+        // Saved without the field: the parameters of a save made before late ground.
+        let old = rmp_serde::to_vec_named(&p).unwrap();
+        assert!(!old.windows(4).any(|w| w == b"late"));
+        assert_eq!(rmp_serde::from_slice::<Params>(&old).unwrap(), p);
+        p.set_late_ground(rows[1].unwrap());
+        assert!((p.degree_day_factor - (2.5 + 4.8) / 2.0).abs() < 1e-12);
+        let new = rmp_serde::to_vec_named(&p).unwrap();
+        assert_eq!(rmp_serde::from_slice::<Params>(&new).unwrap(), p);
     }
 }
