@@ -404,27 +404,37 @@ pub fn network_distances_km(reaches: &[crate::river::Reach]) -> Vec<Vec<f64>> {
     };
     let paths: Vec<Vec<(usize, f64)>> = (0..n).map(path).collect();
     let mut dist = vec![vec![f64::INFINITY; n]; n];
+    // Place of every reach on the path of `k`.
+    let mut place = vec![usize::MAX; n];
     for k in 0..n {
+        for (at, &(m, _)) in paths[k].iter().enumerate() {
+            place[m] = at;
+        }
         for j in 0..n {
             if k == j {
                 dist[k][j] = 0.5214 * reaches[k].area_km2.max(0.0).sqrt();
                 continue;
             }
-            // First common reach of the two downstream paths.
-            for &(m, dk) in &paths[k] {
-                if let Some(&(_, dj)) = paths[j].iter().find(|(r, _)| *r == m) {
-                    dist[k][j] = dk + dj;
-                    break;
-                }
+            // The first reach on the path of `k` that is also on the path of `j`.
+            let common = (paths[j].iter().map(|&(m, dj)| (place[m], dj)))
+                .min_by_key(|(at, _)| *at)
+                .filter(|(at, _)| *at != usize::MAX);
+            if let Some((at, dj)) = common {
+                dist[k][j] = paths[k][at].1 + dj;
             }
+        }
+        for &(m, _) in &paths[k] {
+            place[m] = usize::MAX;
         }
     }
     dist
 }
 
-/// Nodes from which [`Mixing::force`] runs on the rayon pool, and the destinations per block.
-const PARALLEL_NODES: usize = 512;
+/// Pairs of nodes from which [`Mixing::force`] runs on the rayon pool (below, waking the threads costs more
+/// than they save), the nodes per block, and the homes summed side by side.
+const PARALLEL_PAIRS: usize = 4_000_000;
 const PARALLEL_BLOCK: usize = 256;
+const HOMES: usize = 8;
 
 impl Mixing {
     /// Gravity mixing (Balcan et al. 2009, PNAS 106, 21484, eq. 1 with the exponential
@@ -436,6 +446,9 @@ impl Mixing {
         let n = people.len();
         let h = m.away_share.clamp(0.0, 1.0);
         let r = m.distance_km.max(1e-6);
+        let attraction: Vec<f64> = (people.iter())
+            .map(|p| p.powf(m.destination_exponent))
+            .collect();
         let share = (0..n)
             .map(|k| {
                 let weight: Vec<f64> = (0..n)
@@ -443,7 +456,7 @@ impl Mixing {
                         let d = distance_km.get(k).and_then(|row| row.get(j)).copied();
                         match d {
                             Some(d) if d.is_finite() && people[j] > 0.0 => {
-                                people[j].powf(m.destination_exponent) * (-d / r).exp()
+                                attraction[j] * (-d / r).exp()
                             }
                             _ => 0.0,
                         }
@@ -475,6 +488,50 @@ impl Mixing {
         if self.share.len() != n {
             return (0..n).map(|k| water[k] + beta[k] * infected[k]).collect();
         }
+        // People who infect nobody and nodes without a hazard add exact zeros: they are left out, which
+        // on most days is nearly all of them.
+        use rayon::prelude::*;
+        let present = self.infected_present(infected, people);
+        let hazard: Vec<f64> = (0..n).map(|j| water[j] + beta[j] * present[j]).collect();
+        let places: Vec<(usize, f64)> = (hazard.into_iter().enumerate())
+            .filter(|(_, h)| *h != 0.0)
+            .collect();
+        // Some homes at a time: the additions of one home wait for each other, those of different homes
+        // do not.
+        let mut out = vec![0.0; n];
+        let homes = |(block, out): (usize, &mut [f64])| {
+            let rows = &self.share[block * HOMES..][..out.len()];
+            if let Ok(rows) = <&[Vec<f64>; HOMES]>::try_from(rows) {
+                let mut sums = [0.0; HOMES];
+                for &(j, h) in &places {
+                    for (sum, row) in sums.iter_mut().zip(rows) {
+                        *sum += row[j] * h;
+                    }
+                }
+                out.copy_from_slice(&sums);
+            } else {
+                for (sum, row) in out.iter_mut().zip(rows) {
+                    *sum = places.iter().fold(0.0, |sum, &(j, h)| sum + row[j] * h);
+                }
+            }
+        };
+        if n * places.len() >= PARALLEL_PAIRS {
+            (out.par_chunks_mut(HOMES).enumerate())
+                .with_min_len(PARALLEL_BLOCK / HOMES)
+                .for_each(homes);
+        } else {
+            out.chunks_mut(HOMES).enumerate().for_each(homes);
+        }
+        out
+    }
+
+    /// Infected share of the people present in every node (eq. 11).
+    fn infected_present(&self, infected: &[f64], people: &[f64]) -> Vec<f64> {
+        let n = infected.len();
+        let ill: Vec<usize> = (0..n).filter(|&l| infected[l] != 0.0).collect();
+        if ill.is_empty() {
+            return vec![0.0; n];
+        }
         // Row by row (the matrix is stored by origin): the same sums in the same order per destination
         // as a loop over the origins of each destination, without striding through the matrix. Large
         // networks (the 5 km country: 4,776 nodes, 23 million entries read twice a day) split the
@@ -483,17 +540,19 @@ impl Mixing {
         use rayon::prelude::*;
         let (mut num, mut den) = (vec![0.0; n], vec![0.0; n]);
         let block = |j0: usize, num: &mut [f64], den: &mut [f64]| {
-            for l in 0..n {
-                let row = &self.share[l][j0..j0 + num.len()];
+            for (row, &pl) in self.share.iter().zip(people) {
+                for (d, &s) in den.iter_mut().zip(&row[j0..]) {
+                    *d += s * pl;
+                }
+            }
+            for &l in &ill {
                 let (pl, il) = (people[l], infected[l]);
-                for (jj, &s) in row.iter().enumerate() {
-                    let m = s * pl;
-                    num[jj] += m * il;
-                    den[jj] += m;
+                for (a, &s) in num.iter_mut().zip(&self.share[l][j0..]) {
+                    *a += s * pl * il;
                 }
             }
         };
-        if n >= PARALLEL_NODES {
+        if n * n >= PARALLEL_PAIRS {
             num.par_chunks_mut(PARALLEL_BLOCK)
                 .zip(den.par_chunks_mut(PARALLEL_BLOCK))
                 .enumerate()
@@ -501,21 +560,10 @@ impl Mixing {
         } else {
             block(0, &mut num, &mut den);
         }
-        let present: Vec<f64> = num
-            .iter()
+        num.iter()
             .zip(&den)
             .map(|(a, d)| if *d > 0.0 { a / d } else { 0.0 })
-            .collect();
-        let force = |k: usize| -> f64 {
-            (0..n)
-                .map(|j| self.share[k][j] * (water[j] + beta[j] * present[j]))
-                .sum()
-        };
-        if n >= PARALLEL_NODES {
-            (0..n).into_par_iter().map(force).collect()
-        } else {
-            (0..n).map(force).collect()
-        }
+            .collect()
     }
 }
 
@@ -685,38 +733,47 @@ mod tests {
         assert!((d[2][2] - 0.5214 * 5.0).abs() < 1e-12);
     }
 
+    /// The force is bit-identical to the plain loops in the documented order: below and above the size of
+    /// the pool, with nobody, a few or most of the nodes ill, and with and without hazards in the water.
     #[test]
-    fn force_on_the_pool_equals_the_sequential_sums() {
-        // A network above the parallel threshold: the force must be bit-identical to the plain
-        // loops in the documented order.
-        let n = PARALLEL_NODES + 37;
-        let people: Vec<f64> = (0..n).map(|k| 1000.0 + (k * 37 % 101) as f64).collect();
-        let dist: Vec<Vec<f64>> = (0..n)
-            .map(|k| {
-                (0..n)
-                    .map(|j| (k as f64 - j as f64).abs() * 3.0 + 1.0)
-                    .collect()
-            })
-            .collect();
-        let mixing = Mixing::gravity(&people, &dist, &MobilityParams::default());
-        let water: Vec<f64> = (0..n).map(|k| (k % 7) as f64 * 1e-4).collect();
-        let beta: Vec<f64> = (0..n).map(|k| 0.1 + (k % 3) as f64 * 0.05).collect();
-        let infected: Vec<f64> = (0..n).map(|k| (k % 11) as f64 * 1e-3).collect();
-        let got = mixing.force(&water, &beta, &infected, &people);
-        let (mut num, mut den) = (vec![0.0; n], vec![0.0; n]);
-        for l in 0..n {
-            for j in 0..n {
-                let m = mixing.share[l][j] * people[l];
-                num[j] += m * infected[l];
-                den[j] += m;
+    fn force_equals_the_plain_sums_bit_for_bit() {
+        for (n, ill_every, wet_every) in [
+            (61, 1, 1),
+            (549, 11, 7),
+            (549, 1000, 90),
+            (549, 0, 90),
+            (2_051, 3, 2),
+        ] {
+            let people: Vec<f64> = (0..n).map(|k| 1000.0 + (k * 37 % 101) as f64).collect();
+            let dist: Vec<Vec<f64>> = (0..n)
+                .map(|k| {
+                    (0..n)
+                        .map(|j| (k as f64 - j as f64).abs() * 3.0 + 1.0)
+                        .collect()
+                })
+                .collect();
+            let mixing = Mixing::gravity(&people, &dist, &MobilityParams::default());
+            let some = |k: usize, every: usize| every > 0 && k.is_multiple_of(every);
+            let value = |k: usize, every: usize| if some(k, every) { k as f64 * 1e-5 } else { 0.0 };
+            let water: Vec<f64> = (0..n).map(|k| value(k, wet_every)).collect();
+            let beta: Vec<f64> = (0..n).map(|k| 0.1 + (k % 3) as f64 * 0.05).collect();
+            let infected: Vec<f64> = (0..n).map(|k| value(k + 1, ill_every)).collect();
+            let got = mixing.force(&water, &beta, &infected, &people);
+            let (mut num, mut den) = (vec![0.0; n], vec![0.0; n]);
+            for l in 0..n {
+                for j in 0..n {
+                    let m = mixing.share[l][j] * people[l];
+                    num[j] += m * infected[l];
+                    den[j] += m;
+                }
             }
-        }
-        let present: Vec<f64> = (0..n).map(|j| num[j] / den[j]).collect();
-        for (k, g) in got.iter().enumerate() {
-            let want: f64 = (0..n)
-                .map(|j| mixing.share[k][j] * (water[j] + beta[j] * present[j]))
-                .sum();
-            assert_eq!(g.to_bits(), want.to_bits(), "node {k}");
+            let present: Vec<f64> = (0..n).map(|j| num[j] / den[j]).collect();
+            for (k, g) in got.iter().enumerate() {
+                let want: f64 = (0..n)
+                    .map(|j| mixing.share[k][j] * (water[j] + beta[j] * present[j]))
+                    .sum();
+                assert_eq!(g.to_bits(), want.to_bits(), "node {k} of {n}");
+            }
         }
     }
 

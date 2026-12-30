@@ -1486,11 +1486,23 @@ fn reason_text(model: &WaterModel, allocation: &Allocation, r: &ShortageReason) 
 impl SupplyReport {
     /// Aggregates the daily allocations of a season (one per day).
     pub fn from_allocations(allocations: &[Allocation], model: &WaterModel) -> Self {
-        let mut sectors: BTreeMap<usize, (f64, f64, BTreeMap<String, f64>)> = BTreeMap::new();
-        let mut units: BTreeMap<usize, (f64, f64, BTreeMap<String, f64>)> = BTreeMap::new();
+        Self::with_own(allocations, model, |_| true)
+    }
+
+    /// [`SupplyReport::from_allocations`] whose sectors count only the claims of the nodes `own` holds for;
+    /// the lines per unit count every claim.
+    pub fn with_own(
+        allocations: &[Allocation],
+        model: &WaterModel,
+        own: impl Fn(usize) -> bool,
+    ) -> Self {
+        let mut sectors: Vec<Option<Tally>> = Vec::new();
+        let mut units: Vec<Option<Tally>> = Vec::new();
         for a in allocations {
             for c in &a.claims {
-                add_claim(&mut sectors, c.sector as usize, c, a, model);
+                if own(c.node) {
+                    add_claim(&mut sectors, c.sector as usize, c, a, model);
+                }
                 add_claim(&mut units, c.node, c, a, model);
             }
         }
@@ -1506,6 +1518,8 @@ impl SupplyReport {
             days: allocations.len(),
             sectors: sectors
                 .into_iter()
+                .enumerate()
+                .filter_map(|(s, tally)| Some((s, tally?)))
                 .map(|(s, (req, del, why))| SectorSupply {
                     sector: Sector::ALL[s],
                     requested_m3: req,
@@ -1515,6 +1529,8 @@ impl SupplyReport {
                 .collect(),
             units: units
                 .into_iter()
+                .enumerate()
+                .filter_map(|(unit, tally)| Some((unit, tally?)))
                 .map(|(unit, (req, del, why))| UnitSupply {
                     unit,
                     requested_m3: req,
@@ -1555,16 +1571,20 @@ impl SupplyReport {
     }
 }
 
+/// Water asked for and delivered, m3, and the missing water by reason.
 type Tally = (f64, f64, BTreeMap<String, f64>);
 
 fn add_claim(
-    into: &mut BTreeMap<usize, Tally>,
+    into: &mut Vec<Option<Tally>>,
     key: usize,
     c: &ClaimResult,
     a: &Allocation,
     model: &WaterModel,
 ) {
-    let e = into.entry(key).or_default();
+    if into.len() <= key {
+        into.resize_with(key + 1, || None);
+    }
+    let e = into[key].get_or_insert_default();
     e.0 += c.requested_m3d;
     e.1 += c.delivered_m3d;
     if c.shortage_m3d > 0.0 && !c.reasons.is_empty() {

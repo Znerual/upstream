@@ -92,25 +92,30 @@ fn z_levels() -> [f64; Z_N] {
 
 /// Evaluates a blended quantile table `tab` (values at the normal scores `zl`) at score `e`;
 /// linear between levels and extrapolated beyond with the slope of the outer body.
-pub(crate) fn table_value(tab: &[f64; Z_N], zl: &[f64; Z_N], e: f64, bounded: bool) -> f64 {
+pub(crate) fn table_value(
+    tab: impl Fn(usize) -> f64,
+    zl: &[f64; Z_N],
+    e: f64,
+    bounded: bool,
+) -> f64 {
     let e = e.clamp(-5.5, 5.5);
     if e <= zl[0] {
         if bounded {
-            return tab[0];
+            return tab(0);
         }
-        let slope = (tab[8] - tab[1]) / (zl[8] - zl[1]);
-        return tab[0] + slope.max(0.0) * (e - zl[0]);
+        let slope = (tab(8) - tab(1)) / (zl[8] - zl[1]);
+        return tab(0) + slope.max(0.0) * (e - zl[0]);
     }
     if e >= zl[Z_N - 1] {
         if bounded {
-            return tab[Z_N - 1];
+            return tab(Z_N - 1);
         }
-        let slope = (tab[15] - tab[8]) / (zl[15] - zl[8]);
-        return tab[Z_N - 1] + slope.max(0.0) * (e - zl[Z_N - 1]);
+        let slope = (tab(15) - tab(8)) / (zl[15] - zl[8]);
+        return tab(Z_N - 1) + slope.max(0.0) * (e - zl[Z_N - 1]);
     }
     let k = zl.partition_point(|&z| z <= e) - 1;
     let f = (e - zl[k]) / (zl[k + 1] - zl[k]);
-    tab[k] + f * (tab[k + 1] - tab[k])
+    tab(k) + f * (tab(k + 1) - tab(k))
 }
 
 /// Inverse of [`table_value`]: the normal score of value `x`.
@@ -577,13 +582,14 @@ impl Generator {
         k: usize,
         blend: (usize, usize, f64),
         class: usize,
-    ) -> [f64; Z_N] {
+    ) -> impl Fn(usize) -> f64 {
         let (m0, m1, w) = blend;
-        let a = self.params.table_index(u, k, m0, class);
-        let b = self.params.table_index(u, k, m1, class);
-        std::array::from_fn(|i| {
-            (1.0 - w) * self.params.other_table[a + i] + w * self.params.other_table[b + i]
-        })
+        let row = |month: usize| -> &[f64; Z_N] {
+            let at = self.params.table_index(u, k, month, class);
+            (self.params.other_table[at..].first_chunk()).expect("a full row")
+        };
+        let (a, b) = (row(m0), row(m1));
+        move |i| (1.0 - w) * a[i] + w * b[i]
     }
 
     /// Smooth seasonal mean of other variable `k` at `unit` for a basis vector of the day.
@@ -696,7 +702,8 @@ impl Generator {
                         val -= self.params.trend_per_year[v] * t_years;
                     }
                     let tab = self.other_table_blend(unit, k, blend, class);
-                    lat[v * u + unit] = table_score(&tab, &self.zl, val, k == RADIATION);
+                    lat[v * u + unit] =
+                        table_score(&std::array::from_fn(tab), &self.zl, val, k == RADIATION);
                 }
             }
         }
@@ -996,7 +1003,7 @@ impl Generator {
                 let e = beta * fb
                     + (1.0 - beta * beta).max(0.0).sqrt() * resid[(k * u + unit) * len + b];
                 let tab = self.other_table_blend(unit, k, day.blend, day.class);
-                vals[k] = table_value(&tab, &self.zl, e, k == RADIATION)
+                vals[k] = table_value(tab, &self.zl, e, k == RADIATION)
                     + self.seasonal(unit, k, &day.basis);
             }
             let [mut t_min, mut t_max, mut ea, mut rs, mut wind] = vals;
