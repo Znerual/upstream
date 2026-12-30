@@ -7,8 +7,8 @@ enabled = false
 use_rule_plants = false
 
 [import_capacity_mw]
-value = 7400.0
-status = "estimated"
+value = 8194.0
+status = "derived"
 source = "As [import_capacity_mw] of power_balance.toml. Split between the borders by the thermal ratings of grid_ties.csv."
 
 [storage_mw]
