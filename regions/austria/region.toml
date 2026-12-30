@@ -83,6 +83,9 @@ surface_inventory = 2015
 hydrowaste_iso3 = "AUT"
 eprtr_iso2 = "AT"
 eurostat_geo = "AT"
+# Reduced part of the groundwater of the bodies with oxygen measurements, and the geometry of the bodies (raw_sources.toml, gwk-ngp).
+groundwater_redox = "regions/austria/groundwater_redox.csv"
+groundwater_bodies = "data/raw/gwk-ngp/OberflGWK_NGP21.gpkg"
 geofabrik_url = "https://download.geofabrik.de/europe/austria-latest.osm.pbf"
 table = "regions/austria/quality.toml"
 reference = "regions/austria/quality_reference.toml"

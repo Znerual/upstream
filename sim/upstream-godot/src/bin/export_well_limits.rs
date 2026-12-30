@@ -9,12 +9,17 @@
 //! (`landscape/irrigation/level_zones.csv`), each of them gets a row of its own: its limit lies as many standard
 //! deviations of the monthly means below their mean as at its observation wells. Units without irrigated land get no row. Runs after
 //! `export_landscape` and before `export_flood_cache`, whose key covers every file of the package.
+//!
+//! The same campaign gives the usual lowest yield of the small supplies (`supply/small_reference.csv`): the median over the
+//! years 1971 to 1997 of the lowest daily yield index of a year ([`upstream_godot::small_supply`]).
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use upstream_game::modes::RunSetup;
 use upstream_godot::landscape::{LEVEL_LIMITS, LEVEL_ZONES};
 use upstream_godot::package::Table;
+use upstream_godot::small_supply::REFERENCE;
 use upstream_godot::{actions::Campaign, load_progress::Progress};
 
 const USAGE: &str = "usage: export_well_limits --out DIR --regions DIR --region NAME";
@@ -54,11 +59,19 @@ fn read_zones(path: &Path) -> Result<Vec<ZoneRow>, String> {
 
 fn run(out: &Path, regions: &Path, region: &str) -> Result<usize, String> {
     let file = out.join("landscape/irrigation").join(LEVEL_LIMITS);
+    let small_file = out.join("supply").join(REFERENCE);
+    if small_file.exists() {
+        std::fs::remove_file(&small_file).map_err(|e| format!("{}: {e}", small_file.display()))?;
+    }
     // The reference campaign runs without limits.
     if file.exists() {
         std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     upstream_godot::compute::force_cpu();
+    // The flood record belongs to the campaign from the first year. A run from FIRST that does not find it loads that
+    // campaign while its own package is open, which holds the weather twice (6.2 of 7.2 GB on the 5 km map of Austria).
+    // Made here first, it lies in the user cache when the reference campaign asks for it.
+    drop(Campaign::load(out, regions, region, 1)?);
     let setup = RunSetup {
         start_year: Some(FIRST),
         end_year: LAST + 3,
@@ -69,11 +82,37 @@ fn run(out: &Path, regions: &Path, region: &str) -> Result<usize, String> {
     let scape = g.landscape.as_mut().ok_or("the package has no landscape")?;
     scape.log_heads();
     let irrigated = scape.irrigated_ha_by_unit();
+    let mut lowest: BTreeMap<i32, Vec<f64>> = BTreeMap::new();
     while c
         .last()
         .is_none_or(|l| l.year < LAST || l.season != upstream_godot::calendar::Season::Autumn)
     {
         c.advance(&mut g)?;
+        let year = c.last().map_or(FIRST, |l| l.year);
+        if let (Some(small), true) = (
+            g.basin().water.as_ref().and_then(|w| w.small.as_ref()),
+            year > FIRST,
+        ) {
+            let lows = small.units.iter().map(|u| u.map(|u| u.low_mm));
+            let of_year = lowest
+                .entry(year)
+                .or_insert_with(|| vec![f64::INFINITY; small.units.len()]);
+            for (old, new) in of_year.iter_mut().zip(lows) {
+                *old = old.min(new.unwrap_or(f64::INFINITY));
+            }
+        }
+    }
+    if let Some(units) = lowest.values().next().map(Vec::len) {
+        let mut text = String::from("unit,reference_mm\n");
+        for u in 0..units {
+            let mut v: Vec<f64> = lowest.values().map(|y| y[u]).collect();
+            v.sort_by(f64::total_cmp);
+            let median = v[v.len() / 2];
+            if median.is_finite() {
+                text.push_str(&format!("{u},{median:.6}\n"));
+            }
+        }
+        std::fs::write(&small_file, text).map_err(|e| format!("{}: {e}", small_file.display()))?;
     }
     let log = g.landscape.as_ref().map_or(&[][..], |l| l.month_heads());
     let mut months: Vec<Vec<f64>> = (0..irrigated.len())

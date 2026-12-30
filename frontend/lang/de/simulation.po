@@ -3983,6 +3983,14 @@ msgstr "Abwasserverband"
 msgid "Wastewater plant {}"
 msgstr "Kläranlage {1}"
 
+#: sim/upstream-godot/src/small_supply.rs
+msgid "{file}: bad row {}"
+msgstr "{1}: fehlerhafte Zeile {2}"
+
+#: sim/upstream-godot/src/small_supply.rs
+msgid "water-use table: supply.small.{key} missing or not above 0"
+msgstr "Tabelle der Wassernutzung: supply.small.{1} fehlt oder ist nicht größer als 0"
+
 #: sim/upstream-godot/src/start.rs
 msgid "the campaign cannot start in {}: the record of this package covers {} to {}"
 msgstr "die Kampagne kann nicht {1} beginnen: Die Messreihe dieser Karte reicht von {2} bis {3}"
@@ -4286,6 +4294,10 @@ msgstr "Wiederverwendung {1}"
 #: sim/upstream-godot/src/water.rs
 msgid "source {s}"
 msgstr "Quelle {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "house wells and small springs of unit {u} run short"
+msgstr "Hausbrunnen und kleine Quellen der Einheit {1} geben zu wenig Wasser"
 
 #: sim/upstream-godot/src/water.rs
 msgid "pumping quota (permit) caps the claim"

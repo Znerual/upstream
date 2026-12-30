@@ -393,9 +393,9 @@ impl Strategy {
                 );
             }
             if self.has("supply") {
-                let rel = c
-                    .last()
-                    .map_or(1.0, |o| o.supply.unit(u).map_or(1.0, |s| s.reliability()));
+                let rel = c.last().map_or(1.0, |o| {
+                    o.supply.unit(u).map_or(1.0, |s| s.works_reliability())
+                });
                 if rel < 0.97 {
                     let need = row.public_withdrawal().max(200.0);
                     for a in [

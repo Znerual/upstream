@@ -319,6 +319,25 @@ follow_demand = true
 # a sprinkler rotation; the fields ask for no more in a day (`max_net_mm_day` there). status: estimated (game design).
 farm_wells_mm_day = 10.0
 
+# House wells and the springs of hamlets (upstream_sim::water_use::small_supply; docs/research/irrigation-record.md, sections 13.4 and
+# 16): the people of small_supplies.csv draw on a shallow store of their unit and not on the works of the town. year: year of that table.
+# half_life_days: of the yield of a small well or spring by rock. molasse, flysch, carbonate 90: springs of East Styria fall to about half
+# in dry months (supply plan of Styria, 2002, p. 203), taken as a dry season of three months; the base flow of whole small catchments falls
+# faster (13 to 33 days) and gave no usable fit. other (crystalline) and quaternary 185: middle of 140 to 230 days of the springs of
+# crystalline Baden-Wuerttemberg (search summary; for gravels assumed). status: derived, for quaternary estimated.
+# reserve: mean reserve of the supplies above their usual lowest yield, fitted to the suppliers of Upper Austria in 2018 (6.6 % short or
+# asking to save). It is an effective number: it also holds second sources, tanks and thrift, which the model has not. status: calibrated.
+[supply.small]
+status = "derived"
+source = "Half-lives: supply plan of Styria, 2002, p. 203, and springs of Baden-Wuerttemberg (search summary); reserve: fitted to the suppliers of Upper Austria in 2018 (docs/research/irrigation-record.md, sections 13.4, 15.2 and 16)."
+year = 2018
+reserve = 12.5
+half_life_days_molasse = 90.0
+half_life_days_flysch = 90.0
+half_life_days_carbonate = 90.0
+half_life_days_other = 185.0
+half_life_days_quaternary = 185.0
+
 # Real (physical) network loss as a share of the water entering the network.
 [[supply.network_loss_fraction]]
 year = 1951

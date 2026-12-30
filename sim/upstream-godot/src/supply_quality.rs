@@ -36,7 +36,8 @@ use upstream_sim::{
         aquifer::vadose_travel_time_years,
         boundary::BoundaryWater,
         coupling::{
-            GroundwaterParams, GroundwaterQuality, LakeReach, MAX_RESIDENCE_DAYS, UnitGroundwater,
+            GroundwaterParams, GroundwaterQuality, LakeReach, MAX_RESIDENCE_DAYS, ReducedPart,
+            UnitGroundwater,
         },
         epidemic::{Mixing, network_distances_km},
         industry,
@@ -241,6 +242,9 @@ pub struct SupplyQuality {
     /// Atmospheric nitrogen deposition on the land outside the farms, kg N per ha and year
     /// (`deposition-units.csv`; empty without it: `nutrients.deposition_n` everywhere).
     other_deposition: Vec<f64>,
+    /// Share of the reduced part of every unit's groundwater (`redox-units.csv`,
+    /// `pipeline/groundwater_redox.py`; empty without it).
+    reduced_share: Vec<f64>,
     /// Mean slope of every unit, percent (`nitrogen-units.csv`; empty without it).
     slope_pct: Vec<f64>,
     /// Share of the leached nitrogen that takes the interflow (`sources::interflow_share`), from
@@ -368,9 +372,11 @@ impl RedoxType {
 /// Redox type of the dominant class of every unit from the package's `geology.json` and
 /// `unit_geology.csv` (two levels above `landscape/quality/`); empty when they are missing.
 fn read_redox(dir: &Path, units: usize) -> Vec<RedoxType> {
-    let Some(root) = dir.parent().and_then(Path::parent) else {
-        return Vec::new();
-    };
+    (dir.parent().and_then(Path::parent)).map_or(Vec::new(), |root| rock_types(root, units))
+}
+
+/// Rock type of the dominant class of every unit of the package `root` (see [`read_redox`]).
+pub(crate) fn rock_types(root: &Path, units: usize) -> Vec<RedoxType> {
     let (Ok(json), Ok(csv)) = (
         fs::read(root.join("geology.json")),
         fs::read_to_string(root.join("unit_geology.csv")),
@@ -457,6 +463,23 @@ fn read_deposition_units(dir: &Path, units: usize) -> Result<Vec<f64>, String> {
     }
     if out.iter().any(|x| !x.is_finite()) {
         return Err("deposition-units.csv does not cover every unit".into());
+    }
+    Ok(out)
+}
+
+/// Share of the reduced part of the groundwater of every unit from the optional table `redox-units.csv`: measured bodies only,
+/// 0 elsewhere. Empty without the table.
+fn read_reduced_share(dir: &Path, units: usize) -> Result<Vec<f64>, String> {
+    let Ok(text) = fs::read_to_string(dir.join("redox-units.csv")) else {
+        return Ok(Vec::new());
+    };
+    let t = rows(&text, "redox-units.csv")?;
+    let mut out = vec![0.0; units];
+    for k in 0..t.len() {
+        let u = t.number(k, "unit")? as usize;
+        if u < units {
+            out[u] = t.number(k, "reduced_share")?.clamp(0.0, 1.0);
+        }
     }
     Ok(out)
 }
@@ -671,11 +694,13 @@ impl SupplyQuality {
             ..SourceParams::default()
         };
         let redox = read_redox(dir, units);
+        let reduced_share = read_reduced_share(dir, units)?;
         let boundary_water = read_boundary_water(dir, &table, units)?;
         let (regional_surplus, slope_pct) = read_nitrogen_units(dir, &table, units, mean(|s| s.1))?;
         Ok(Self {
             boundary_water,
             redox,
+            reduced_share,
             units,
             params: base.clone(),
             base,
@@ -1096,6 +1121,19 @@ impl SupplyQuality {
             let k = self.denitrification_per_day();
             if k.len() == n {
                 g.k_denit_cell = k;
+            }
+            let half_life = (self
+                .table
+                .num("groundwater.denitrification_half_life_years"))
+            .filter(|h| *h > 0.0);
+            if let (Some(h), true) = (half_life, self.reduced_share.len() == n) {
+                g.reduced = (self.reduced_share.iter())
+                    .map(|&share| ReducedPart {
+                        share,
+                        k_per_day: std::f64::consts::LN_2 / (h * 365.25),
+                        nitrate_n_g: 0.0,
+                    })
+                    .collect();
             }
             let area: Vec<f64> = package.reaches.iter().map(|r| r.area_km2).collect();
             let mixing = self.mixing_volumes_m3(&area, &package.karst_share);
@@ -1592,7 +1630,7 @@ upstream_sim::snapshot! { SupplyQuality {
         dirty: bool,
     }
     fixed { units, base, boundary_water, regional_surplus, other_deposition, slope_pct, roads_km, surplus, n_ref, p_ref, area_ha, table }
-    runtime { distances_km }
+    runtime { distances_km, reduced_share }
 } }
 
 #[cfg(test)]

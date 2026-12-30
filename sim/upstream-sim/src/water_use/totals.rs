@@ -176,7 +176,7 @@ impl AllocationPlan {
                     first_link,
                     links: n.links.len() as u32,
                     allowed: (0..n.links.len())
-                        .filter(|&k| n.may_use(k, d.sector))
+                        .filter(|&k| n.may_use(k, d.sector, d.public))
                         .fold(0, |m, k| m | 1 << k),
                 });
             }
