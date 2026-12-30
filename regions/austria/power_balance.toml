@@ -25,14 +25,14 @@ status = "verified"
 source = "Volume-weighted mean price of the German auctions of EU emission allowances by year, EUR/t: Deutsche Emissionshandelsstelle (DEHSt), Auktionierung, Jahresbericht 2015 to 2024 (https://www.dehst.de/SharedDocs/downloads/DE/versteigerung/<year>/<year>_Jahresbericht.pdf, read 2026-12-23). The allowances have one price in the whole EU."
 
 [import_capacity_mw]
-value = 7400.0
-status = "estimated"
-source = "4,900 MW from Germany: long-term capacity of the German-Austrian border since 1 October 2018 (transmission system operators, DE-AT bidding zone border conference, Vienna, 24 November 2017, slides on www.jao.eu, read). The other 2,500 MW (Switzerland, Italy, Slovenia, Hungary, Czech Republic together) are an estimate: no citable sum of the net transfer capacities was found (published per border and day by APG and the ENTSO-E Transparency Platform). Before October 2018 the German-Austrian border had no limit in the market."
+value = 8194.0
+status = "derived"
+source = "4,900 MW from Germany: long-term capacity of the German-Austrian border since 1 October 2018 (transmission system operators, DE-AT bidding zone border conference, Vienna, 24 November 2017, slides on www.jao.eu, read). The other five borders 3,294 MW: mean capacity offered day ahead for import, October 2018 to December 2021 (Switzerland 845, Italy 101, Slovenia 906, Hungary 737, Czech Republic 705). Source: ENTSO-E Transparency Platform (transparency.entsoe.eu), 11.1.A, CC BY 4.0; modified. Tested on 2022 to 2026 (docs/modules/power.md, section 8.4): highest net import 5,402 MW, offered capacity 1.19 times these means. A sum over borders, so an upper value for what can flow at once. Before October 2018 the German-Austrian border had no limit in the market."
 
 [export_capacity_mw]
-value = 7400.0
-status = "estimated"
-source = "Set equal to the import capacity (estimate): the 4,900 MW with Germany hold in both directions as an assumption, no citable sum of the borders was found."
+value = 8240.0
+status = "derived"
+source = "4,900 MW from Germany: long-term capacity of the German-Austrian border since 1 October 2018 (transmission system operators, DE-AT bidding zone border conference, Vienna, 24 November 2017, slides on www.jao.eu, read). The other five borders 3,340 MW: mean capacity offered day ahead for export, October 2018 to December 2021 (Switzerland 866, Italy 234, Slovenia 819, Hungary 661, Czech Republic 760). Source: ENTSO-E Transparency Platform (transparency.entsoe.eu), 11.1.A, CC BY 4.0; modified. Tested on 2022 to 2026 (docs/modules/power.md, section 8.4): highest net export 5,227 MW, offered capacity 1.01 times these means. A sum over borders, so an upper value for what can flow at once."
 
 [storage_power_mw]
 value = 2400.0

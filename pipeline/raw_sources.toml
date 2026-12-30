@@ -116,6 +116,15 @@ licence = "ODbL 1.0 ((c) OpenStreetMap contributors, https://www.openstreetmap.o
 notes = "wind.json: all nodes with power=generator and generator:source=wind of the country (the other files of the folder are read by no pipeline script)."
 
 [[source]]
+folder = "entsoe"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/entsoe_download.py"
+group = "exp"
+account = "ENTSO-E Transparency Platform, personal API token (UPSTREAM_ENTSOE_TOKEN or ~/.config/upstream/entsoe-token)"
+licence = "CC BY 4.0 for the items on the platform's list of data available for free re-use (10.1.A/B, 11.1, 12.1.F/G, 13.1); generation and outages of plants (14 to 16) are not on it: check only"
+notes = "Lines, redispatch, costs, capacities, flows and plants of Austria and its borders, 2015 to November 2026 (docs/research/power-grid-data.md). Source line: ENTSO-E Transparency Platform (transparency.entsoe.eu)."
+
+[[source]]
 folder = "energy-prices"
 how = "script"
 by = "energy_prices.py data/raw/energy-prices DEU regions/austria/energy_prices.csv (uv run --project pipeline --with openpyxl python -I)"

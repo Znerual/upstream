@@ -30,6 +30,7 @@ From `regions/common/feature_classes.toml`.
 
 ## Results against observations
 
+- 2026-12-30: [Electricity grid, fourth round: capacities of the borders met, line outages are not the largest cause of redispatch](validation/2026-12-30-04-electricity-grid-fourth-round-capacities-of-the-borders-met.md)
 - 2026-12-30: [Irrigation, fourth round: equipped land, farms with different starts, small supplies and reduced groundwater; the swing of the Marchfeld, the Seewinkel closures and the shortage on house wells miss their tests](validation/2026-12-30-01-irrigation-fourth-round-equipped-land-farms-with-different-s.md)
 - 2026-12-29: [Industrial and cooling water, heat response: cooling water and heat response passed, industry and discharge limits missed](validation/2026-12-29-04-industrial-and-cooling-water-heat-response-cooling-water-and.md)
 - 2026-12-29: [Voter model, seventh round: the corrected K8 fails, the rules for early elections and coalitions pass, nothing is built and the switch stays off](validation/2026-12-29-03-voter-model-seventh-round-the-corrected-k8-fails-the-rules-f.md)
