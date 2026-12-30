@@ -41,6 +41,7 @@ PLANTS = {
 }
 RIVER = ["Simmering", "Donaustadt", "Theiss", "Duernrohr"]
 NEAR = re.compile(r"St\. ?Peter|Altheim|Simbach|Pirach|Pleinting")
+LEAST_MONTHS = 24  # months with at least three days with and three without a line out; fewer decide nothing (rule L)
 SEASONS = ["winter", "spring", "summer", "autumn"]
 rng = np.random.default_rng(20261230)
 
@@ -179,7 +180,8 @@ def lines(h: np.ndarray, out: np.ndarray, first) -> dict:
     ratio, extra = compare(h, out, key)
     # The outages moved against the hours by every shift of two weeks or more: what chance alone gives.
     chance = [compare(h, np.roll(out, s), key)[0] for s in range(14, len(h) - 14)]
-    return {"days": len(h), "days_out": int(out.sum()), "hours": float(h.sum()), "ratio": ratio, "extra_share": extra,
+    months = sum(min(out[key == m].sum(), (~out[key == m]).sum()) >= 3 for m in np.unique(key))
+    return {"days": len(h), "days_out": int(out.sum()), "months": int(months), "hours": float(h.sum()), "ratio": ratio, "extra_share": extra,
             "p": float(np.mean(np.array(chance) >= ratio))}
 
 
@@ -261,6 +263,8 @@ def test(frozen: dict) -> None:
 
     x = lines(redispatch_hours(first, last), line_days(first, last), first)
     show("L", x)
+    if x["months"] < LEAST_MONTHS:
+        print(f"L is open whatever L1 and L2 say: only {x['months']} months with three days of each kind")
     verdict("L1", x["ratio"] >= 1.1 and x["p"] <= 0.05, f"ratio {x['ratio']:.2f}, chance {x['p']:.3f}")
     verdict("L2", x["extra_share"] >= 0.10, f"share on top {x['extra_share']:.3f}")
 
@@ -314,6 +318,24 @@ def power() -> None:
         for name, some in (("five borders", [b for b in BORDERS if b != "de-lu"]), ("Switzerland and Italy", ["ch", "it-north"])):
             by = np.array([sum(np.nanmean(now[b][y == k]) for b in some) for k in (2018, 2019, 2020, 2021)])
             print(f"I {way}, {name}: by year {by.round()}, each over the mean of the others {[round(float(x / np.delete(by, i).mean()), 2) for i, x in enumerate(by)]}")
+    # I2 and I3 as they are applied: Switzerland and Italy over five years, the other three borders in the first half of 2022 only
+    # (flow-based market coupling of the Core region from 9 June 2022, no offered capacity by border after it). Blocks of six
+    # months for the part that is fitted and for the part that is tested, drawn apart.
+    for way in ("import", "export"):
+        now = offered(way, LINES_FROM, last)
+        month = np.array([(d.year - 2018) * 12 + d.month - 10 for d in (LINES_FROM + datetime.timedelta(hours=i) for i in range(len(now["ch"])))])
+        by = {b: np.array([np.nanmean(now[b][month == m]) for m in range(39)]) for b in BORDERS if b != "de-lu"}
+        west = by["ch"] + by["it-north"]
+        five = sum(by.values())
+        half = np.array([[x[i : i + 6].mean() for i in range(34)] for x in (west, five - west, five)])
+        fitted, tested = rng.integers(0, 34, (5000, 6)), rng.integers(0, 34, (5000, 10))
+        for factor in (1.0, 0.8, 0.7, 0.6):
+            got = 10 * factor * half[0][tested].mean(1) + factor * half[1][tested[:, 0]]
+            ratio = got / (10 * half[0][fitted].mean(1) + half[1][fitted].mean(1))
+            frozen = half[2][fitted].mean(1)
+            now3 = factor * half[2][tested[:, 0]]
+            print(f"I {way}, capacities of the unseen years {factor:.1f} times those of the development years: I2 met in {np.mean(np.abs(ratio - 1) <= 0.2):.2f}, "
+                  f"I3 in {np.mean(np.abs(now3 - frozen) < np.abs(now3 - 2500.0)):.2f} of the draws")
     h, out = redispatch_hours(LINES_FROM, last), line_days(LINES_FROM, last)
     year, month = calendar(LINES_FROM, len(h))
     key = year * 12 + month
