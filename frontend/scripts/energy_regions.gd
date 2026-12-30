@@ -15,7 +15,7 @@ const NAME_WIDTH := 130.0
 ## shown from the year after the last figure, so that the player reads nothing from the future.
 const LINES_FROM := 2026
 const SALZBURG_LINE := "The 380 kV line from St. Peter to the Tauern substation is 128 km long and cost about 1,000 million EUR. It has been in full service since April 2025 and closed a gap in the 380 kV ring (APG, BMWET)."
-const CONGESTION := "Congestion on the lines inside the country is not simulated: power plants were redispatched on 237 days in 2022 and on 215 days in 2025, at a cost of 94 and 87 million EUR, and in 2025 the largest part was called by German operators (APG)."
+const CONGESTION := "Congestion on the lines inside the country is not simulated. Measures against congestion cost 29 million EUR in 2016, 149 million EUR in 2019 and 89 million EUR in 2025 (ENTSO-E Transparency Platform). Power plants were redispatched on 215 days in 2025, the largest part of it for German operators (APG)."
 const FIGURE_WIDTH := 96.0
 
 var api  # UpstreamActions or null

@@ -443,6 +443,7 @@ then 19-22):
     predicted within 13 % a year, but the internal line and the balances of the states failed the test on the same years. Not built; it needs a record by line and the line outages (ENTSO-E token).
     Third round (2026-12-28, section 7): the Energy window shows consumption, sources and balance of the nine states for 2005 to 2025 (record) and the net flow over the six borders by season (passed on unseen years). On; it acts on nothing.
     The states after 2025 failed two tests and are not shown.
+    Fourth round (2026-12-30, section 8): the ENTSO-E record names no internal line, so that question is closed on open data. Import and export capacity of the opt-in balance now follow the offered capacities (8,194 and 8,240 MW).
     Large outages and black-start restoration by state, set off by the simulated weather and the stress of the grid, with their effect on water supply and
     economy, two works against them and pages that explain each event (2026-12-23, `docs/modules/outage.md`): opt-in, off.
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to

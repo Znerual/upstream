@@ -3296,8 +3296,8 @@ msgid "The 380 kV line from St. Peter to the Tauern substation is 128 km long an
 msgstr "Die 380-kV-Leitung von St. Peter zum Umspannwerk Tauern ist 128 km lang und hat rund 1.000 Mio. EUR gekostet. Sie ist seit April 2025 voll in Betrieb und hat eine Lücke im 380-kV-Ring geschlossen (APG, BMWET)."
 
 #: frontend/scripts/energy_regions.gd
-msgid "Congestion on the lines inside the country is not simulated: power plants were redispatched on 237 days in 2022 and on 215 days in 2025, at a cost of 94 and 87 million EUR, and in 2025 the largest part was called by German operators (APG)."
-msgstr "Engpässe auf den Leitungen im Inland werden nicht simuliert: An 237 Tagen im Jahr 2022 und an 215 Tagen im Jahr 2025 wurde der Einsatz von Kraftwerken geändert (Redispatch), was 94 und 87 Mio. EUR kostete, und 2025 riefen deutsche Netzbetreiber den größten Teil davon ab (APG)."
+msgid "Congestion on the lines inside the country is not simulated. Measures against congestion cost 29 million EUR in 2016, 149 million EUR in 2019 and 89 million EUR in 2025 (ENTSO-E Transparency Platform). Power plants were redispatched on 215 days in 2025, the largest part of it for German operators (APG)."
+msgstr "Engpässe auf den Leitungen im Inland werden nicht simuliert. Maßnahmen gegen Engpässe kosteten 29 Mio. EUR im Jahr 2016, 149 Mio. EUR im Jahr 2019 und 89 Mio. EUR im Jahr 2025 (ENTSO-E Transparency Platform). An 215 Tagen im Jahr 2025 wurde der Einsatz von Kraftwerken geändert (Redispatch), zum größten Teil für deutsche Netzbetreiber (APG)."
 
 #: frontend/scripts/energy_regions.gd
 msgid "Electricity balance by federal state"
