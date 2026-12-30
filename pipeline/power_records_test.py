@@ -152,14 +152,16 @@ def redispatch_hours(first, last) -> np.ndarray:
 
 def line_days(first, last) -> np.ndarray:
     out = np.zeros(hours(first, last), bool)
-    for r in records.outages(records.RAW / "lines/at-de-lu", last):
-        if any(NEAR.search(n) for _, _, n in r["assets"]):
-            out[span(first, len(out), r["start"], (r["end"] - r["start"]).total_seconds() / 3600)] = True
+    # The platform keys the border by bidding zone up to October 2020 and by the control area of TenneT as well.
+    for name in ("at-de-lu", "de-lu-at", "at-tennet", "tennet-at"):
+        for r in records.outages(records.RAW / "lines" / name, last):
+            if any(NEAR.search(n) for _, _, n in r["assets"]):
+                out[span(first, len(out), r["start"], (r["end"] - r["start"]).total_seconds() / 3600)] = True
     return out[: len(out) // 24 * 24].reshape(-1, 24).sum(1) >= 6
 
 
 def compare(h: np.ndarray, out: np.ndarray, month: np.ndarray) -> tuple[float, float]:
-    """(hours on days with a line out over hours on other days of the same months, share of all hours that comes on top)."""
+    """(hours on days with a line out over hours on other days of the same months, share of all hours of these months that comes on top)."""
     k = np.unique(month, return_inverse=True)[1]
     n, a = np.bincount(k), np.bincount(k, out)
     with_, all_ = np.bincount(k, h * out), np.bincount(k, h)
@@ -168,7 +170,7 @@ def compare(h: np.ndarray, out: np.ndarray, month: np.ndarray) -> tuple[float, f
     w = a[ok] * (n - a)[ok] / n[ok]
     if not ok.any() or (w * y).sum() == 0:
         return float("nan"), float("nan")
-    return float((w * x).sum() / (w * y).sum()), float((a[ok] * (x - y)).sum() / h.sum())
+    return float((w * x).sum() / (w * y).sum()), float((a[ok] * (x - y)).sum() / all_[ok].sum())
 
 
 def lines(h: np.ndarray, out: np.ndarray, first) -> dict:
