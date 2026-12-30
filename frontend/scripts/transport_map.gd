@@ -346,10 +346,11 @@ func _fill(data: Dictionary, detours: Dictionary) -> void:
 		_keys(data, closed, detours)
 		if _listed:
 			_list(closed, slowed)
-		if closed.any(func(x): return x[1]["cause"] == DANGER):
-			_danger_mark()
+		_class_marks(closed.map(func(x): return x[1]["cause"]))
 		for text in hindered_texts(data):
 			Style.text(_body, text, "small", true)
+		if blocked_count(data) > 0:
+			ClassMark.add(_body, "snow_blocked")
 		var snow := snowfall_text(data)
 		if snow != "":
 			Style.text(_body, snow, "small")
@@ -396,13 +397,23 @@ func _list(closed: Array, slowed: Array) -> void:
 		Style.text(_body, "More slow lines on the map: %d" % (slowed.size() - ROWS), "small")
 
 
-## The class of the days closed for avalanche danger, below the key and the list.
-func _danger_mark() -> void:
+## What the closures of the season rest on, a mark for each cause among them, below the key and the list.
+func _class_marks(causes: Array) -> void:
+	if DANGER in causes:
+		ClassMark.add(_named("Days closed for avalanche danger"), "snow_closures")
+	if "debris flow" in causes:
+		ClassMark.add(_named("Closed by debris flows"), "debris_closures")
+	if "flood" in causes:
+		ClassMark.add(_named("Closed by floods"), "flood_closures")
+
+
+## A row that starts with `text`; the mark follows it.
+func _named(text: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", Style.SPACE_2)
 	_body.add_child(row)
-	Style.text(row, "Days closed for avalanche danger", "small").size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ClassMark.add(row, "snow_closures")
+	Style.text(row, text, "small").size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return row
 
 
 func _row(l: Dictionary, text: String, kind: String) -> void:

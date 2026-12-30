@@ -1,4 +1,5 @@
-//! Features of class B (a record without a model) and C (a range that no test has confirmed) for the marks beside their figures
+//! Features of class B (a record without a model) and C (a range that no test has confirmed), and the older rules that rest on fewer than
+//! five cases (E) or failed a test (F), for the marks beside their figures
 //! (`frontend/scripts/class_mark.gd`). The table is `regions/common/feature_classes.toml`, the rule `docs/design/feature-classes.md`.
 //! Nothing here acts on the game.
 
@@ -17,7 +18,23 @@ pub enum Class {
     B,
     /// A range from comparable cases, not confirmed by a test.
     C,
+    /// An estimate from fewer than five cases: only for the rules of `OLDER_RULES`.
+    E,
+    /// A rule that failed its test and acts all the same: only for the rules of `OLDER_RULES`.
+    F,
 }
+
+/// The rules that were in the game on 2026-12-28 without the cases of class C or with a failed test, less the three that have left it
+/// since (debris flows and deep snow on the lines to class C; the response to hot days, replaced by a tested law). The list is closed: a rule leaves it when it reaches another class, and no new
+/// feature may enter (`docs/design/feature-classes.md`, section 15).
+pub const OLDER_RULES: [&str; 6] = [
+    "flood_closures",
+    "firm_links",
+    "works_damage",
+    "event_effects",
+    "flood_damage",
+    "economy_path",
+];
 
 /// One entry of the table; the fields are explained at its head.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -40,6 +57,9 @@ pub struct Feature {
     pub unit: String,
     #[serde(default)]
     pub draw: String,
+    /// Kinds E and F: what the estimate rests on, or which test failed. Class C, if there is one: what a test has shown so far.
+    #[serde(default)]
+    pub because: String,
     pub doc: String,
     pub entry: String,
     pub views: Vec<String>,
@@ -56,7 +76,27 @@ impl Feature {
         if self.views.is_empty() == self.pending.is_empty() {
             return Err("needs either views or a pending branch");
         }
+        let older = matches!(self.class, Class::E | Class::F);
+        let says = !self.because.trim().is_empty();
+        if older && !says || self.class == Class::B && says {
+            return Err("kinds E and F must say what they rest on, and class B does not");
+        }
+        if older {
+            if !OLDER_RULES.contains(&self.id.as_str()) {
+                return Err("no new feature may enter as an estimate or with a failed test");
+            }
+            if !self.acts {
+                return Err("kinds E and F are for rules that act");
+            }
+            if self.range.is_some() || !self.years.is_empty() {
+                return Err("kinds E and F have neither a range nor years");
+            }
+        }
         match self.class {
+            Class::E if self.cases >= LEAST_CASES => {
+                return Err("five cases or more are class C");
+            }
+            Class::E | Class::F => {}
             Class::B => {
                 if self.years.is_empty() {
                     return Err("class B needs the years of its record");
@@ -107,7 +147,7 @@ pub fn table() -> Vec<Feature> {
         .expect("regions/common/feature_classes.toml is valid")
 }
 
-/// The features of class B and C for the marks of the frontend.
+/// The features with a mark for the marks of the frontend.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 struct UpstreamFeatures {
@@ -116,8 +156,8 @@ struct UpstreamFeatures {
 
 #[godot_api]
 impl UpstreamFeatures {
-    /// All entries: `id`, `class` ("B", "C"), `name`, `what`, `source`, `acts`, `years` (class B), and for class C `cases`, `cases_are`,
-    /// `low`, `high`, `unit` and `draw`.
+    /// All entries: `id`, `class` ("B", "C", "E", "F"), `name`, `what`, `source`, `acts`, `years` (class B), for class C `cases`,
+    /// `cases_are`, `low`, `high`, `unit` and `draw`, and `because` (kinds E and F, and class C where a test has shown a part).
     #[func]
     fn table(&self) -> Array<VarDictionary> {
         table()
@@ -133,10 +173,11 @@ impl UpstreamFeatures {
                     ("cases_are", &f.cases_are),
                     ("unit", &f.unit),
                     ("draw", &f.draw),
+                    ("because", &f.because),
                 ] {
                     d.set(key, &GString::from(text));
                 }
-                d.set("class", if f.class == Class::B { "B" } else { "C" });
+                d.set("class", &GString::from(&format!("{:?}", f.class)));
                 d.set("acts", f.acts);
                 d.set("cases", i64::from(f.cases));
                 if let Some([low, high]) = f.range {
@@ -196,6 +237,34 @@ views = ["v.gd"]
         assert!(parse(&format!("{C}{C}")).unwrap_err().contains("twice"));
     }
 
+    #[test]
+    fn estimates_and_failed_tests_are_for_the_older_rules_only() {
+        let older = r#"
+[[feature]]
+id = "flood_closures"
+class = "E"
+name = "X"
+what = "What."
+source = "Source"
+acts = true
+cases = 4
+because = "Four reports."
+doc = "d"
+entry = "e"
+views = ["v.gd"]
+"#;
+        let error = |from: &str, to: &str| parse(&older.replace(from, to)).unwrap_err();
+        assert_eq!(parse(older).unwrap().len(), 1);
+        assert!(parse(&older.replace(r#""E""#, r#""F""#)).is_ok());
+        assert!(error("flood_closures", "new_rule").contains("no new feature"));
+        assert!(error("cases = 4", "cases = 5").contains("class C"));
+        assert!(error("Four reports.", "").contains("rest on"));
+        assert!(error("acts = true", "acts = false").contains("act"));
+        assert!(error(r#"class = "E""#, r#"class = "B""#).contains("rest on"));
+        let partly = C.replace("doc =", "because = \"A part held.\"\ndoc =");
+        assert_eq!(parse(&partly).unwrap()[0].because, "A part held.");
+    }
+
     /// Every feature has its mark in the views it names, and its page and validation entry exist.
     #[test]
     fn every_feature_has_a_mark_in_its_views_and_existing_sources() {
@@ -231,7 +300,8 @@ views = ["v.gd"]
                 if line.trim_start().starts_with('#') {
                     continue;
                 }
-                let id = call.split('"').nth(1).unwrap_or_default().to_string();
+                // The id is the last string of the call; the label before the mark may be one too.
+                let id = call.rsplit('"').nth(1).unwrap_or_default().to_string();
                 assert!(
                     marked.contains(&(view.clone(), id.clone())),
                     "{view} marks \"{id}\", which the table does not name there"

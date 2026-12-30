@@ -912,3 +912,6 @@ msgstr "ORF"
 
 msgid "APA, %s"
 msgstr "APA, {1}"
+
+msgid "ASFINAG"
+msgstr "ASFINAG"

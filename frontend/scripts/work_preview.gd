@@ -7,6 +7,7 @@ extends VBoxContainer
 ## the campaign changes. It names what the result is not: a forecast.
 
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Language := preload("res://scripts/language.gd")
 
@@ -195,6 +196,7 @@ func _end() -> void:
 func _draw_flood(f: Dictionary) -> void:
 	_label(_table, "A flood as it comes once in %.0f years (%.1f m3/s) costs %.1f million EUR here without the work and %.1f with it; it hits %.0f people without and %.0f with it." % [
 		f["years"], f["flow_m3s"], f["damage_meur"][0], f["damage_meur"][1], f["people"][0], f["people"][1]], 12, Style.INK, true)
+	ClassMark.add(_table, "flood_damage")
 
 
 func _fill(s: Dictionary) -> void:
@@ -300,6 +302,10 @@ func _row(grid: GridContainer, r: Dictionary, s: Dictionary) -> bool:
 	_label(where, _place(r["place"], int(s["state"])), 11, Style.INK_2)
 	if r["unit"] != "":
 		_label(where, r["unit"], 11, Style.INK_2)
+	if r["id"] == "flood_damage":
+		ClassMark.add(name_box, "flood_damage")
+	elif r["id"] == "hazard_repair":
+		ClassMark.add(name_box, "works_damage")
 	var secret: bool = not r["known"]
 	var without := mean(r["without"])
 	var with := mean(r["with"])

@@ -33,6 +33,7 @@ signal focus_requested(units: PackedInt32Array, kicker: String, line: String)
 signal politics_requested  # the Politics window, after an election that needs an answer
 
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const Language := preload("res://scripts/language.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
@@ -627,6 +628,7 @@ func _lead_story(parent: Control, story: Dictionary) -> void:
 		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		link.pressed.connect(func(): focus_requested.emit(units, story["kicker"], story["callout"]))
 		parent.add_child(link)
+	_class_mark(parent, story)
 	_why_link(parent, story)
 
 
@@ -634,6 +636,14 @@ func _lead_story(parent: Control, story: Dictionary) -> void:
 func attach_explain(p_explain) -> void:
 	explain = p_explain
 	advisors = Advisors.new(api, explain)
+
+
+## The mark of the rule behind a message on damages (class_mark.gd).
+func _class_mark(parent: Control, story: Dictionary) -> void:
+	if story["kicker"] == "Flood":
+		ClassMark.add(parent, "flood_damage")
+	elif story["kicker"] == "Hazard":
+		ClassMark.add(parent, "works_damage")
 
 
 ## A link "Why?" under a story that the chain of causes explains.
@@ -761,6 +771,7 @@ func _brief(parent: Control, story: Dictionary) -> void:
 	Style.text(text, story["headline"], "data", true, Style.INK if level >= Style.Level.NOTICE else Style.INK_2)
 	if story["deck"] != "":
 		Style.text(text, story["deck"], "small", true)
+	_class_mark(text, story)
 	_why_link(text, story)
 	Style.gap(parent, Style.SPACE_1)
 
@@ -1085,6 +1096,7 @@ func show_summary() -> void:
 	Style.text(_summary_box, lead["headline"], "title", true)
 	if lead["deck"] != "":
 		Style.text(_summary_box, lead["deck"], "small", true)
+	_class_mark(_summary_box, lead)
 	var more := stories.size() - 1
 	if more > 0:
 		Style.text(_summary_box, "%d more stor%s in the season report." % [more, "y" if more == 1 else "ies"], "caption")

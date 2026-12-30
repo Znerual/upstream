@@ -360,6 +360,15 @@ fn duration(d: &Days, u: f64, v: f64) -> f64 {
     low * (high / low).powf(v)
 }
 
+/// The recorded value that the uniform number `u` picks.
+fn one_of(list: &[f64], u: f64) -> f64 {
+    let k = (u * list.len() as f64) as usize;
+    list[k.min(list.len() - 1)]
+}
+
+/// Separates the draws of a campaign from those of single closures.
+const OF_CAMPAIGN: u64 = 0x5A3D_91C7_0E64_B28F;
+
 impl ClosureState {
     pub fn new(seed: u64) -> Self {
         Self {
@@ -371,6 +380,13 @@ impl ClosureState {
     /// Draws of the next closures from another stream; the links that are closed stay as they are.
     pub fn reseed(&mut self, seed: u64) {
         self.seed = seed;
+    }
+
+    /// Random number of a value that is drawn once for the campaign, by the number `which` of the value. It follows from the seed in
+    /// the save; a trial run has another seed ([`Self::reseed`]) and so does not show the value of the campaign.
+    fn of_campaign(&self, which: u64) -> f64 {
+        let mut s = self.seed ^ OF_CAMPAIGN.rotate_left(11 * which as u32);
+        rng::next_f64(&mut s)
     }
 
     /// Random numbers of a link, a day and a cause.
@@ -431,28 +447,32 @@ impl ClosureState {
                 continue;
             }
             let mut s = self.stream(link, day.floor() as i32, Cause::Flood, 0);
-            let days = match graph.links[link].mode {
-                Mode::Road => &rules.flood_days_road,
-                Mode::Rail => &rules.flood_days_rail,
-                Mode::Water => &rules.flood_days_water,
-            };
             let (u, v) = (rng::next_f64(&mut s), rng::next_f64(&mut s));
-            self.close(link, Cause::Flood, day, duration(&days.value, u, v));
+            let days = match graph.links[link].mode {
+                Mode::Road => one_of(&rules.flood_days_road.value, u),
+                Mode::Rail => duration(&rules.flood_days_rail.value, u, v),
+                Mode::Water => duration(&rules.flood_days_water.value, u, v),
+            };
+            self.close(link, Cause::Flood, day, days);
         }
+        let per_km = rules.debris_per_km.value.at(self.of_campaign(1));
         let mut debris = t.debris.clone();
         debris.sort_unstable();
         for (day, unit) in debris {
             for (link, km) in x.open_in(unit, rules) {
                 let mut s = self.stream(link, day, Cause::DebrisFlow, unit);
-                let hit = rng::next_f64(&mut s) < 1.0 - (-rules.debris_per_km.value * km).exp();
+                let hit = rng::next_f64(&mut s) < 1.0 - (-per_km * km).exp();
                 if graph.links[link].mode == Mode::Water
                     || !hit
                     || self.closed_on(link, Cause::DebrisFlow, f64::from(day))
                 {
                     continue;
                 }
-                let (u, v) = (rng::next_f64(&mut s), rng::next_f64(&mut s));
-                let days = duration(&rules.debris_days.value, u, v);
+                let lengths = match graph.links[link].mode {
+                    Mode::Rail => &rules.debris_days_rail.value,
+                    _ => &rules.debris_days_road.value,
+                };
+                let days = one_of(lengths, rng::next_f64(&mut s));
                 self.close(link, Cause::DebrisFlow, f64::from(day), days);
             }
         }
@@ -473,6 +493,8 @@ impl ClosureState {
             let days = self.snow_days(link, day, Cause::AvalancheDanger, rules);
             self.close(link, Cause::AvalancheDanger, f64::from(day), days);
         }
+        let stuck_rail = rules.stuck_rail.value.at(self.of_campaign(2));
+        let stuck_road = rules.stuck_road.value.at(self.of_campaign(3));
         // Days of one snowfall and link: the chance of a short closure is that of its heaviest day.
         let mut fall: BTreeMap<u16, (i32, f64)> = BTreeMap::new();
         for x in &t.winter {
@@ -495,13 +517,17 @@ impl ClosureState {
             };
             fall.insert(x.link, (x.day, before.max(x.stuck)));
             let mut s = self.stream(link, x.day, Cause::Snow, 0);
-            let stuck = 1.0 - (-(x.stuck - before).max(0.0)).exp();
+            let rail = graph.links[link].mode == Mode::Rail;
+            let factor = if rail { stuck_rail } else { stuck_road };
+            let stuck = 1.0 - (-factor * (x.stuck - before).max(0.0)).exp();
             if rng::next_f64(&mut s) < stuck && !self.closed_on(link, Cause::Snow, from) {
-                let [low, high] = match graph.links[link].mode {
-                    Mode::Rail => rules.stuck_hours_rail.value,
-                    _ => rules.stuck_hours_road.value,
+                let v = rng::next_f64(&mut s);
+                let hours = if rail {
+                    let [low, high] = rules.stuck_hours_rail.value;
+                    low * (high / low).powf(v)
+                } else {
+                    one_of(&rules.stuck_hours_road.value, v)
                 };
-                let hours = low * (high / low).powf(rng::next_f64(&mut s));
                 self.close(link, Cause::Snow, from, hours / 24.0);
             }
         }
@@ -525,9 +551,7 @@ impl ClosureState {
     /// One of the recorded durations of closures by snow.
     fn snow_days(&self, link: usize, day: i32, cause: Cause, rules: &ClosureRules) -> f64 {
         let mut s = self.stream(link, day, cause, 0);
-        let list = &rules.snow_days.value;
-        let k = (rng::next_f64(&mut s) * list.len() as f64) as usize;
-        list[k.min(list.len() - 1)]
+        one_of(&rules.snow_days.value, rng::next_f64(&mut s))
     }
 
     fn close(&mut self, link: usize, cause: Cause, from: f64, days: f64) {
@@ -593,7 +617,7 @@ impl ClosureState {
 #[cfg(test)]
 mod tests {
     use super::super::graph::tests::square;
-    use super::super::rules;
+    use super::super::rules::{self, Draw};
     use super::*;
 
     const UNITS: &str = "link,unit,km,open_km,wet10,wet20,wet50,wet100,wet200,wet500\n\
@@ -674,12 +698,17 @@ mod tests {
             for c in &s.closures {
                 assert_eq!(c.cause, Cause::DebrisFlow);
                 let days = c.until - c.from;
-                assert!((1.0..=4.0).contains(&days) || (60.0..=110.0).contains(&days));
+                let recorded = match g.links[usize::from(c.link)].mode {
+                    Mode::Rail => &r.debris_days_rail.value,
+                    _ => &r.debris_days_road.value,
+                };
+                assert!(recorded.iter().any(|d| (d - days).abs() < 1e-9));
                 hits[usize::from(g.links[usize::from(c.link)].mode == Mode::Rail)] += 1;
             }
         }
-        let want =
-            |km: f64| f64::from(n as u32) * (1.0 - (-r.debris_per_km.value * mean * km).exp());
+        // Over many campaigns the drawn rates lie evenly in the range; so near to zero hits their mean counts.
+        let rate = r.debris_per_km.value.middle();
+        let want = |km: f64| f64::from(n as u32) * (1.0 - (-rate * mean * km).exp());
         // Four standard deviations; the road with 0.1 km in the open is never hit.
         for (h, km) in hits.iter().zip([8.0, 5.0]) {
             assert!(
@@ -747,7 +776,10 @@ mod tests {
 
     #[test]
     fn a_snowfall_of_some_days_has_one_chance_to_block_a_line() {
-        let (g, x, r) = setup();
+        let (g, x, mut r) = setup();
+        for d in [&mut r.stuck_road.value, &mut r.stuck_rail.value] {
+            (d.range, d.draw) = ([1.0, 2.0], Draw::Low);
+        }
         let days = |list: &[(i32, f64)]| Triggers {
             winter: list
                 .iter()
@@ -780,6 +812,40 @@ mod tests {
             once
         ));
         assert!(near(closures(&days(&[(3, 0.1), (6, 0.1)])), 2.0 * once));
+    }
+
+    #[test]
+    fn a_campaign_keeps_its_drawn_values_and_the_switch_takes_the_middle() {
+        let (g, x, mut r) = setup();
+        let t = Triggers {
+            debris: (0..400).map(|d| (9 * d, 7)).collect(),
+            ..Default::default()
+        };
+        let hits = |seed, r: &ClosureRules| {
+            let mut s = ClosureState::new(seed);
+            s.add(&g, &x, &t, r);
+            s.closures.len()
+        };
+        let drawn: Vec<f64> = (0..200)
+            .map(|seed| ClosureState::new(seed).of_campaign(1))
+            .collect();
+        let mean = drawn.iter().sum::<f64>() / 200.0;
+        assert!((mean - 0.5).abs() < 0.09, "{mean}");
+        assert!(drawn.iter().any(|u| *u < 0.1) && drawn.iter().any(|u| *u > 0.9));
+        let s = ClosureState::new(7);
+        let saved = rmp_serde::to_vec_named(&s).unwrap();
+        let read: ClosureState = rmp_serde::from_slice(&saved).unwrap();
+        assert_eq!(read.of_campaign(1), s.of_campaign(1));
+        assert_ne!(s.of_campaign(1), s.of_campaign(2));
+        let mut trial = s.clone();
+        trial.reseed(8);
+        assert_ne!(trial.of_campaign(1), s.of_campaign(1));
+        let mut total = |draw| {
+            r.debris_per_km.value.draw = draw;
+            (0..60).map(|seed| hits(seed, &r)).sum::<usize>()
+        };
+        let [low, middle, high] = [Draw::Low, Draw::Middle, Draw::High].map(&mut total);
+        assert!(low < middle && middle < high, "{low} {middle} {high}");
     }
 
     #[test]

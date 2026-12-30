@@ -9,7 +9,11 @@ use godot::prelude::*;
 use upstream_game::economy2::{
     self,
     shock::TRANSPORT,
-    transport::{graph::Mode, view::PlaceView},
+    transport::{
+        graph::Mode,
+        view::PlaceView,
+        works::{Work, WorksRules},
+    },
 };
 
 use crate::actions::{closure_word, slow_word};
@@ -68,7 +72,8 @@ impl UpstreamActions {
     /// arrive), `meur` (part of the extra cost); `blocked`: closed for hours by snow, not among the `closures`: `cause`, `hours`, `meur`; `slowed`: open but slower, `cause`, `days` in the season, `speed` and `capacity` (shares of the
     /// usual ones), `meur` (cost of the longer time). For the season: `extra_meur` (cost of the detours and delays), `delay_meur` (the part of the slow lines) and `transit_meur` (that of the transit,
     /// not part of any loss), `detour_kt` and `stopped_kt` (thousand t with a longer way and without one, without the transit), `lost_meur`
-    /// (lost value added by closed and slow links), `snow_lines` and `snowfalls` (lines closed for avalanche danger, and the snowfalls that did it).
+    /// (lost value added by closed and slow links), `works` (renewal works on the main roads that ran in the season, the largest first, shown only: `link`, its place in `links`, `value_meur`,
+    /// `days`, `days_left` after the season, `new`) and `works_payer`, `snow_lines` and `snowfalls` (lines closed for avalanche danger, and the snowfalls that did it).
     #[func]
     fn economy_transport(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -139,6 +144,20 @@ impl UpstreamActions {
         d.set("links", &links);
         let t = r.transport.clone().unwrap_or_default();
         let (lines, storms) = t.snowfalls();
+        let mut works: Array<VarDictionary> = Array::new();
+        let (rules, running) = self.works().unzip();
+        for w in running.unwrap_or_default() {
+            let mut y = VarDictionary::new();
+            y.set("link", w.link as i64);
+            y.set("value_meur", w.meur);
+            y.set("days", w.days);
+            y.set("days_left", w.days_left);
+            y.set("new", w.new);
+            works.push(&y);
+        }
+        d.set("works", &works);
+        let payer = rules.map_or("", |r| r.payer.value.as_str());
+        d.set("works_payer", payer);
         d.set("snow_lines", lines as i64);
         d.set("snowfalls", storms as i64);
         d.set("delay_meur", t.delay_meur);
@@ -182,6 +201,26 @@ impl UpstreamActions {
             }
         }
         d
+    }
+}
+
+impl UpstreamActions {
+    /// The renewal works on the main roads in the last season, with their rules; `None` before the first year of their record and without them.
+    fn works(&self) -> Option<(&WorksRules, Vec<Work>)> {
+        let (c, m, _) = self.economy2()?;
+        let rules = c.config().economy2.as_ref()?.works.as_ref()?;
+        let t = &m.transport.as_ref()?.transport;
+        // The state holds the next season to simulate.
+        let next = &c.last()?.turn.state;
+        let number = next.season.checked_sub(1)?;
+        let year = next.start_year + (number / 4) as i32;
+        let seed = next.economy2.as_ref()?.works_seed();
+        (year >= rules.from_year).then(|| {
+            let main = t.rules.protection.main_years.value;
+            let of_year = (number % 4) as usize;
+            let list = rules.running(&t.graph, main, seed, number as i32, of_year);
+            (rules, list)
+        })
     }
 }
 

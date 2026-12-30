@@ -10,6 +10,7 @@ const ClassMark := preload("res://scripts/class_mark.gd")
 
 const ROWS := 6
 const SLOW_ROWS := 4
+const WORK_ROWS := 5
 ## Place of the cause "Interrupted transport" in the order of the model.
 const CAUSE := 8
 
@@ -33,11 +34,14 @@ static func fill(economy, body: Control) -> void:
 			_table(economy, body, closed)
 		for text in hindered:
 			Style.text(body, text, "body", true)
+		if TransportMap.blocked_count(data) > 0:
+			ClassMark.add(body, "snow_blocked")
 		if not slowed.is_empty():
 			_slow_table(economy, body, slowed)
 		var snow := TransportMap.snowfall_text(data)
 		if snow != "":
 			Style.text(body, snow, "small")
+	_works(economy, body, data)
 	Style.text(body, TransportMap.NOTE, "small", true)
 	var row: Control = economy._line(body, Style.SPACE_3)
 	if economy.transport != null:
@@ -91,6 +95,10 @@ static func _table(economy, body: Control, closed: Array) -> void:
 		economy._cell(cause, TransportMap.closure_text(x[1]), 0, "small").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if x[1]["cause"] == TransportMap.DANGER:
 			ClassMark.add(cause, "snow_closures")
+		elif x[1]["cause"] == "debris flow":
+			ClassMark.add(cause, "debris_closures")
+		elif x[1]["cause"] == "flood":
+			ClassMark.add(cause, "flood_closures")
 		economy._cell(row, TransportMap.tonnes(x[1]["kt"]) if x[1]["kt"] >= 0.0 else "too uncertain", 150, "small")
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
 	if closed.size() > ROWS:
@@ -117,6 +125,37 @@ static func _slow_table(economy, body: Control, slowed: Array) -> void:
 		Style.rule(body, Style.HAIRLINE, Style.RULE)
 	if slowed.size() > SLOW_ROWS:
 		Style.text(body, "More slow lines on the map: %d" % (slowed.size() - SLOW_ROWS), "small")
+
+
+## The renewal works on the motorways that ran in the season, the largest first (class C: shown, without any effect).
+static func _works(economy, body: Control, data: Dictionary) -> void:
+	var works: Array = data.get("works", [])
+	if works.is_empty():
+		return
+	var title: Control = economy._line(body, Style.SPACE_2)
+	Style.text(title, "Works on motorways: %d" % works.size(), "body")
+	ClassMark.add(title, "motorway_works")
+	Style.text(body, "Usual maintenance, paid by %s from its tolls. The contracts are simulated and change nothing in the game." % data["works_payer"], "small", true)
+	var head: Control = economy._line(body)
+	economy._cell(head, "Largest works", 0, "small")
+	economy._cell(head, "Contract", 140, "small", "Value of the contract in prices of 2024.")
+	economy._cell(head, "Duration", 110, "small", "Days from the contract to the end of the works.")
+	economy._cell(head, "Still to run", 110, "small")
+	Style.rule(body, Style.HAIRLINE, Style.INK)
+	for w in works.slice(0, WORK_ROWS):
+		var l: Dictionary = data["links"][w["link"]]
+		var row: Control = economy._line(body)
+		row.set_meta("work_line", l["id"])
+		_link(economy, row, TransportMap.link_name(l), l["id"])
+		economy._cell(row, "%.1f million EUR" % w["value_meur"], 140, "small")
+		economy._cell(row, _days(w["days"]), 110, "small")
+		economy._cell(row, "finished" if w["days_left"] <= 0.0 else _days(w["days_left"]), 110, "small")
+		Style.rule(body, Style.HAIRLINE, Style.RULE)
+
+
+static func _days(days: float) -> String:
+	var n := int(ceil(days))
+	return "%d day%s" % [n, "" if n == 1 else "s"]
 
 
 ## A name that leads to its place on the map.

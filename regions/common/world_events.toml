@@ -9,7 +9,8 @@
 #   headline, deck, story     newspaper texts (deck = subheadline)
 #   [[event.effect]]          kind and values, see world_events.rs (Effect); all effects are modest and
 #                             bounded by WorldEvents::validate; seasons = 0 means lasting
-#   reason                    why the effect and its size (game design unless a number is cited)
+#   reason                    why the effect and its size (game design unless a number is cited; the running cost follows recorded
+#                             prices of Austria, docs/modules/events.md, taken for every region; the mark in the game: `event_effects` of feature_classes.toml)
 #   source                    where the date and the fact come from
 #   status                    verified: date and fact in the named source; derived: from a secondary
 #                             summary; estimated: recalled, to be checked
@@ -47,12 +48,12 @@ label = "Korean boom"
 headline = "War in Korea sends raw material prices soaring"
 deck = "Steel, rubber and fuel cost more; export orders pour into European industry"
 story = "North Korean troops crossed the 38th parallel this morning. Traders expect a rush for raw materials as the great powers rearm. Economists warn of rising prices for steel, cement and fuel, while European factories report a flood of new export orders."
-reason = "The Korean War boom raised commodity prices sharply in 1950 and 1951 and lifted European exports; running cost +8 % for 6 seasons and industry approval +3 are game values for a modest price and order effect."
+reason = "The Korean War boom raised commodity prices sharply in 1950 and 1951 and lifted European exports. Running cost +1.3 % until the end of 1951: wholesale prices in Austria rose by 5.1 % more than the cost of living (WIFO), and materials are a quarter of the running cost of a water supplier. Industry approval +3 is a game value."
 source = "Start of the war 25 June 1950: https://en.wikipedia.org/wiki/Korean_War ; the commodity price boom of 1950 and 1951 is recalled, not checked"
 status = "derived"
 [[event.effect]]
 kind = "running_cost"
-factor = 1.08
+factor = 1.013
 seasons = 6
 [[event.effect]]
 kind = "approval"
@@ -215,12 +216,12 @@ label = "Oil crisis"
 headline = "Arab states cut oil supplies; prices soar"
 deck = "Fuel shortages, driving bans and a quadrupled oil price shake the West"
 story = "Arab oil producers have announced an embargo and production cuts against countries that support Israel. The price of crude oil is expected to rise several times over. Governments prepare fuel rationing and car-free days, and industry fears a recession."
-reason = "The 1973 oil shock quadrupled the oil price (about 3 to 12 USD per barrel) and ended the post-war boom; running cost +15 % for 2 years (pumping and treatment energy), output -2 % for 6 seasons."
+reason = "The 1973 oil shock quadrupled the oil price (about 3 to 12 USD per barrel) and ended the post-war boom. Running cost +1 % for 2 years: wholesale prices in Austria rose by up to 5.1 % more than consumer prices (WIFO, World Bank), and materials are a quarter of the running cost of a water supplier. Output -2 % for 6 seasons is a game value."
 source = "Embargo from 17 October 1973, price about fourfold by 1974: https://en.wikipedia.org/wiki/1973_oil_crisis ; https://history.state.gov/milestones/1969-1976/oil-embargo"
 status = "verified"
 [[event.effect]]
 kind = "running_cost"
-factor = 1.15
+factor = 1.01
 seasons = 8
 [[event.effect]]
 kind = "output"
@@ -252,13 +253,13 @@ label = "Second oil crisis"
 headline = "Shah leaves Iran; oil price climbs again"
 deck = "Revolution cuts exports of the second-largest producer"
 story = "The Shah of Iran has left the country after months of strikes and protests. Iranian oil exports have almost stopped, and traders bid up the price of crude. Economists fear a second oil shock only five years after the first."
-reason = "The 1979 oil crisis roughly doubled the oil price; running cost +10 % for 2 years, output -1 % for 6 seasons."
+reason = "The 1979 oil crisis roughly doubled the oil price. Running cost +0.6 % for 3 years: wholesale prices in Austria rose by up to 4.1 % more than consumer prices (WIFO, World Bank), and materials are a quarter of the running cost of a water supplier. Output -1 % for 6 seasons is a game value."
 source = "Shah left Iran 16 January 1979; price roughly doubled 1979 to 1980: https://en.wikipedia.org/wiki/1979_oil_crisis"
 status = "verified"
 [[event.effect]]
 kind = "running_cost"
-factor = 1.1
-seasons = 8
+factor = 1.006
+seasons = 12
 [[event.effect]]
 kind = "output"
 factor = 0.99
@@ -549,12 +550,12 @@ label = "Energy crisis"
 headline = "War in Ukraine sends energy prices to records"
 deck = "Gas and electricity cost several times more; inflation climbs"
 story = "Russian troops have invaded Ukraine. Gas and power prices on European exchanges jumped to record levels within days, and governments are searching for other suppliers. Utilities warn that pumping and treating water will cost much more this year."
-reason = "The 2022 energy crisis raised gas and power prices several times over; running cost +20 % for 2 years (energy share of utility costs), output -1 % for 4 seasons."
+reason = "The 2022 energy crisis raised gas and power prices several times over. Running cost +1.6 % for 2 years: wholesale prices in Austria rose by up to 11.4 % more than consumer prices (Statistics Austria, World Bank), and materials are a quarter of the running cost of a water supplier; the electricity of the network has its own price. Output -1 % for 4 seasons is a game value."
 source = "Invasion 24 February 2022 and the energy crisis: https://en.wikipedia.org/wiki/2022_global_energy_crisis"
 status = "derived"
 [[event.effect]]
 kind = "running_cost"
-factor = 1.2
+factor = 1.016
 seasons = 8
 [[event.effect]]
 kind = "output"

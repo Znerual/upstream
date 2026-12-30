@@ -44,7 +44,7 @@ TABLES = {
     "common/amoc.toml": {"probability"},
     "common/climate_game.toml": {"name"},
     "common/explain.toml": {"*"},
-    "common/feature_classes.toml": {"name", "what", "source", "years", "cases_are", "unit", "draw"},
+    "common/feature_classes.toml": {"name", "what", "source", "years", "cases_are", "unit", "draw", "because"},
     "common/food.toml": {"name"},
     "common/groups.toml": {"name"},
     "common/knowledge_tree.toml": {"name", "tier_names", "health_surveillance", "oral_rehydration", "multi_decade_plume",
