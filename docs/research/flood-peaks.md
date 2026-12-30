@@ -1086,6 +1086,60 @@ H1, H2 and H7 ask for an improvement, the others guard. Power of H1 and H2 as in
 The choice uses the known gauges only: of the forms that hold all of K, the one with the largest hit rate less false alarm ratio above 1,800 m. It is frozen by a commit with checksums; then one call prints H. The form becomes the default only if all of K, H and P hold. No second form at the unseen
 gauges and no tuning after the test; after it the 70 gauges are spent. If no form holds K, the round stops, the gauges stay closed and the default does not change. The protocol is not amended after its commit.
 
+## 33. Result: no form holds all of K, the unseen gauges stay closed
+
+Protocol 62f14d2b, code 1f3c4bba. 27 of the 40 allowed forms were run (`forms.txt`, `forms-out.txt`), four of them with the fits that leave river systems out (of 10 allowed; `k5-out.txt`). Without late ground, and with a share of 0, the flow of all
+1,216 units in 1961 to 2023 is that of the present form bit for bit. All four forms melt with 4.8 mm/K on the late ground.
+
+| No. | Limit | Now | **a6**: 1,600 m, 100 mm, n 2, 20 days | d1: 1,600 m, 100 mm, n 1, k1 | c6: 1,600 m, 50 mm, n 3, k1 | c3: 1,800 m, 100 mm, n 3, 20 days |
+|---|---|---|---|---|---|---|
+| K1 | fourteen criteria | all | 13, **A3 missed** (0.743, limit 0.75) | 13, **A3** (0.748) | 13, **A3** (upper quartile 1.312, limit 1.25) | 13, **A3** (0.742) |
+| K2a | 0.75 to 1.35 | 1.54 | 1.29 | 1.25 | 1.31 | **1.38** |
+| K2b | 1975, 2009, 2023: 25, 22, 24 | 25, 22, 33 | 25, 20, 22 | 23, 19, 23 | 23, 19, **26** | **28**, 21, 23 |
+| **K3** | 2005 >= 48 | 50 | **44** | **45** | **46** | **44** |
+| K3b | 2002, 2013, 2021: 139, 87, 9 | 141, 89, 11 | 139, 90, 11 | 141, 90, 12 | 144, 91, 12 | **138**, 89, 12 |
+| K4 | <= 0.152 | 0.228 | 0.134 | **0.161** | **0.179** | 0.138 |
+| K5a | 0.168 to 0.294 | 0.348 | 0.294 | **0.321** | **0.370** | 0.287 |
+| K5b | >= 2.5 | 1.7 | 2.70 | **2.36** | 2.52 | **2.50** (below the limit unrounded) |
+| K6 | 0.19 to 0.43 | 0.07 | 0.29 | 0.25 | 0.20 | 0.31 |
+| K7 | 0.387, 0.545 | | 0.397, 0.532 | 0.420, 0.503 | 0.435, 0.482 | **0.385, 0.555** |
+| K8 | >= 0.671 | 0.681 | 0.735 | 0.713 | 0.673 | 0.738 |
+
+The fourteen criteria of a6 (present form in brackets): A1 0.540 (0.532), A2 0.452 (0.450), A3 0.955 with quartiles **0.743** and 1.164 (0.977; 0.752, 1.193), A4 1.57, 2.41, 1.80 (1.51, 1.90, 1.87), B1 +0.131 (+0.135), B2 +0.124 (+0.115), B3 +0.044 (+0.033),
+B4 -0.027 (-0.013), B5 -0.003 (-0.016), B6 +0.026 (+0.039), G1 -0.010 (-0.010), G2 -0.008 (-0.007), G3 -0.027 (-0.012), G4 +0.031 (+0.033).
+
+By section 32 the round stops: **nothing was frozen, H and P were not run, the 70 unseen gauges are still unspent, and the default does not change.** 13 allowed forms were not run: with a capacity of 100 mm or more no form with the
+melt of the donor kept more than 43 floods of 2005 in the full fit (now 45), and with 50 mm or the old melt none came near K4 and K6 together.
+
+**What the late store does.** a6 holds nine of the eleven lines of K. It cuts the runoff of ordinary storms from three times the record to less than twice, lowers the gauges above the 30-year flood of 2023 from 33 to 22 (record 16), brings the high floods of May and June back
+and raises the mean KGE above 1,800 m by 0.054, without a loss of low flow. It is better than every form of round 4 that kept the response (K4 0.135 there with 42 floods of 2005 and a hit rate of 0.370).
+
+## 34. Why August 2005 does not come from a runoff store
+
+`inn.py`, `lost5.py`, `ev05.py`. The loss is one flood at the five gauges of the upper Inn (3,842 to 9,310 km2), which lie one below the other; they count as five. The present form has them at 10.8 to 11.8 years, just above the line; the record at 25 to 41 years.
+
+| Gauge, 23 August 2005 | Rain, mm | Runoff share: record, present, a6 | Rise of the peak, mm/d: record, present, a6 |
+|---|---|---|---|
+| 201319 | 109 | 0.24, 0.21, 0.21 | 14.8, 8.9, 9.4 |
+| 201459 | 100 | 0.24, 0.19, 0.20 | 14.2, 7.9, 8.8 |
+| 201681 | 96 | 0.28, 0.28, 0.25 | 11.9, 9.3, 9.4 |
+| 201889 | 94 | 0.34, 0.31, 0.28 | 13.6, 9.8, 9.7 |
+
+- **The volume was ordinary.** Section 28 gives 0.24 for storms of 100 to 120 mm; the late store gives 0.20 to 0.28 here, 0.8 to 0.9 of the record. The assumption of round 4, that 2005 needs much runoff from a great storm, does not hold.
+- **The rise from the flow before grows with the late store at three of the four gauges**; what falls is the flow before the storm and, through the melt in June, the whole curve moves (the ten-year flood of the Inn rises by up to 8 %). The present form reaches ten years with a base flow that is too high.
+- **The peak was sharp**: 17.7 mm on one day at 201459, of which 3 mm base flow, while the storm brought 24 mm of runoff in six days. At Galtür 62 % of the rain of three days fell in twelve hours (30 % in 2023, 49 % in 2020), at Pitztaler Gletscher and Obergurgl 41 and 48 %, which is not unusual. So short rain explains a part at most, and only four stations have hours.
+- **The same gauges rise too much in other storms**: 1985 by 1.8 to 2.5 times the record in a6, 2020 by 1.5 to 1.7 times. Any stronger answer that lifts 2005 lifts these more, and they set the ten-year flood that 2005 is measured against.
+
+A store cannot tell 2005 from 1985 and 2020: the rain of three days is of the same size (83 to 120 mm). What differs is where and in which hours it fell, that is the rain over western Tyrol and the routing within a day, not the storage.
+
+**What would help next**, in this order; each needs a protocol of its own:
+
+1. The count of K3 by flood and river system instead of by gauge (five nested gauges are one flood of one river), fixed before the next fit. That is a change of a limit after a miss, so it is for the coordinator to decide and not for this round. It would not by itself pass a6: A3 is missed by 0.007.
+2. The precipitation factors fitted again with the late store: A3 is a matter of the level of the smaller maxima, and the factors were fitted to the old response. This round had excluded it.
+3. The rain of 1985, 2005 and 2020 over the upper Inn against the rain gauges, day by day.
+
+The 70 gauges of section 24 can serve that round. The code stays as an option of `country run` (`--late-ground`), off by default; packages, saves and the game do not know it.
+
 ## Sources
 
 Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional

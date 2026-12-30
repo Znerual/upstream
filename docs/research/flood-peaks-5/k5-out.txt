@@ -1,0 +1,108 @@
+## c3
+A1  hit rate, 273 known gauges left out, >= 0.530                  0.534 (n=1714)                     holds
+A2  false alarm ratio <= 0.475                                     0.454                              holds
+A3  annual maximum 0.90-1.10, quartiles 0.75-1.25                  0.965 (0.742, 1.143)               MISSED
+A4  return periods 2002, 2005, 2013 <= 3                           1.53 2.61 1.80                     holds
+G1  Q95 error, 195 gauges, <= +0.023                               -0.010                             holds
+G2  the same 1993-2023, <= +0.024                                  -0.007                             holds
+G3  summer error, 195 gauges, <= +0.030                            -0.027                             holds
+G4  Q95 error below 600 m, <= +0.035                               +0.033                             holds
+B1  gain of the hit rate, 79 gauges, >= 0.05                       +0.135 (0.367 to 0.502)            holds
+B2  fall of the false alarm ratio >= 0.04                          +0.127 (0.635 to 0.508)            holds
+B3  change of the KGE, 109 gauges, >= -0.022                       +0.045                             holds
+B4  change of the low flow <= +0.030                               -0.028                             holds
+B5  Q95 error 1993-2023 <= +0.030                                  -0.006                             holds
+B6  low flow below 600 m, 47 gauges, <= +0.047                     +0.025                             holds
+1 criteria missed
+floods 327 maxima main 0.75 form 0.81 (0.62, 1.12) return periods [np.float64(1.62), np.float64(3.5), np.float64(1.94)] main [np.float64(1.83), np.float64(10.37), np.float64(2.36)]
+K2a  1.38                                                         MISSED
+K2b  {1975: (15, 28), 2009: (21, 21), 2023: (16, 23)}             MISSED
+K3   2005 44                                                      MISSED
+K3b  2002 138 2013 89 2021 12                                     MISSED
+K4   0.138                                                        holds
+K5a  0.287                                                        holds
+K5b  2.50                                                         MISSED
+K6   0.31                                                         holds
+K7   0.385 / 0.555 (now 0.387 / 0.545)                            MISSED
+K8   0.738 (now 0.681)                                            holds
+## a6
+A1  hit rate, 273 known gauges left out, >= 0.530                  0.540 (n=1714)                     holds
+A2  false alarm ratio <= 0.475                                     0.452                              holds
+A3  annual maximum 0.90-1.10, quartiles 0.75-1.25                  0.955 (0.743, 1.164)               MISSED
+A4  return periods 2002, 2005, 2013 <= 3                           1.57 2.41 1.80                     holds
+G1  Q95 error, 195 gauges, <= +0.023                               -0.010                             holds
+G2  the same 1993-2023, <= +0.024                                  -0.008                             holds
+G3  summer error, 195 gauges, <= +0.030                            -0.027                             holds
+G4  Q95 error below 600 m, <= +0.035                               +0.031                             holds
+B1  gain of the hit rate, 79 gauges, >= 0.05                       +0.131 (0.367 to 0.498)            holds
+B2  fall of the false alarm ratio >= 0.04                          +0.124 (0.635 to 0.511)            holds
+B3  change of the KGE, 109 gauges, >= -0.022                       +0.044                             holds
+B4  change of the low flow <= +0.030                               -0.027                             holds
+B5  Q95 error 1993-2023 <= +0.030                                  -0.003                             holds
+B6  low flow below 600 m, 47 gauges, <= +0.047                     +0.026                             holds
+1 criteria missed
+floods 327 maxima main 0.75 form 0.82 (0.60, 1.13) return periods [np.float64(1.64), np.float64(3.38), np.float64(2.03)] main [np.float64(1.83), np.float64(10.37), np.float64(2.36)]
+K2a  1.29                                                         holds
+K2b  {1975: (15, 25), 2009: (21, 20), 2023: (16, 22)}             holds
+K3   2005 44                                                      MISSED
+K3b  2002 139 2013 90 2021 11                                     holds
+K4   0.134                                                        holds
+K5a  0.294                                                        holds
+K5b  2.70                                                         holds
+K6   0.29                                                         holds
+K7   0.397 / 0.532 (now 0.387 / 0.545)                            holds
+K8   0.735 (now 0.681)                                            holds
+## c6
+A1  hit rate, 273 known gauges left out, >= 0.530                  0.549 (n=1714)                     holds
+A2  false alarm ratio <= 0.475                                     0.442                              holds
+A3  annual maximum 0.90-1.10, quartiles 0.75-1.25                  1.015 (0.752, 1.312)               MISSED
+A4  return periods 2002, 2005, 2013 <= 3                           1.52 1.97 1.80                     holds
+G1  Q95 error, 195 gauges, <= +0.023                               -0.008                             holds
+G2  the same 1993-2023, <= +0.024                                  -0.006                             holds
+G3  summer error, 195 gauges, <= +0.030                            -0.019                             holds
+G4  Q95 error below 600 m, <= +0.035                               +0.034                             holds
+B1  gain of the hit rate, 79 gauges, >= 0.05                       +0.128 (0.367 to 0.495)            holds
+B2  fall of the false alarm ratio >= 0.04                          +0.126 (0.635 to 0.509)            holds
+B3  change of the KGE, 109 gauges, >= -0.022                       +0.036                             holds
+B4  change of the low flow <= +0.030                               -0.018                             holds
+B5  Q95 error 1993-2023 <= +0.030                                  -0.005                             holds
+B6  low flow below 600 m, 47 gauges, <= +0.047                     +0.025                             holds
+1 criteria missed
+floods 327 maxima main 0.75 form 0.85 (0.67, 1.15) return periods [np.float64(1.62), np.float64(3.38), np.float64(2.03)] main [np.float64(1.83), np.float64(10.37), np.float64(2.36)]
+K2a  1.31                                                         holds
+K2b  {1975: (15, 23), 2009: (21, 19), 2023: (16, 26)}             MISSED
+K3   2005 46                                                      MISSED
+K3b  2002 144 2013 91 2021 12                                     holds
+K4   0.179                                                        MISSED
+K5a  0.370                                                        MISSED
+K5b  2.52                                                         holds
+K6   0.20                                                         holds
+K7   0.435 / 0.482 (now 0.387 / 0.545)                            holds
+K8   0.673 (now 0.681)                                            holds
+## d1
+A1  hit rate, 273 known gauges left out, >= 0.530                  0.543 (n=1714)                     holds
+A2  false alarm ratio <= 0.475                                     0.445                              holds
+A3  annual maximum 0.90-1.10, quartiles 0.75-1.25                  0.984 (0.748, 1.222)               MISSED
+A4  return periods 2002, 2005, 2013 <= 3                           1.51 2.31 1.83                     holds
+G1  Q95 error, 195 gauges, <= +0.023                               -0.009                             holds
+G2  the same 1993-2023, <= +0.024                                  -0.007                             holds
+G3  summer error, 195 gauges, <= +0.030                            -0.022                             holds
+G4  Q95 error below 600 m, <= +0.035                               +0.034                             holds
+B1  gain of the hit rate, 79 gauges, >= 0.05                       +0.135 (0.367 to 0.502)            holds
+B2  fall of the false alarm ratio >= 0.04                          +0.124 (0.635 to 0.511)            holds
+B3  change of the KGE, 109 gauges, >= -0.022                       +0.040                             holds
+B4  change of the low flow <= +0.030                               -0.020                             holds
+B5  Q95 error 1993-2023 <= +0.030                                  -0.007                             holds
+B6  low flow below 600 m, 47 gauges, <= +0.047                     +0.025                             holds
+1 criteria missed
+floods 327 maxima main 0.75 form 0.84 (0.65, 1.10) return periods [np.float64(1.61), np.float64(3.22), np.float64(2.02)] main [np.float64(1.83), np.float64(10.37), np.float64(2.36)]
+K2a  1.25                                                         holds
+K2b  {1975: (15, 23), 2009: (21, 19), 2023: (16, 23)}             holds
+K3   2005 45                                                      MISSED
+K3b  2002 141 2013 90 2021 12                                     holds
+K4   0.161                                                        MISSED
+K5a  0.321                                                        MISSED
+K5b  2.36                                                         MISSED
+K6   0.25                                                         holds
+K7   0.420 / 0.503 (now 0.387 / 0.545)                            holds
+K8   0.713 (now 0.681)                                            holds

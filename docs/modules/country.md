@@ -268,6 +268,7 @@ channel routing with local stores, 07:00 rain day and the peak objective".
 - Rebuild `target/release/upstream-cli` before the steps: the pipeline calls the program as it is and does not build it. The step `weather` keeps a generator that exists, so the old one must be moved away before the generator is fitted on the corrected rain.
 - `export_flood_cache` comes last. A later export of any table changes the key of the flood record, and the game then simulates the record again at its first start.
 - A package without `height_bands.csv` and `local_store_exponent` runs as before.
+- **Late ground, tried and not adopted** (2026-12-30, `flood-peaks.md`, sections 28 to 34): the share of a unit above a height can get a store that spills late (`land::LateGround`, table of `late_ground.py`, `country run --late-ground`). It mends the storm response and the season of the high units but loses the flood of August 2005 on the upper Inn, so no package carries it. Without the table the runs are the same bit for bit.
 
 **Bounded aquifer storage and the choice of sets (2026-12-20).** The flood-peak sets above left the aquifer storage
 free; with it the groundwater nitrate of the foreland and the safe water of the passive campaign moved off. Two

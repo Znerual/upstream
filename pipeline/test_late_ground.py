@@ -1,7 +1,6 @@
 """Tests of late_ground.py."""
-import numpy as np
-
 import late_ground
+import numpy as np
 
 
 def test_share_of_a_unit_above_the_height():
