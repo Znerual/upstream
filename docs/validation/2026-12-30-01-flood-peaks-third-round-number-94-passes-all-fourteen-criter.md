@@ -38,6 +38,9 @@ capped from above by the permit volume of the Seewinkel (133 mm, 29.8 million m3
 
 **References** (means of seeds 1 to 3, passive / scripted): Austria 51.1 / 54.2 to 2000, 53.2 / 58.4 to 2050, 52.1 / 59.5 to 2100 (before 48.9 / 52.1, 51.3 / 56.5, 50.3 / 57.8). Both packages of the Ybbs as before.
 
+The references were played before main 8cb698ff (cooling water, response to heat) was merged. Seed 1 of Austria on the merged state: passive 51.1, 53.2 and 52.1 as before; scripted 54.0, 58.1 and 59.7 (before 54.0, 58.0, 59.4). The references stay; the scenarios were not played again.
+The country run with a program built after the merge gives the flows of the frozen form at all gauges, byte for byte.
+
 **Scenarios.** 78 runs: a passive run wins none, the scripted run meets every target with every seed. One target changed: the debt of "Water for the recovery" from 0.32 to 0.25 % of the GDP, because the passive run now ends at 0.31 to 0.34 % and the old limit no longer separated the runs (scripted 0.18 to 0.19 %).
 
 **Old saves** go on without height bands on the rain of the new package (`docs/modules/save.md`).
