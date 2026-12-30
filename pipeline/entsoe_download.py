@@ -16,7 +16,8 @@ serve a check only: no value derived from them is shipped.
 Every answer is one file, named by its window; an empty answer leaves a file `.none`. Existing files are kept, so the script
 resumes. It stops on refused access and after MAX_REFUSALS refusals in a row.
 
-Usage: uv run --project pipeline python -I pipeline/entsoe_download.py [--items redispatch,lines] [--from 2015] [--dry-run]
+Usage: uv run --project pipeline python -I pipeline/entsoe_download.py [--items redispatch,lines] [--series REGEX] [--day 15]
+       [--from 2015] [--dry-run]
 """
 
 import argparse
@@ -237,6 +238,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--items", default=",".join(ITEMS))
     parser.add_argument("--from", dest="first", type=int, default=FIRST_YEAR)
+    parser.add_argument("--series", default="", help="only series whose folder matches this regular expression")
+    parser.add_argument("--day", type=int, help="generation by unit: only this day of every month (a sample)")
     parser.add_argument("--dry-run", action="store_true", help="print the first request of every series, send nothing")
     args = parser.parse_args()
     items = args.items.split(",")
@@ -247,11 +250,15 @@ def main() -> None:
     (RAW / "SOURCE.txt").write_text(SOURCE)
     refused = 0
     for folder, params, days, batches in jobs(items):
+        if not re.search(args.series, folder):
+            continue
         if args.dry_run:
             print(folder, clean(address(params)))
             continue
         sent = 0
         for a, b in windows(args.first, UNTIL, days):
+            if days == 1 and args.day and a.day != args.day:
+                continue
             try:
                 sent += fetch(RAW / folder, params, a, b, batches, token)
                 refused = 0
