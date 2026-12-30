@@ -337,7 +337,7 @@ pub fn choose(
         return compute;
     };
     // The land engine has one column per unit (`upstream_sim::land_batch::Lockstep`).
-    if basin.has_height_bands() {
+    if basin.needs_cpu_columns() {
         let c = Compute::cpu(
             compute.setting,
             "the graphics path has no height bands".into(),

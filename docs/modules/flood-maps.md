@@ -290,6 +290,7 @@ floods in the model.
 
 **Follow-up (2026-12-30, `flood-peaks.md`, sections 22 to 27).** The table reads the record and the model with two different fits. With one fit for both, on all 360 known gauges, the pairs are 1975 15 and 25, 2009 21 and 19, 2023 16 and 34. The peaks of 1975 and
 2009 have the recorded size, but the flood curve of the model is too flat; 2023 is too high by about 40 %, mostly in high catchments. A correction for these was tried and not taken, because it loses the flood of 2005 on the Inn.
+A fifth round (sections 28 to 34 there) gave the high units a store that spills late: 2023 falls from 33 to 22 gauges, but the flood of 2005 on the upper Inn is lost (44 gauges for 50, limit 48), so the peaks of the game are unchanged.
 
 ### 9.2 New data
 

@@ -986,7 +986,163 @@ By the rule of section 25 the round stops: **nothing was frozen, the 70 unseen g
 - **Response**: next would be a storage of the high units that spills late. The cap of round 3 went the wrong way for them, and one threshold with one rate does not make both kinds of storm. Physical candidates are the storage of talus and moraine, and a sealed share that grows with the rain. Both need a change in Rust.
 - The 70 gauges of section 24 remain unseen and can serve that round.
 
+# Round 5: a store of the high units that spills late
+
+Branch `game/flood-peaks-5` from main 82d84f7d (2026-12-30). Sections 28 to 32 were committed before the runoff code was changed, before any fit of this round and before
+any model output at the 70 gauges of section 24 was compared with their records. Scripts in `docs/research/flood-peaks-5/`.
+
+## 28. Physical basis
+
+- **Storage with a threshold in this very country.** Rogger et al. (2012) mapped the runoff types of two small catchments in Tyrol (Weerbach, Wattenbach; ten in a companion study) and ran a distributed model: ground with a large storage gives no
+  runoff until its store is full, then saturation excess sets in, and the flood curve has a step (near 30 years in their Monte Carlo runs). The part of the ground that is saturated grows with the storm; a part never saturates. Read from abstracts and a thesis summary, not from the full paper.
+- **Fill and spill.** At the Panola hillslope 147 storms gave little subsurface flow below 55 mm of rain and almost a hundred times more above; the flow rose fivefold when the wet hollows became connected
+  (Tromp-van Meerveld and McDonnell 2006a, b; abstracts).
+- **Storage of high ground.** The largest dynamic storage of 21 Swiss catchments was found in the high ones (Staudinger et al. 2017, abstract). In a Swiss glacier forefield Müller et al. (2022) find 1 to 4.5 mm in talus, which drains within
+  about a day, 15 to 52 mm in steep moraine and about 40 mm in a store that no landform explains and that drains over 90 to 155 days. So **talus alone is not the store**: it passes the water quickly downwards, and the storage lies in moraine and weathered rock below.
+  The relict rock glaciers of the Niedere Tauern hold water in dry periods and damp the floods of local storms (Schöneben, study of 1998, conference papers of the Graz group).
+- **Share of filled ground.** The standard form for stores of unequal size is a distribution of capacities over the area (Moore 1985; the same curve in Zhao's Xinanjiang model): the share of the ground that is full is a power of the stored water.
+
+**The records** (gauges above 1,800 m without a large reservoir, June to September, 1961 to 2023; `diag1.py`):
+
+| Rain of three days, mm | 30-40 | 40-50 | 50-60 | 60-70 | 70-80 | 80-100 | 100-120 | 120-150 | 150 and more |
+|---|---|---|---|---|---|---|---|---|---|
+| storms | 3,705 | 2,588 | 1,820 | 1,103 | 684 | 672 | 180 | 101 | 60 |
+| runoff share recorded | 0.045 | 0.070 | 0.102 | 0.118 | 0.140 | 0.183 | 0.242 | 0.266 | 0.332 |
+| runoff share, present form | 0.218 | 0.241 | 0.266 | 0.278 | 0.314 | 0.361 | 0.408 | 0.435 | 0.418 |
+
+The recorded share is close to a straight line in the rain: runoff grows with its square, as a share of filled ground that starts at zero would give. It is no sharp step. In August 2005 the Inn rose within a day (3 to 18 mm/d at 5,119 km2) and fell within two;
+the model rose earlier (6 mm/d after the first 30 mm), less (14) and stayed longer.
+
+**What the present code does** (`land::soil_and_response_with`, `soil::step`). The soil of the high sets passes nearly all water at once (exponent 0.3 to 0.9); 0.25 of the rain on the wet share runs off at the surface from the first millimetre; the rest goes to the upper zone, which
+drains above 10 mm with k0 (5 days) and all of it with k1 (11 to 16 days), while only 1 to 2 mm a day may percolate. Three paths answer at once and none answers late. A higher threshold (round 4) removes the second path only.
+
+## 29. The change
+
+A share *s* of a unit is **late ground**. Parameters: capacity *U* (mm), shape *n*, drainage *k* (days). On the share *s*
+
+- no surface runoff from a fixed saturated share: that water enters the upper zone with the rest;
+- of the water that reaches the upper zone with store S, the part that falls on filled ground runs off the same day: the integral of (x/U)^n over the filling, x from S to S + inflow, and all of it above U;
+- the threshold of k0 is U, and the interflow drains with k instead of k1.
+
+The unit keeps one upper zone; every path is the mean of the present rule and the late rule with weights 1 - s and s. Without late ground, or with s = 0, each term is the present one, bit for bit (test). Water is conserved for any values.
+
+**Mapped property**: s is the share of the unit's area above a height H in the terrain grid, where soil and forest end and debris, moraine and rock begin. No number per unit is fitted. Rock classes of the geological map (1:500,000) do not show debris, and the land cover class "bare" has no relation to the recorded share (correlation -0.14; share above 2,000 m -0.60, 2,200 m -0.64), so height is taken.
+
+**Snowmelt is part of this round, with one value only.** The late store fills in spring, so the season of the melt decides how full it is in summer, and the season of the floods is a criterion. The degree-day factor of the late ground is either that of the set or 4.8 mm/K (the high donor Tumpen; round 4), blended with s. Nothing else of the snow is changed, and the rain is not changed.
+
+**Files**: a table `late_ground.csv` per unit in the package, optional. A package without it and a save made before it keep the present behaviour.
+
+## 30. Forms allowed
+
+| Constant | Values | |
+|---|---|---|
+| H, m | 1,600, 1,800, 2,000, 2,200 | tree line and above |
+| U, mm | 50, 100, 150, 200, 300, 500 | |
+| n | 1, 2, 3 | |
+| k, days | k1 of the set, 20, 30, 45, 60, 90 | moraine to rock, Müller et al. |
+| degree-day factor | of the set, 4.8 | |
+
+**At most 40 forms** in runs of the country. Up to 10 of them with the five fits that leave river systems out. The sets per unit and the precipitation factors stay as they are and are not fitted again: the change moves water in time and hardly changes its yearly sum. No constant per gauge, state or event.
+
+## 31. Criteria
+
+**One statistic.** Every count uses the same estimator for record and model: the same years of the gauge, yearly maxima of daily flow, GEV by L-moments with one shape for all gauges, each on its own values (`fstat.py`, `fitsof`). 360 known gauges, those with 25 valid years or more.
+Values "now" are the present form, left out by river system (`present.py`).
+
+**K, known gauges, left out by river system (not blind)**
+
+| No. | Criterion | Now | Limit |
+|---|---|---|---|
+| K1 | the fourteen criteria of round 3 (section 16) against main before round 3 | all hold | all hold |
+| K2a | gauges above the 30-year flood in 1975, 2009 and 2023 together, model over record (52) | 1.54 | 0.75 to 1.35 |
+| K2b | the same, each event | 25/15, 22/21, 33/16 | 1975 and 2009 not above now; 2023 at most 24; none below 0.75 |
+| K3 | **August 2005**: gauges whose highest day of 18 to 30 August 2005 lies above the ten-year flood in the record and in the model, each on its own curve | 50 | >= 48 |
+| K3b | the same for 2002, 2013, 2021 | 141, 89, 11 | >= 139, 87, 9 |
+| K4 | runoff share of storms of 30 to 80 mm in three days above 1,800 m (record 0.076) | 0.228 | <= 0.152 |
+| K5a | the same, storms of 80 mm and more (record 0.210) | 0.348 | 0.168 to 0.294 (0.8 to 1.4 of the record) |
+| K5b | late: share at 80 mm and more over share at 30 to 50 mm (record 3.8) | 1.7 | >= 2.5 |
+| K6 | share of May and June in the model's ten-year floods above 1,800 m (record 0.31) | 0.07 | 0.19 to 0.43 |
+| K7 | hit rate and false alarm ratio above 1,800 m | 0.387, 0.545 | hit not below, false not above now |
+| K8 | mean KGE above 1,800 m, 1963 to 2023 | 0.681 | >= 0.671 |
+
+**H, the 70 unseen gauges, one run, new form against the present form (number 94) on the same gauges.** Statistic by rank as in section 24.
+
+| No. | Criterion | Limit |
+|---|---|---|
+| H1 | hit rate, 19 gauges of 1,800 m or more | higher by >= 0.04 |
+| H2 | false alarm ratio, the same | lower by >= 0.04 |
+| H3 | share of May and June among the model's floods, less that of the record | within 0.12 |
+| H4 | KGE, the 13 discharge gauges of these, mean change over both periods, each limited to 0.5 | >= -0.02 |
+| H5 | Q95 error, the same gauges, mean change | <= +0.030 |
+| H6 | hit rate and false alarm ratio of the 51 gauges below 1,800 m | each not worse than 0.02 |
+| H7 | runoff share of storms of 30 to 80 mm at the 13 discharge gauges, model less record | at most half of the present form's |
+
+H1, H2 and H7 ask for an improvement, the others guard. Power of H1 and H2 as in section 25: resampling error 0.034, so no gain passes 12 %, a gain of 0.10 96 %. Half of a gain of 0.04 would pass about 3 times in 10; a miss is therefore no proof that the form is worse.
+
+**P.** The season benchmark on Austria is at most 5 % slower.
+
+## 32. Rules
+
+The choice uses the known gauges only: of the forms that hold all of K, the one with the largest hit rate less false alarm ratio above 1,800 m. It is frozen by a commit with checksums; then one call prints H. The form becomes the default only if all of K, H and P hold. No second form at the unseen
+gauges and no tuning after the test; after it the 70 gauges are spent. If no form holds K, the round stops, the gauges stay closed and the default does not change. The protocol is not amended after its commit.
+
+## 33. Result: no form holds all of K, the unseen gauges stay closed
+
+Protocol 62f14d2b, code 1f3c4bba. 27 of the 40 allowed forms were run (`forms.txt`, `forms-out.txt`), four of them with the fits that leave river systems out (of 10 allowed; `k5-out.txt`). Without late ground, and with a share of 0, the flow of all
+1,216 units in 1961 to 2023 is that of the present form bit for bit. All four forms melt with 4.8 mm/K on the late ground.
+
+| No. | Limit | Now | **a6**: 1,600 m, 100 mm, n 2, 20 days | d1: 1,600 m, 100 mm, n 1, k1 | c6: 1,600 m, 50 mm, n 3, k1 | c3: 1,800 m, 100 mm, n 3, 20 days |
+|---|---|---|---|---|---|---|
+| K1 | fourteen criteria | all | 13, **A3 missed** (0.743, limit 0.75) | 13, **A3** (0.748) | 13, **A3** (upper quartile 1.312, limit 1.25) | 13, **A3** (0.742) |
+| K2a | 0.75 to 1.35 | 1.54 | 1.29 | 1.25 | 1.31 | **1.38** |
+| K2b | 1975, 2009, 2023: 25, 22, 24 | 25, 22, 33 | 25, 20, 22 | 23, 19, 23 | 23, 19, **26** | **28**, 21, 23 |
+| **K3** | 2005 >= 48 | 50 | **44** | **45** | **46** | **44** |
+| K3b | 2002, 2013, 2021: 139, 87, 9 | 141, 89, 11 | 139, 90, 11 | 141, 90, 12 | 144, 91, 12 | **138**, 89, 12 |
+| K4 | <= 0.152 | 0.228 | 0.134 | **0.161** | **0.179** | 0.138 |
+| K5a | 0.168 to 0.294 | 0.348 | 0.294 | **0.321** | **0.370** | 0.287 |
+| K5b | >= 2.5 | 1.7 | 2.70 | **2.36** | 2.52 | **2.50** (below the limit unrounded) |
+| K6 | 0.19 to 0.43 | 0.07 | 0.29 | 0.25 | 0.20 | 0.31 |
+| K7 | 0.387, 0.545 | | 0.397, 0.532 | 0.420, 0.503 | 0.435, 0.482 | **0.385, 0.555** |
+| K8 | >= 0.671 | 0.681 | 0.735 | 0.713 | 0.673 | 0.738 |
+
+The fourteen criteria of a6 (present form in brackets): A1 0.540 (0.532), A2 0.452 (0.450), A3 0.955 with quartiles **0.743** and 1.164 (0.977; 0.752, 1.193), A4 1.57, 2.41, 1.80 (1.51, 1.90, 1.87), B1 +0.131 (+0.135), B2 +0.124 (+0.115), B3 +0.044 (+0.033),
+B4 -0.027 (-0.013), B5 -0.003 (-0.016), B6 +0.026 (+0.039), G1 -0.010 (-0.010), G2 -0.008 (-0.007), G3 -0.027 (-0.012), G4 +0.031 (+0.033).
+
+By section 32 the round stops: **nothing was frozen, H and P were not run, the 70 unseen gauges are still unspent, and the default does not change.** 13 allowed forms were not run: with a capacity of 100 mm or more no form with the
+melt of the donor kept more than 43 floods of 2005 in the full fit (now 45), and with 50 mm or the old melt none came near K4 and K6 together.
+
+**What the late store does.** a6 holds nine of the eleven lines of K. It cuts the runoff of ordinary storms from three times the record to less than twice, lowers the gauges above the 30-year flood of 2023 from 33 to 22 (record 16), brings the high floods of May and June back
+and raises the mean KGE above 1,800 m by 0.054, without a loss of low flow. It is better than every form of round 4 that kept the response (K4 0.135 there with 42 floods of 2005 and a hit rate of 0.370).
+
+## 34. Why August 2005 does not come from a runoff store
+
+`inn.py`, `lost5.py`, `ev05.py`. The loss is one flood at the five gauges of the upper Inn (3,842 to 9,310 km2), which lie one below the other; they count as five. The present form has them at 10.8 to 11.8 years, just above the line; the record at 25 to 41 years.
+
+| Gauge, 23 August 2005 | Rain, mm | Runoff share: record, present, a6 | Rise of the peak, mm/d: record, present, a6 |
+|---|---|---|---|
+| 201319 | 109 | 0.24, 0.21, 0.21 | 14.8, 8.9, 9.4 |
+| 201459 | 100 | 0.24, 0.19, 0.20 | 14.2, 7.9, 8.8 |
+| 201681 | 96 | 0.28, 0.28, 0.25 | 11.9, 9.3, 9.4 |
+| 201889 | 94 | 0.34, 0.31, 0.28 | 13.6, 9.8, 9.7 |
+
+- **The volume was ordinary.** Section 28 gives 0.24 for storms of 100 to 120 mm; the late store gives 0.20 to 0.28 here, 0.8 to 0.9 of the record. The assumption of round 4, that 2005 needs much runoff from a great storm, does not hold.
+- **The rise from the flow before grows with the late store at three of the four gauges**; what falls is the flow before the storm and, through the melt in June, the whole curve moves (the ten-year flood of the Inn rises by up to 8 %). The present form reaches ten years with a base flow that is too high.
+- **The peak was sharp**: 17.7 mm on one day at 201459, of which 3 mm base flow, while the storm brought 24 mm of runoff in six days. At Galtür 62 % of the rain of three days fell in twelve hours (30 % in 2023, 49 % in 2020), at Pitztaler Gletscher and Obergurgl 41 and 48 %, which is not unusual. So short rain explains a part at most, and only four stations have hours.
+- **The same gauges rise too much in other storms**: 1985 by 1.8 to 2.5 times the record in a6, 2020 by 1.5 to 1.7 times. Any stronger answer that lifts 2005 lifts these more, and they set the ten-year flood that 2005 is measured against.
+
+A store cannot tell 2005 from 1985 and 2020: the rain of three days is of the same size (83 to 120 mm). What differs is where and in which hours it fell, that is the rain over western Tyrol and the routing within a day, not the storage.
+
+**What would help next**, in this order; each needs a protocol of its own:
+
+1. The count of K3 by flood and river system instead of by gauge (five nested gauges are one flood of one river), fixed before the next fit. That is a change of a limit after a miss, so it is for the coordinator to decide and not for this round. It would not by itself pass a6: A3 is missed by 0.007.
+2. The precipitation factors fitted again with the late store: A3 is a matter of the level of the smaller maxima, and the factors were fitted to the old response. This round had excluded it.
+3. The rain of 1985, 2005 and 2020 over the upper Inn against the rain gauges, day by day.
+
+The 70 gauges of section 24 can serve that round. The code stays as an option of `country run` (`--late-ground`), off by default; packages, saves and the game do not know it.
+
 ## Sources
 
 Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional
-Paper 252. Hosking, J. R. M., Wallis, J. R. (1997): Regional frequency analysis. The studies of section 3 are named there.
+Paper 252. Hosking, J. R. M., Wallis, J. R. (1997): Regional frequency analysis. The studies of section 3 are named there. Rogger, M., et al. (2012): Step changes in the flood frequency curve: process controls,
+Water Resources Research 48, W05544. Tromp-van Meerveld, H. J., McDonnell, J. J. (2006a, b): Threshold relations in subsurface stormflow, Water Resources Research 42, W02410 and W02411. Staudinger, M., et al. (2017): Catchment water storage variation
+with elevation, Hydrological Processes 31, 2000-2015. Müller, T., et al. (2022): Hydrology and Earth System Sciences 26, 6029-6054. Moore, R. J. (1985): The probability-distributed principle and runoff production at point and basin scales, Hydrological Sciences Journal 30, 273-297.

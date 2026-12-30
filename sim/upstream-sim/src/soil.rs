@@ -355,7 +355,10 @@ pub fn step(
     let direct = infiltrated * contributing;
     // Saturation excess: rain on the contributing area that stays on the surface.
     let saturation = if layers.saturation_runoff_share > 0.0 {
+        // Late ground has no fixed share: its runoff grows with its store (`land::LateGround`).
+        let late = params.late.as_ref().map_or(0.0, |l| l.share);
         layers.saturation_runoff_share.min(1.0)
+            * (1.0 - late)
             * contributing
             * (rain - excess).clamp(0.0, infiltrated)
     } else {

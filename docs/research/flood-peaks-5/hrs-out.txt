@@ -1,0 +1,20 @@
+2005 Galtuer        72 h 162 mm; share of 24 h 0.79, 12 h 0.62, 6 h 0.36
+2005 Obergurgl      72 h 76 mm; share of 24 h 0.48, 12 h 0.48, 6 h 0.38
+2005 Pitztaler Gl.  72 h 104 mm; share of 24 h 0.64, 12 h 0.41, 6 h 0.26
+2005 Patscherkofel gaps
+2020 Galtuer        72 h 95 mm; share of 24 h 0.63, 12 h 0.49, 6 h 0.26
+2020 Obergurgl      72 h 54 mm; share of 24 h 0.62, 12 h 0.34, 6 h 0.21
+2020 Pitztaler Gl.  72 h 78 mm; share of 24 h 0.71, 12 h 0.38, 6 h 0.25
+2020 Patscherkofel  72 h 34 mm; share of 24 h 0.62, 12 h 0.45, 6 h 0.30
+2023 Galtuer        72 h 102 mm; share of 24 h 0.52, 12 h 0.30, 6 h 0.20
+2023 Obergurgl      72 h 115 mm; share of 24 h 0.69, 12 h 0.55, 6 h 0.34
+2023 Pitztaler Gl. gaps
+2023 Patscherkofel  72 h 105 mm; share of 24 h 0.53, 12 h 0.40, 6 h 0.26
+2017 Galtuer        72 h 80 mm; share of 24 h 0.57, 12 h 0.40, 6 h 0.27
+2017 Obergurgl      72 h 29 mm; share of 24 h 0.76, 12 h 0.43, 6 h 0.25
+2017 Pitztaler Gl.  72 h 66 mm; share of 24 h 0.54, 12 h 0.40, 6 h 0.28
+2017 Patscherkofel  72 h 71 mm; share of 24 h 0.59, 12 h 0.33, 6 h 0.24
+2000 Galtuer        72 h 63 mm; share of 24 h 0.97, 12 h 0.67, 6 h 0.40
+2000 Obergurgl      72 h 61 mm; share of 24 h 0.95, 12 h 0.74, 6 h 0.50
+2000 Pitztaler Gl.  72 h 80 mm; share of 24 h 0.93, 12 h 0.70, 6 h 0.49
+2000 Patscherkofel gaps
