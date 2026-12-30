@@ -5,21 +5,26 @@
 # 4-1 and 4-6; national sum 65,338 ha (Statistik Austria: 67,896 ha in 2022, 64,383 ha mean of 2020 to 2022).
 # status: verified (in table 4-1 or 4-6), derived (the rest of Lower Austria, 15,996 ha, split by the irrigation demand of
 # its regions, Wasserzukunft NOe 2050, table 20; the rest of Burgenland by difference; the rest of Upper Austria and Styria too).
-district,zones,irrigated_ha,status
-Neusiedl am See,107,15352,verified
-Burgenland without Neusiedl,1,2251,derived
-Gaenserndorf,308,19308,verified
-Baden,306,3426,verified
-Tulln,321,5279,verified
-"Southern Vienna Basin without Baden",304;307;317;318;323,9320,derived
-Krems and Korneuburg,301;312;313,3680,derived
-Hollabrunn and Mistelbach,310;316,2500,derived
-Lower Austria west,3,496,derived
-Eferding,405,777,verified
-Upper Austria without Eferding,4,622,derived
-Styria,6,774,verified
-Carinthia,2,174,verified
-Salzburg,5,43,verified
-Tyrol,7,447,verified
-Vorarlberg,8,45,verified
-Vienna,9,844,verified
+# equipped_ha: land with irrigation equipment, the target of the shares since the fourth round (section 15 of the record): the fields
+# decide by the soil water whether they are irrigated. Mean of the surveys of 2016 and 2022 by state (Statistik Austria, farm structure
+# survey), split by irrigated_ha inside a state. Gaenserndorf: the Marchfeld is developed for irrigation as a whole (60,000 ha, AREAL);
+# its irrigable crops on the groundwater body are 41,152 ha. Lower Austria gets 67,215 ha (surveys: 74,396).
+# Salzburg: all its irrigable crops (2,593 ha in the surveys). status: derived.
+district,zones,irrigated_ha,equipped_ha,status
+Neusiedl am See,107,15352,24805,verified
+Burgenland without Neusiedl,1,2251,3637,derived
+Gaenserndorf,308,19308,42000,verified
+Baden,306,3426,3497,verified
+Tulln,321,5279,5389,verified
+"Southern Vienna Basin without Baden",304;307;317;318;323,9320,9514,derived
+Krems and Korneuburg,301;312;313,3680,3757,derived
+Hollabrunn and Mistelbach,310;316,2500,2552,derived
+Lower Austria west,3,496,506,derived
+Eferding,405,777,3717,verified
+Upper Austria without Eferding,4,622,2976,derived
+Styria,6,774,6830,verified
+Carinthia,2,174,2579,verified
+Salzburg,5,43,2532,verified
+Tyrol,7,447,3359,verified
+Vorarlberg,8,45,324,verified
+Vienna,9,844,2206,verified

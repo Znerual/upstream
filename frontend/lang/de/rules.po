@@ -472,6 +472,10 @@ msgid "No electricity for the pumps and works"
 msgstr "Kein Strom für die Pumpen und Werke"
 
 #: regions/common/explain.toml
+msgid "House wells and small springs run short. The wells and pipes of the town do not reach these people."
+msgstr "Hausbrunnen und kleine Quellen geben zu wenig Wasser. Die Brunnen und Leitungen des Ortes erreichen diese Menschen nicht."
+
+#: regions/common/explain.toml
 msgid "The river at {place}"
 msgstr "Der Fluss bei {1}"
 

@@ -344,6 +344,21 @@ pub struct GroundwaterQuality {
     /// and lateral flow come from the hydrology (`docs/modules/quality.md`, mixing volume).
     #[serde(default)]
     pub mixing_m3: Vec<f64>,
+    /// Cells with a reduced part beside the oxic one ([`ReducedPart`]); empty: every cell is one box.
+    #[serde(default)]
+    pub reduced: Vec<ReducedPart>,
+}
+
+/// Reduced part of an aquifer cell: `share` of its water, of its recharge and of its outflow. The two
+/// parts exchange no water, so the nitrate of the oxic part stays while that of the reduced part decays;
+/// one mixed box would let all water lose nitrate. The outflow carries the mix of both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ReducedPart {
+    pub share: f64,
+    /// Denitrification rate inside the reduced part, 1/day.
+    pub k_per_day: f64,
+    /// Nitrate-N of the reduced part, g (part of [`AquiferQuality::nitrate_n_g`] of the cell).
+    pub nitrate_n_g: f64,
 }
 
 /// Mixing volume of an aquifer cell, m3: the part of the unit outside karst (`area_m2` times
@@ -401,6 +416,14 @@ impl GroundwaterQuality {
             carrier_karst_mg_l: vec![f64::INFINITY; n],
             held_tds_g: vec![0.0; n],
             mixing_m3: Vec::new(),
+            reduced: Vec::new(),
+        }
+    }
+
+    /// Changes the nitrate of the aquifer cell of `u` to `total` without touching the mix of its parts.
+    fn scale_reduced(&mut self, u: usize, before: f64, total: f64) {
+        if let Some(r) = self.reduced.get_mut(u) {
+            r.nitrate_n_g *= if before > 0.0 { total / before } else { 0.0 };
         }
     }
 
@@ -501,12 +524,16 @@ impl GroundwaterQuality {
             // Steady state with the outflow of the recharge the store gets (an aquifer that was
             // still filling in the spin-up year drained less than it received).
             let cell_box = self.cell_box_volume(u, w.cell_volume);
-            self.cell[u].nitrate_n_g = steady(
-                leach * (1.0 - share) + lateral_in + w.cell_leak_n_g.max(0.0),
-                (cell_flow_m3_day[u] + out[u]).max(w.cell_recharge.max(0.0) + w.cell_leak.max(0.0)),
-                cell_box.max(1.0),
-                k_cell,
-            );
+            let inflow = leach * (1.0 - share) + lateral_in + w.cell_leak_n_g.max(0.0);
+            let through =
+                (cell_flow_m3_day[u] + out[u]).max(w.cell_recharge.max(0.0) + w.cell_leak.max(0.0));
+            self.cell[u].nitrate_n_g = steady(inflow, through, cell_box.max(1.0), k_cell);
+            if let Some(r) = self.reduced.get_mut(u).filter(|r| r.share > 0.0) {
+                r.nitrate_n_g =
+                    r.share * steady(inflow, through, cell_box.max(1.0), k_cell + r.k_per_day);
+                self.cell[u].nitrate_n_g =
+                    (1.0 - r.share) * self.cell[u].nitrate_n_g + r.nitrate_n_g;
+            }
             self.karst[u].nitrate_n_g = steady(
                 leach * share,
                 karst_flow_m3_day[u].max(w.karst_input.max(0.0)),
@@ -589,15 +616,14 @@ impl GroundwaterQuality {
             tds_in += self.held_tds_g.get_mut(u).map_or(0.0, std::mem::take);
         }
         let k_cell = self.k_cell(u);
-        let cell = self.cell[u].step(
-            &AquiferWater {
-                volume: cell_box.max(1.0),
-                outflow: cell_out,
-            },
-            n_in,
-            tds_in,
-            k_cell,
-        );
+        let water = AquiferWater {
+            volume: cell_box.max(1.0),
+            outflow: cell_out,
+        };
+        let cell = match self.reduced.get_mut(u).filter(|r| r.share > 0.0) {
+            Some(r) => self.cell[u].step_parts(&water, n_in, tds_in, k_cell, r),
+            None => self.cell[u].step(&water, n_in, tds_in, k_cell),
+        };
         if dry {
             // A nearly dry cell holds at most the concentration of the water entering it; the
             // rest waits in the unsaturated zone above it.
@@ -611,8 +637,11 @@ impl GroundwaterQuality {
             let c = &mut self.cell[u];
             let excess_n = (c.nitrate_n_g - c_n * v).max(0.0);
             let excess_tds = (c.tds_g - c_tds * v).max(0.0);
+            let before = c.nitrate_n_g;
             c.nitrate_n_g -= excess_n;
             c.tds_g -= excess_tds;
+            let left = c.nitrate_n_g;
+            self.scale_reduced(u, before, left);
             if let Some(h) = self.held_n_g.get_mut(u) {
                 *h += excess_n;
             }
@@ -669,6 +698,9 @@ impl GroundwaterQuality {
             }
             let share = q / total;
             self.cell[b].nitrate_n_g += days[a].lateral_n_g * share;
+            if let Some(r) = self.reduced.get_mut(b) {
+                r.nitrate_n_g += days[a].lateral_n_g * share * r.share;
+            }
             self.cell[b].tds_g += days[a].lateral_tds_g * share;
         }
     }
@@ -686,6 +718,51 @@ mod tests {
         let area = 4.0e6;
         let v = area * 15.0;
         LakeReach::from_geometry(area, v, v / 500.0, 15.0, 6.0)
+    }
+
+    #[test]
+    fn a_reduced_part_loses_its_own_nitrate_only_and_the_mass_balances() {
+        let (volume, outflow, leach) = (1.0e7, 5.0e3, 1.0e5);
+        let w = UnitGroundwater {
+            cell_volume: volume,
+            cell_recharge: outflow,
+            cell_drain: outflow,
+            ..UnitGroundwater::default()
+        };
+        let run = |share: f64, k: f64| {
+            let mut g = GroundwaterQuality::new(
+                GroundwaterParams::default(),
+                vec![leach],
+                &[0.5],
+                vec![0.0],
+            );
+            g.reduced = vec![ReducedPart {
+                share,
+                k_per_day: k,
+                nitrate_n_g: 0.0,
+            }];
+            g.spin_up(&[w], &[outflow], &[0.0], &[], &[]);
+            let start = g.cell[0].nitrate_n_g;
+            for _ in 0..3650 {
+                let before = g.cell[0].nitrate_n_g;
+                let d = g.step_unit(0, &w).cell;
+                let r = d.nitrate_in - d.nitrate_out - d.nitrate_denitrified;
+                assert!((g.cell[0].nitrate_n_g - before - r).abs() < 1e-6 * before);
+                let part = g.reduced[0].nitrate_n_g;
+                assert!(part >= 0.0 && part <= g.cell[0].nitrate_n_g);
+            }
+            assert!((g.cell[0].nitrate_n_g / start - 1.0).abs() < 0.01);
+            g.cell[0].nitrate_n_g / volume
+        };
+        let oxic = run(0.0, 0.0);
+        let k = std::f64::consts::LN_2 / (2.5 * 365.25);
+        let residence = volume / outflow;
+        let wanted = oxic * (0.54 + 0.46 / (1.0 + k * residence));
+        let both = run(0.46, k);
+        assert!((both / wanted - 1.0).abs() < 0.02, "{both} {wanted}");
+        assert!(both > 0.54 * oxic, "the oxic part keeps its load");
+        // Without a rate the parts are one box.
+        assert!((run(0.46, 0.0) / oxic - 1.0).abs() < 1e-9);
     }
 
     #[test]

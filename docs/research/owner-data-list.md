@@ -30,7 +30,7 @@ uv run --no-project python -I /home/ruzickal/Code/Privat/upstream/pipeline/ankoe
 
 ## 2. To decide, no download needed
 
-**Limit levels of the Seewinkel.** They are published: Land Burgenland offers a study of December 2021 whose table 13 gives the release, warning and limit levels of all 18 sub-regions (`irrigation-record.md`, section 13, with the address). It states no open licence and is headed "Interner Bericht". Open: may the numbers, cited, be constants of the game, or only a check offline? With them criteria 19, 20, 30 and 32 of the irrigation can be run again (not blind).
+**Limit levels of the Seewinkel.** They are published: Land Burgenland offers a study of December 2021 whose table 13 gives the release, warning and limit levels of all 18 sub-regions (`irrigation-record.md`, section 17, with the address). It states no open licence and is headed "Interner Bericht". Open: may the numbers, cited, be constants of the game, or only a check offline? With them criteria 19, 20, 30 and 32 of the irrigation can be run again (not blind).
 
 ## 3. Not obtainable under the owner's rule
 

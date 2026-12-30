@@ -117,7 +117,7 @@ func fill(_panels, body: VBoxContainer) -> void:
 		_cell(row, ("%.0f m3" % g["footprint"]) if g["water"] and g["footprint"] > 0.5 else "-", 110, DIM_TEXT, true)
 	var irrigation := ""
 	if y["irrigated_ha"] >= 1.0:
-		irrigation = " (%.2f km3 of it irrigation: %.0f million m3 on %.0f ha)" % [y["wf_production_blue"], y["irrigation_mm3"], y["irrigated_ha"]]
+		irrigation = " (%.2f km3 of it irrigation: %.0f million m3 on %.0f ha with equipment)" % [y["wf_production_blue"], y["irrigation_mm3"], y["irrigated_ha"]]
 	_label(body, "The country's fields used %.1f km3 of water%s; the imports carried %.1f km3 from abroad, the exports %.1f km3 out. %.0f %% of the water in the country's food lies abroad; the temperate crops cover %.0f %% of their consumption." % [
 		y["wf_production"], irrigation, y["vw_import"], y["vw_export"], 100.0 * y["dependence"], 100.0 * y["self_sufficiency"]], 12, TEXT)
 	var prices := "World food prices stood at %.0f %% of their trend%s; food prices for the households at %.0f %%, farm income at %.0f %% of the trend." % [

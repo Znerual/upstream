@@ -31,7 +31,11 @@
 //! root zone deepens, the newly reached layers are assumed to be at field capacity (the
 //! depletion in mm is kept). A season starts with the root zone at a given fraction of `TAW`
 //! depleted (default 0, full after the winter) and a wet-topsoil depletion of `REW`; outside
-//! the season the field is not simulated (no ET, no irrigation). Runoff is zero unless a
+//! the season the field is not simulated (no ET, no irrigation). With [`Field::carry_over`] the
+//! field lies bare between two seasons and loses water as FAO-56 chapter 11 has it: `(Ks Kc min +
+//! Ke) ET0` from the full rooting depth. What the winter does not refill is missing in the next
+//! season: the top fills first, so the deficit lies in the layers the roots reach last, and they
+//! find it as they grow down; percolation from above refills it. Runoff is zero unless a
 //! daily infiltration limit is set. Rice paddies and salinity leaching are not modelled.
 //!
 //! Units: depths in mm, mm/day, depths of soil water in m3/m3, rooting depth in m, days.
@@ -199,6 +203,13 @@ pub struct Field {
     /// Rest of the running pass ([`Rule::pass_mm`]), mm.
     #[serde(default)]
     pass_left_mm: f64,
+    /// Follow the soil water between two seasons (see the module documentation).
+    #[serde(default)]
+    pub carry_over: bool,
+    /// With [`Self::carry_over`]: in the season the deficit of the layers below the roots, outside it that of the
+    /// full rooting depth, mm.
+    #[serde(default)]
+    below_mm: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -230,7 +241,60 @@ impl Field {
             season: SeasonSums::default(),
             last_day_in_season: None,
             pass_left_mm: 0.0,
+            carry_over: false,
+            below_mm: 0.0,
         }
+    }
+
+    /// Usable water of the full rooting depth, mm.
+    fn full_taw_mm(&self) -> f64 {
+        1000.0 * (self.soil.theta_fc - self.soil.theta_wp) * self.crop.root_max_m
+    }
+
+    /// Depletion of the root zone and of the layers below it on the first day of a season, mm.
+    fn start_mm(&self, taw: f64) -> (f64, f64) {
+        if self.carry_over {
+            let below = (self.full_taw_mm() - taw).max(0.0);
+            (
+                (self.below_mm - below).clamp(0.0, taw),
+                self.below_mm.min(below),
+            )
+        } else {
+            (self.initial_depletion_fraction.clamp(0.0, 1.0) * taw, 0.0)
+        }
+    }
+
+    /// Reduction of the evaporation from the topsoil (eq. 74).
+    fn kr(&self) -> f64 {
+        let (tew, de) = (self.soil.tew_mm(), self.evap_depletion_mm);
+        if de <= self.soil.rew_mm {
+            1.0
+        } else {
+            ((tew - de) / (tew - self.soil.rew_mm).max(1e-9)).clamp(0.0, 1.0)
+        }
+    }
+
+    /// A day between two seasons: bare soil, the balance of the full rooting depth. Returns evaporation and
+    /// percolation, mm.
+    fn rest(&mut self, et0: f64, p: f64) -> (f64, f64) {
+        if self.last_day_in_season.is_some() {
+            self.below_mm = (self.below_mm + self.depletion_mm).min(self.full_taw_mm());
+        }
+        let taw = self.full_taw_mm();
+        let open = (1.0 - self.crop.depletion_fraction) * taw;
+        let ks = ((taw - self.below_mm) / open.max(1e-9)).clamp(0.0, 1.0);
+        let evaporation = (self.kr() * (1.2 - KC_MIN)).max(0.0) * et0;
+        let rain = p.min(self.max_infiltration_mm);
+        let before = self.below_mm;
+        let after = before - rain + ks * KC_MIN * et0 + evaporation;
+        self.below_mm = after.clamp(0.0, taw);
+        self.evap_depletion_mm =
+            (self.evap_depletion_mm - rain + evaporation).clamp(0.0, self.soil.tew_mm());
+        let percolation = (-after).max(0.0);
+        (
+            (self.below_mm - before + rain - percolation).max(0.0),
+            percolation,
+        )
     }
 
     /// Day within the season (0 on the planting day), `None` outside the season.
@@ -283,7 +347,7 @@ impl Field {
             return 0.0;
         }
         let depletion = if self.last_day_in_season.is_none() {
-            self.initial_depletion_fraction * self.taw_raw_mm(d).0
+            self.start_mm(self.taw_raw_mm(d).0).0
         } else {
             self.depletion_mm
         };
@@ -334,6 +398,9 @@ impl Field {
         irrigation_mm: f64,
     ) -> (Day, Option<Season>) {
         let Some(d) = self.day_in_season(doy) else {
+            if self.carry_over {
+                self.rest(et0_mm.max(0.0), precipitation_mm.max(0.0));
+            }
             self.last_day_in_season = None;
             return (Day::default(), None);
         };
@@ -341,10 +408,23 @@ impl Field {
         let (taw, raw) = self.taw_raw_mm(d);
         if self.last_day_in_season.is_none() || d == 0 {
             // New season: reset the stores and the season sums.
-            self.depletion_mm = self.initial_depletion_fraction.clamp(0.0, 1.0) * taw;
+            if self.carry_over && self.last_day_in_season.is_some() {
+                // Seasons without a gap: the old one ends in the soil of the new one.
+                self.below_mm = (self.below_mm + self.depletion_mm).min(self.full_taw_mm());
+            }
+            (self.depletion_mm, self.below_mm) = self.start_mm(taw);
             self.evap_depletion_mm = self.soil.rew_mm.min(self.soil.tew_mm());
             self.season = SeasonSums::default();
             self.pass_left_mm = 0.0;
+        } else if self.below_mm > 0.0 {
+            // The roots reach a part of the dry layers below.
+            let grow = c.stages.initial + c.stages.development;
+            if d <= grow {
+                let reached = self.below_mm / f64::from(grow - d + 1);
+                let taken = reached.min((taw - self.depletion_mm).max(0.0));
+                self.depletion_mm += taken;
+                self.below_mm -= taken;
+            }
         }
         self.last_day_in_season = Some(d);
         let et0 = et0_mm.max(0.0);
@@ -365,13 +445,7 @@ impl Field {
                 few = (1.0 - fc)
                     .min(self.method.wetted_fraction.max(0.01))
                     .max(0.01);
-                let de = self.evap_depletion_mm;
-                let kr = if de <= self.soil.rew_mm {
-                    1.0
-                } else {
-                    ((tew - de) / (tew - self.soil.rew_mm).max(1e-9)).clamp(0.0, 1.0)
-                };
-                let ke = (kr * (kc_max - kcb)).min(few * kc_max).max(0.0);
+                let ke = (self.kr() * (kc_max - kcb)).min(few * kc_max).max(0.0);
                 (ke, kcb + ke)
             }
             Coefficient::Single => (0.0, self.curve(c.kc, d)),
@@ -397,7 +471,10 @@ impl Field {
         let mut dr = dr0 - (inflow - etc_wanted);
         let mut deep = 0.0;
         if dr < 0.0 {
-            deep = -dr;
+            // Percolation refills the dry layers below the roots first.
+            let refill = self.below_mm.min(-dr);
+            self.below_mm -= refill;
+            deep = -dr - refill;
             dr = 0.0;
         }
         let mut etc = etc_wanted;
@@ -520,6 +597,74 @@ mod tests {
     }
 
     /// A pass applies its depth at the pace of the equipment, then waits for the trigger again.
+    /// Two years with a wet or a dry winter: water depletion on day `doy` of the second year and the irrigation of that year.
+    fn after_winter(carry: bool, winter_rain: f64) -> (f64, f64) {
+        let mut f = field(Coefficient::Dual);
+        f.carry_over = carry;
+        let (mut below, mut used) = (0.0, 0.0);
+        for day in 0..730_u32 {
+            let doy = day % 365;
+            let (et0, p) = match doy {
+                110..=260 => (5.0, 1.0),
+                _ => (0.8, winter_rain),
+            };
+            let irr = f.net_demand_mm(doy);
+            if day > 365 {
+                used += irr;
+            }
+            if day == 365 + 109 {
+                f.step(doy, et0, p, irr);
+                below = f.below_mm;
+                continue;
+            }
+            f.step(doy, et0, p, irr);
+        }
+        (below, used)
+    }
+
+    #[test]
+    fn a_dry_winter_leaves_the_deep_soil_empty_and_the_season_needs_more_water() {
+        let (wet, wet_use) = after_winter(true, 3.0);
+        let (dry, dry_use) = after_winter(true, 0.1);
+        assert_eq!(wet, 0.0, "three times the evaporation fills the soil");
+        assert!(dry > 30.0, "{dry}");
+        assert!(dry_use > wet_use + 10.0, "{dry_use} {wet_use}");
+        // Without the winter both start full.
+        assert_eq!(after_winter(false, 0.1), after_winter(false, 3.0));
+        close(wet_use, after_winter(false, 3.0).1, 1e-9);
+    }
+
+    #[test]
+    fn the_water_of_the_soil_balances_over_seasons_and_winters() {
+        let mut f = field(Coefficient::Dual);
+        f.carry_over = true;
+        let mut x = 7_u64;
+        let mut rand = move || {
+            x = x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            (x >> 40) as f64 / (1_u64 << 24) as f64
+        };
+        // Deficit of the full rooting depth: with the season, the root zone and the layers below.
+        let mut deficit = 0.0;
+        for day in 0..(6 * 365_u32) {
+            let doy = day % 365;
+            let p = if rand() > 0.7 { 15.0 * rand() } else { 0.0 };
+            let et0 = 6.0 * rand();
+            let after = if f.day_in_season(doy).is_some() {
+                let irr = f.net_demand_mm(doy);
+                let (d, _) = f.step(doy, et0, p, irr);
+                deficit += d.etc_mm + d.deep_percolation_mm - p - irr;
+                f.depletion_mm + f.below_mm
+            } else {
+                let (et, deep) = f.rest(et0, p);
+                f.last_day_in_season = None;
+                deficit += et + deep - p;
+                f.below_mm
+            };
+            assert!(f.below_mm >= 0.0 && f.depletion_mm >= 0.0);
+            close(after, deficit, 1e-6);
+        }
+    }
+
     #[test]
     fn a_pass_runs_to_its_depth_and_waits_for_the_trigger() {
         let rule = Rule {

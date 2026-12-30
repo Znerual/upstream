@@ -262,6 +262,7 @@ fn why_key(why: Why) -> &'static str {
         Why::Pipe => "why.pipe",
         Why::Treatment => "why.treatment",
         Why::Power => "why.power",
+        Why::OwnSupply => "why.own_supply",
     }
 }
 
@@ -787,6 +788,8 @@ impl Builder<'_, '_> {
                 *reasons.entry((*w, *p)).or_default() += m3;
             }
         }
+        // Works of the town do not help the people with a supply of their own.
+        let own = reasons.keys().all(|(why, _)| *why == Why::OwnSupply);
         let mut reasons: Vec<_> = reasons.into_iter().collect();
         reasons.sort_by(|a, b| b.1.total_cmp(&a.1));
         let mut named = 0.0;
@@ -811,7 +814,7 @@ impl Builder<'_, '_> {
                 Why::Pipe => "tool:pipeline",
                 Why::Treatment => "tool:treatment",
                 Why::Power => "tool:emergency_power",
-                Why::Dry | Why::Shared => "",
+                Why::Dry | Why::Shared | Why::OwnSupply => "",
             };
             page.links.push(Link {
                 id,
@@ -828,8 +831,10 @@ impl Builder<'_, '_> {
                 .ctx
                 .text("rest.volume", &[("volume", &volume_text(missing - named))]);
         }
-        page.act.push(self.act("act.wells", "tool:wells"));
-        page.act.push(self.act("act.pipeline", "tool:pipeline"));
+        if !own {
+            page.act.push(self.act("act.wells", "tool:wells"));
+            page.act.push(self.act("act.pipeline", "tool:pipeline"));
+        }
         Some(page)
     }
 

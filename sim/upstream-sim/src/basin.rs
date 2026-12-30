@@ -185,6 +185,10 @@ pub struct WaterSystem {
     /// ([`crate::water_use::shared_cell`]). Empty: one well field per cell.
     #[serde(default)]
     pub shared_wells: Vec<Option<(usize, usize)>>,
+    /// House wells and springs of hamlets with a store of their own ([`crate::water_use::small_supply`]);
+    /// `None`: their people draw on the works of the town (also in a save from before them).
+    #[serde(default)]
+    pub small: Option<crate::water_use::small_supply::SmallSupplies>,
     /// Industry and power stations with their own water ([`crate::water_use::works`]); `None`: not
     /// simulated (also in a save from before them).
     #[serde(default)]
@@ -207,6 +211,7 @@ impl WaterSystem {
             pending_cell_m3: Vec::new(),
             last_outflow_m3d: Vec::new(),
             shared_wells: Vec::new(),
+            small: None,
             works: None,
             plan: None,
         }
@@ -2025,6 +2030,12 @@ impl Basin {
                 }
             }
         }
+        // What the soils of the units give to the ground, before karst takes its part (small supplies).
+        let soil_recharge = if (self.water.as_ref()).is_some_and(|w| w.small.is_some()) {
+            recharge.clone()
+        } else {
+            Vec::new()
+        };
         let n_units = runoff.len();
         let mut gw = vec![UnitGroundwater::default(); n_units];
         let mut lateral_flows: Vec<crate::quality::coupling::LateralFlow> = Vec::new();
@@ -2216,6 +2227,14 @@ impl Basin {
                     }),
                     _ => source.available_m3d,
                 };
+            }
+            if let Some(small) = water.small.as_mut() {
+                small.day(
+                    &soil_recharge,
+                    &mut water.sources,
+                    &water.nodes,
+                    &water.shared_wells,
+                );
             }
             crate::water_use::shared_cell::share_cells(
                 &water.shared_wells,

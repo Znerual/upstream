@@ -94,6 +94,7 @@ delivered = "{share} delivered"
 "why.pipe" = "The pipe from {source} is full"
 "why.treatment" = "The drinking-water plant cannot clean more"
 "why.power" = "No electricity for the pumps and works"
+"why.own_supply" = "House wells and small springs run short. The wells and pipes of the town do not reach these people."
 
 # --- sources ----------------------------------------------------------------------------------------
 "river.kicker" = "Source"

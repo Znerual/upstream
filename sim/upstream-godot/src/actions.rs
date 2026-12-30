@@ -742,6 +742,8 @@ pub struct Campaign {
     model: WaterModel,
     /// Own water of industry and power stations (`demand/works.csv` of the package); `None` without the table.
     works: Option<crate::works_water::WorksTable>,
+    /// House wells and springs of hamlets of the package.
+    small: Option<crate::small_supply::SmallTable>,
     state: CountryState,
     inputs: SimInputs,
     jobs: Vec<ResearchJob>,
@@ -1007,6 +1009,7 @@ impl Campaign {
             population: crate::population_path::PopulationState::default(),
             model,
             works: None,
+            small: None,
             state,
             inputs,
             jobs: Vec::new(),
@@ -1245,6 +1248,12 @@ impl Campaign {
                 campaign.model.add_transfers(water, transfers);
             }
         }
+        // House wells and springs of hamlets. A save from before them keeps their people on the works of the town (`restore`).
+        campaign.small =
+            crate::small_supply::SmallTable::load(package_dir, &water_use, &campaign.demand)?;
+        if let (Some(t), Some(water)) = (&campaign.small, game.basin_mut().water.as_mut()) {
+            campaign.model.add_small(water, t);
+        }
         // Works with their own water. A save from before them brings back a water system without them (`restore`).
         campaign.works = crate::works_water::WorksTable::load(package_dir, &water_use)?;
         if let (Some(t), Some(water)) = (&campaign.works, game.basin_mut().water.as_mut()) {
@@ -1456,6 +1465,9 @@ impl Campaign {
                     *r = r.with_connection_share(l.connected_share());
                 }
             }
+        }
+        if let (Some(small), true) = (&self.small, self.model.has_small()) {
+            small.adjust(&mut rows);
         }
         if (self.stress - 1.0).abs() < 1e-12 {
             rows
@@ -2702,6 +2714,9 @@ impl Campaign {
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
         if let Some(water) = basin.water.as_mut() {
+            if let Some(small) = water.small.as_mut() {
+                small.open();
+            }
             self.set_season(&self.model, water, &rows, season, &self.inputs);
         }
         // The heat response of the household demand, applied when the season's weather is known.
@@ -3070,6 +3085,7 @@ impl Campaign {
                     (report.year, report.season),
                     w,
                     &report.allocations,
+                    &self.model.own_sources(),
                 ));
         }
         // The sectors (national supply) count the player's units, the per-unit lines every unit.
@@ -4750,5 +4766,5 @@ upstream_sim::snapshot! { Campaign {
         #[serde(default)] explain: crate::explain::Explain,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country, flood_maps }
-    runtime { works, history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record, region_power }
+    runtime { works, small, history, preview_base, weather_normals, population_zones, power, outages, trial, economy_missing, ticket_record, region_power }
 } }
