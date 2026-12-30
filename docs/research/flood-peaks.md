@@ -781,8 +781,21 @@ is the scaled reanalysis. At the 19 eHYD gauges of 50 km2 or more (45 floods) 0.
 | campaign 1950-2023 without decisions, seed 1: points; safe water; flood repair (million EUR) | 48.0; 0.951; 2,757 | 50.8; 0.956; 2,656 |
 | the same: freight stopped by closures (kt) | 5,035 | 6,362 |
 
-The heads of the groundwater follow the wells better in all three regions. The restriction of 2012 in the Seewinkel is new and is not checked against a record. The campaign is one seed, and its
+The heads of the groundwater follow the wells better in all three regions. **The restrictions in the Seewinkel get worse**: the record of 2022 allows 11 to 44 % of the area on 1 September and 15 to 58 % in the
+fourth quarter (criteria 19 and 30 of `irrigation-record.md`); main fails both (0.76 in summer, 0.82 in autumn), number 94 fails both by more (0.85, 0.85). The restriction of 2012 is not checked against a record. The campaign is one seed, and its
 points also move with the draws of the elections (seven lost against six).
+
+**Weather generator.** Fitted again on the corrected rain (1961 to 2023, 1,216 units, rank 800; digest `b5de25099dd2c2cc`). 63 generated years of one seed over the years of the fit, median of the units:
+
+| Rain of a unit | Old generator over the gridded rain | New generator over the corrected rain |
+|---|---|---|
+| annual sum; June to August | 1.004; 1.020 | 1.004; 1.019 |
+| days of 1 mm or more | 1.006 | 1.004 |
+| standard deviation of the annual sum | 1.15 | 1.13 |
+| largest day of the year, mean; 95 % | 0.998; 1.027 | 1.031; 1.067 |
+| largest three days, mean; 95 % | 1.025; 1.031 | 1.046; 1.060 |
+
+Both generators make the years differ too much, and the largest days of the new one are about 3 to 6 % above its record, against 0 to 3 % for the old one. This is one seed, so a part of it may be chance.
 
 ## Sources
 
