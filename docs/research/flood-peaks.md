@@ -764,6 +764,26 @@ is probably a little worse than in main (B6 +0.039, G4 +0.033, both inside the m
 At the 30 Czech gauges the KGE rises in the median (0.426 to 0.452, 0.491 to 0.514) and not in the mean (+0.002); floods there stay poor (0.23 to 0.28 hits, 0.83 to 0.79 false), because their rain
 is the scaled reanalysis. At the 19 eHYD gauges of 50 km2 or more (45 floods) 0.42 to 0.60 hits and 0.64 to 0.50 false alarms. All gauges with records are known gauges now.
 
+## 21. Effects in the game
+
+**Record years (observed weather, main against number 94; the weather generator plays no part).** None of these numbers was used in the choice of the form.
+
+| Quantity | Main | Number 94 |
+|---|---|---|
+| groundwater heads 2003-2019, yearly means, error (rmse, m) and correlation: Marchfeld, 131 wells | 0.246, 0.60 | 0.191, 0.80 |
+| the same, Seewinkel, 75 wells | 0.210, 0.68 | 0.157, 0.83 |
+| the same, Weinviertel, 41 wells | 0.336, 0.62 | 0.317, 0.77 |
+| irrigation 2002-2023, mean; 2022 (million m3) | 56.0; 71.8 | 57.7; 71.5 |
+| irrigation of the Marchfeld, mean; highest over lowest year (record 3.1 to 6.9) | 25.9; 1.89 | 26.2; 1.91, missed in both |
+| Seewinkel, share of the irrigated area under a restriction, summer 2012; 2022 | 0.18; 0.76 | 0.73; 0.85 |
+| hydropower 2005-2022, TWh a year | 37.46 | 37.77 |
+| lowest 7-day flow of a unit, new over main: 10 %, 50 %, 90 % of the units | | 0.82, 1.03, 1.53 |
+| campaign 1950-2023 without decisions, seed 1: points; safe water; flood repair (million EUR) | 48.0; 0.951; 2,757 | 50.8; 0.956; 2,656 |
+| the same: freight stopped by closures (kt) | 5,035 | 6,362 |
+
+The heads of the groundwater follow the wells better in all three regions. The restriction of 2012 in the Seewinkel is new and is not checked against a record. The campaign is one seed, and its
+points also move with the draws of the elections (seven lost against six).
+
 ## Sources
 
 Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional
