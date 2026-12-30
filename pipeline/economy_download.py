@@ -474,7 +474,8 @@ def fetch_esef(out: pathlib.Path, hours: float) -> None:
 PROCUREMENT = {
     "bbg": "https://opendata.bbg.gv.at/kerndaten/bbg_kerndaten_viii-2-1.xml",
     "vemap": "https://bekanntmachungen.vemap.com/vemap-kdq-01.xml",
-    "ankoe": "https://ogd.ankoe.at/api/v1/notices",
+    # ogd.ankoe.at is left out: its robots.txt refuses AI agents by name (read on 2026-12-30). The owner fetches it
+    # himself with pipeline/ankoe_download.py.
     "oebb": "https://www.provia.at/bieterportal/ExternalProViaOpenDataService/KerndatenQuelle/oebb",
     "asfinag": "https://www.provia.at/bieterportal/ExternalProViaOpenDataService/KerndatenQuelle/asfinag",
     "kerndaten-at": "https://kdq.kerndaten.at",
