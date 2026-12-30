@@ -43,8 +43,8 @@ From `regions/common/feature_classes.toml`.
 
 ## Results against observations
 
-- 2026-12-30: [Flood peaks, third round: number 94 passes all fourteen criteria and is on; the restrictions in the Seewinkel get worse](validation/2026-12-30-02-flood-peaks-third-round-number-94-passes-all-fourteen-criter.md)
 - 2026-12-30: [Electricity grid, fourth round: capacities of the borders met, line outages are not the largest cause of redispatch](validation/2026-12-30-04-electricity-grid-fourth-round-capacities-of-the-borders-met.md)
+- 2026-12-30: [Flood peaks, third round: number 94 passes all fourteen criteria and is on; the restrictions in the Seewinkel get worse](validation/2026-12-30-02-flood-peaks-third-round-number-94-passes-all-fourteen-criter.md)
 - 2026-12-30: [Irrigation, fourth round: equipped land, farms with different starts, small supplies and reduced groundwater; the swing of the Marchfeld, the Seewinkel closures and the shortage on house wells miss their tests](validation/2026-12-30-01-irrigation-fourth-round-equipped-land-farms-with-different-s.md)
 - 2026-12-29: [World events: recorded price rises replace the invented rise of the running costs](validation/2026-12-29-09-world-events-recorded-price-rises-replace-the-invented-rise.md)
 - 2026-12-29: [Industrial and cooling water, heat response: cooling water and heat response passed, industry and discharge limits missed](validation/2026-12-29-04-industrial-and-cooling-water-heat-response-cooling-water-and.md)

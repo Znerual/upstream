@@ -781,19 +781,29 @@ is the scaled reanalysis. At the 19 eHYD gauges of 50 km2 or more (45 floods) 0.
 | campaign 1950-2023 without decisions, seed 1: points; safe water; flood repair (million EUR) | 48.0; 0.951; 2,757 | 50.8; 0.956; 2,656 |
 | the same: freight stopped by closures (kt) | 5,035 | 6,362 |
 
+The columns compare main of 2026-12-29 with and without the form. **On the final state** (main 3b5cab9f with the fourth round of the irrigation, and the form; "main" is that round without the form, `irrigation-record.md`, section 16):
+
+| Quantity | Main with irrigation round 4 | Final state |
+|---|---|---|
+| groundwater heads 2003-2019, correlation: Marchfeld, Seewinkel, Weinviertel | 0.58, 0.68, 0.62 | 0.79, 0.83, 0.77 |
+| irrigation 2002-2023, mean; 2010; 2022 (million m3) | 55.0; 28.4; 77.9 | 54.7; 29.2; 74.4 |
+| Marchfeld, highest over lowest year (record 3.1 to 6.9) | 2.33 | 2.47 (37.1 over 15.0), missed in both |
+| Seewinkel restricted in summer 2012, 2020, 2022 | 0.59, 0.15, 0.59 | 0.66, 0.03, 0.62 |
+| Seewinkel restricted, fourth quarter of 2022 (record 0.15 to 0.58) | 0.67 | 0.62, missed in both |
+
 The heads of the groundwater follow the wells better in all three regions. **The restrictions in the Seewinkel get worse**: the record of 2022 allows 11 to 44 % of the area on 1 September and 15 to 58 % in the
-fourth quarter (criteria 19 and 30 of `irrigation-record.md`); main fails both (0.76 in summer, 0.82 in autumn), number 94 fails both by more (0.85, 0.85). The closure of 2012 contradicts the wells (below). The campaign is one seed, and its
+fourth quarter (criteria 19 and 30 of `irrigation-record.md`); main fails both (0.76 in summer, 0.82 in autumn), number 94 fails both by more (0.85, 0.85). The closure of 2012 contradicts the wells (below). These figures are those of main of 2026-12-29; the final state has 0.62 in summer and autumn. The campaign is one seed, and its
 points also move with the draws of the elections (seven lost against six).
 
 **Seewinkel 2012, against the wells** (diagnosis after the test, nothing changed). No statement of the authority on 2012 was found, but the eHYD wells of the region (16.72 E or more, 47.6 to 47.95 N) speak against the closure. In
-summer 2012 one of 36 wells with 20 full years of 1970 to 1997 fell below its lowest month of those years, the measure of the model's own limit level; in 2020 it was 24 %, in 2022 60 %. The model closes 73 % of the
-area in 2012 (main 18 %), 33 % in 2020 and 85 % in 2022. Summer level of 58 wells with a full record against 2002 to 2023: -0.17 m in 2012, -0.25 m in 2020, -0.49 m in 2022; the model has -0.55, -0.40 and -0.62 m (main -0.50, -0.46, -0.62). So
-the summer of 2012 is 0.4 m too low in both forms, and the new form lowers it by only 0.05 m. The jump from 18 to 73 % comes from sub-regions that sit close to their limits, which were computed again with the new form. The rule by level turns
-small errors of the level into large areas; it closes too much in 2005, 2007 and 2017 as well (0.18, 0.28, 0.19 in summer, where the wells below their limit are 12, 11 and 3 %).
+summer 2012 one of 36 wells with 20 full years of 1970 to 1997 fell below its lowest month of those years, the measure of the model's own limit level; in 2020 it was 24 %, in 2022 60 %. The final state closes 66 % of the
+area in 2012, 3 % in 2020 and 62 % in 2022, so 2022 agrees with this measure and 2012 does not. The summer level of 58 wells with a full record, against the mean of 2002 to 2023, was -0.17 m in 2012, -0.25 m in 2020 and -0.49 m in 2022; the final state has -0.61, -0.42 and
+-0.61 m. The summer of 2012 is thus 0.4 m too low, and it was so before (main of 2026-12-29: -0.50 m). The form is not the cause: main with the fourth round of the irrigation closes 59 % in 2012. The jump from 18 to 73 % in the table
+above came from sub-regions close to their limits, where 0.05 m decided.
 
-**Marchfeld, spread between the years** (criterion 12, main 1.89, now 1.91, record 3.1 to 6.9; diagnosis, nothing changed). The spread is held at both ends, and the flood form touches neither. *At the top* the volume of the permits, 133 mm on
-the equipped area, binds: 22,434 ha times 133 mm is 29.8 million m3, reached in 2003, 2007, 2015 and 2017 and nearly in 2018 and 2022. The record goes up to 44.9 million m3 (1992 to 2005). The 133 mm are the permits of the Seewinkel, applied to
-the whole country. *At the bottom* the model still takes 15.6 million m3 in 2010 and 15.8 in 2008, the record goes down to 9.8. With the ceiling in place a ratio of 3.1 would need a wettest year of 9.6 million m3.
+**Marchfeld, spread between the years** (criterion 12; diagnosis, nothing changed). With the irrigation of main of 2026-12-29 the volume of the permits, 133 mm on the equipped area taken from the Seewinkel, capped the dry years: 22,434 ha times
+133 mm is 29.8 million m3, reached in 2003, 2007, 2015 and 2017. The fourth round of the irrigation removed that ceiling in effect: the final state goes up to 37.1 million m3 (2012), against 44.9 in the record of 1992 to 2005. What remains is
+mostly the wet end: 15.0 million m3 in 2010 and 19.8 in 2008, against 9.8 in the record. The largest year is 2012, as in main, which is again the summer that the model makes too dry.
 
 **Weather generator.** Fitted again on the corrected rain (1961 to 2023, 1,216 units, rank 800; digest `b5de25099dd2c2cc`). 63 generated years of one seed over the years of the fit, median of the units:
 
@@ -819,9 +829,12 @@ one of the new; differences of single periods are mostly the draw of the floods.
 | drought cost, main | 0.10 | 0.08 | 0.24 | 0.10 |
 | drought cost, number 94 | 0.62 | 0.28 | 0.53 | 0.32 |
 
-GDP, electricity demand and people with public supply change by less than 0.1 % in every period. Flood repair over 2024 to 2100 falls from 5,971 to 5,655. The drought cost rises about three- to sixfold and stays below one million EUR a period.
-Points without decisions 51.1, 53.2 and 52.1 to 2000, 2050 and 2100 (48.9, 51.3, 50.3), scripted 54.2, 58.4 and 59.5 (52.1, 56.5, 57.8). The fund ends with a smaller reserve without decisions, because other
-governments set other levies in these runs (levy and tariff explain it in seeds 1 and 3), not because of the floods.
+GDP, electricity demand and people with public supply change by less than 0.1 % in every period. Flood repair over 2024 to 2100 falls from 5,971 to 5,655. The fund ends with a smaller reserve without decisions, because other
+governments set other levies in these runs (levy and tariff explain it in seeds 1 and 3), not because of the floods. These runs were played before the merges of 2026-12-30.
+
+**Final state** (main 3b5cab9f and the form, seeds 1 to 3, no decisions; periods as above): flood repair 2,656, 2,301, 2,836 and 519 million EUR, freight stopped 6,875, 2,299, 3,913 and 2,720 kt, drought cost 44, 6.9, 9.2 and 11 million EUR.
+The drought cost comes with the small supplies of the fourth round of the irrigation. Points without decisions 50.2, 52.8 and 51.9 to 2000, 2050 and 2100, scripted 53.4, 58.2 and 59.2; main's references were
+48.3, 51.1, 50.2 and 51.5, 56.2, 57.5, measured before its ranges of class C. All 39 scripted scenario runs win and all 39 runs without decisions lose.
 
 ## Sources
 

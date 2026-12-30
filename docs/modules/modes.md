@@ -49,15 +49,15 @@ against the default and cannot play the scenarios (`actions/run.rs`, `package_id
 | Ybbs at Opponitz | 2000 | 66.3 | 74.6 |
 | | 2050 | 69.4 | 78.5 |
 | | 2100 | 68.8 | 78.3 |
-| Austria | 2000 | 51.1 | 54.2 |
-| | 2050 | 53.2 | 58.4 |
-| | 2100 | 52.1 | 59.5 |
+| Austria | 2000 | 50.2 | 53.4 |
+| | 2050 | 52.8 | 58.2 |
+| | 2100 | 51.9 | 59.2 |
 
-Measured on 2026-12-30 with the flood form and the weather generator fitted on the corrected rain (validation entry 2026-12-30-02), with the default settings of a new run, so with the economic model and
+Measured on 2026-12-30 on the merged state of main 3b5cab9f and the flood form (validation entry 2026-12-30-02), with the default settings of a new run, so with the economic model and
 the firm network on in Austria; means of seeds 1 to 3, elections held, script of "The reference script". To 2100 the seeds agree within 0.4 points on the
-Ybbs at Opponitz, 1.5 on Greimpersdorf and 1.0 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
-seeds print "excellent" or "good" by the chance of the elections and by rounding. On Austria to 2000 the two references lie only 3.1 points apart,
-so the limits of "good" and "excellent" are 1.2 points apart: the spread of the scripted seeds there (0.7) is more than half as large as a grade. Earlier values: entries 2026-12-23-06, 2026-12-24-01,
+Ybbs at Opponitz, 1.5 on Greimpersdorf and 0.9 on Austria. The scripted run is the upper reference and "excellent" begins there, so its single
+seeds print "excellent" or "good" by the chance of the elections and by rounding. On Austria to 2000 the two references lie only 3.2 points apart,
+so the limits of "good" and "excellent" are 1.3 points apart: the spread of the scripted seeds there (0.6) is about half as large as a grade. Earlier values: entries 2026-12-23-06, 2026-12-24-01,
 2026-12-27-22, 2026-12-28-06 and 2026-12-28-15.
 The rivers round of 2026-12-17 (validation entry 2026-12-17-03) raised Austria by 6 to 10 points without any decision and by 6 to 8 with the script, mostly through
 safe water. The integration of 2026-12-20 (channel routing with local stores, 07:00 rain day, storm field, society links, flood maps and
@@ -172,20 +172,20 @@ first year that count, and a direction. The threshold is set per package. The sc
 objective is met at the end. The format names no place, so another region writes its own file.
 
 The scenarios of Austria and what the two headless runs reached (seed 1, measured on 2026-12-30 with the flood form; the thresholds lie
-between the two runs). The scripted floods in Austria stay 189 to 218 million EUR below the target over seeds 1 to 3:
+between the two runs). The scripted floods in Austria stay 188 to 217 million EUR below the target over seeds 1 to 3:
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 94.8 % | 94.9 % |
-| | | ecology index | 0.553 | 0.542 | 0.583 |
-| | | debt, share of the GDP, at most | 0.25 % | 0.33 % | 0.18 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.5 % | 94.5 % | 94.5 % |
+| | | ecology index | 0.553 | 0.542 | 0.571 |
+| | | debt, share of the GDP, at most | 0.25 % | 0.34 % | 0.11 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
 | | | ecology index | 0.680 | 0.617 | 0.725 |
 | | Opponitz | ecology index | 0.710 | 0.658 | 0.755 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.538 | 0.597 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.548 | 0.538 | 0.594 |
 | | Greimpersdorf | ecology index | 0.700 | 0.617 | 0.733 |
 | | Opponitz | ecology index | 0.730 | 0.658 | 0.792 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,517 | 5,110 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,300 | 5,519 | 5,111 |
 | | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,475 | 21 |
 | The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 99 % | 99.9 % | 99.9 % |
 | | | ecology index | 0.545 | 0.540 | 0.555 |
@@ -196,7 +196,7 @@ between the two runs). The scripted floods in Austria stay 189 to 218 million EU
 | | Greimpersdorf | demand delivered, mean summer | 99 % | 100 % | 100 % |
 | | | ecology index | 0.680 | 0.617 | 0.742 |
 | The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 100 % | 100 % |
-| | | standing abroad, mean | 45 | 37.9 | 50.1 |
+| | | standing abroad, mean | 45 | 37.9 | 50.5 |
 
 Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is the one of "The reference script" with a debt limit of
 0.1 % of the GDP (`UPSTREAM_RUNS_DEBT=0.001`) and without climate policy (`laws,rivers,health,supply`). The floods take levees and the laws
