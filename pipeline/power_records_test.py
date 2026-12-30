@@ -1,0 +1,208 @@
+"""Tests parts of the electricity model against ENTSO-E records: protocol in docs/modules/power.md, section 8.
+
+K  loss of thermal power at low, warm rivers (heat rule of regions/common/outage.toml)
+V  power of the thermal fleet that is available, by season (the hourly balance counts all of it)
+L  redispatch towards TenneT on days with a line near St. Peter out of service
+I  net import over all borders against the import capacity of the hourly balance
+
+fit   The constants and the figures of the development years (before SEALED of entsoe_records.py); writes FROZEN.json.
+power The chance to pass on resampled development years.
+test  The rules on the years from SEALED on, with FROZEN.json; refuses to run without --open-the-seal.
+
+Usage: uv run --project pipeline python -I pipeline/power_records_test.py fit FROZEN.json
+"""
+
+import argparse
+import collections
+import datetime
+import importlib.util
+import json
+import pathlib
+import re
+import sys
+
+import numpy as np
+
+_spec = importlib.util.spec_from_file_location("entsoe_records", pathlib.Path(__file__).resolve().parent / "entsoe_records.py")
+records = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(records)
+
+EHYD = records.ROOT / "data/raw/ehyd/owf/Q-Tagesmittel/Q-Tagesmittel-207241.csv"  # Danube at Korneuburg
+FIRST = datetime.datetime(2015, 1, 1)
+LINES_FROM = datetime.datetime(2018, 10, 1)  # the German-Austrian border of the bidding zones
+END = datetime.datetime(2026, 12, 1)
+RIVER_END = datetime.datetime(2024, 1, 1)
+# Plants of the outage record: capacity in MW (installed capacity per unit, 14.1.B, year ahead 2017), beginning of the names of
+# their units, last year in service where it closed within the development years.
+PLANTS = {
+    "Simmering": (1272.0, r"Sim", None), "Donaustadt": (395.0, r"DO3", None), "Theiss": (760.0, r"(KW )?Theiß", None),
+    "Duernrohr": (380.0, r"(KW|DKW) Dürnrohr", 2019), "Korneuburg": (152.0, r"KW Korneuburg", 2019), "Leopoldau": (140.0, r"Lau", None),
+    "Mellach GDK": (838.0, r"GDK", None), "Mellach FHKW": (200.0, r"FHKW Mellach", None), "Timelkam": (400.0, r"Kraftwerk Timelkam", None),
+}
+RIVER = ["Simmering", "Donaustadt", "Theiss", "Duernrohr"]
+NEAR = re.compile(r"St\. ?Peter|Altheim|Simbach|Pirach|Pleinting")
+SEASONS = ["winter", "spring", "summer", "autumn"]
+rng = np.random.default_rng(20261230)
+
+
+def hours(first: datetime.datetime, last: datetime.datetime) -> int:
+    return int((last - first).total_seconds() // 3600)
+
+
+def span(first: datetime.datetime, n: int, a: datetime.datetime, h: float) -> slice:
+    """Hours of the span a to a + h, begun hours counted whole, inside the record."""
+    s = (a - first).total_seconds() / 3600
+    return slice(max(0, int(np.floor(s))), max(0, min(n, int(np.ceil(s + h)))))
+
+
+def lost_power(first, last) -> dict[str, np.ndarray]:
+    """MW out of service by plant: [planned and forced together, forced] by hour."""
+    n = hours(first, last)
+    unit = collections.defaultdict(lambda: np.zeros((2, n)))
+    for r in records.outages(records.RAW / "units/generation", last):
+        plant = next((p for p, (_, name, _) in PLANTS.items() if re.match(name, r["unit"])), None)
+        if plant is None or not r["type"].startswith("B0"):
+            continue
+        name = re.sub(r"^KW Theiß M", "Theiß ", r["unit"])
+        for a, h, available in r["available"]:
+            s = span(first, n, a, h)
+            lost = max(0.0, r["nominal"] - available)
+            for k in (0, 1) if r["forced"] else (0,):
+                unit[plant, name][k, s] = np.maximum(unit[plant, name][k, s], lost)
+    out = {p: np.zeros((2, n)) for p in PLANTS}
+    for (plant, _), lost in unit.items():
+        out[plant] += lost
+    return {p: np.minimum(v, PLANTS[p][0]) for p, v in out.items()}
+
+
+def in_service(plant: str, day_year: np.ndarray) -> np.ndarray:
+    end = PLANTS[plant][2]
+    return np.ones(len(day_year), bool) if end is None else day_year <= end
+
+
+def calendar(first, n_days) -> tuple[np.ndarray, np.ndarray]:
+    days = [first + datetime.timedelta(days=i) for i in range(n_days)]
+    return np.array([d.year for d in days]), np.array([d.month for d in days])
+
+
+def daily(x: np.ndarray) -> np.ndarray:
+    return x[..., : x.shape[-1] // 24 * 24].reshape(*x.shape[:-1], -1, 24).mean(-1)
+
+
+def river_flow(first, last) -> np.ndarray:
+    found = {}
+    for line in EHYD.read_text(encoding="latin-1").splitlines():
+        m = re.match(r"\s*(\d\d)\.(\d\d)\.(\d{4}) [\d:]+\s*;\s*(\d[\d,.]*)", line)
+        if m:
+            found[datetime.date(int(m[3]), int(m[2]), int(m[1]))] = float(m[4].replace(",", "."))
+    return np.array([found.get((first + datetime.timedelta(days=i)).date(), np.nan) for i in range((last - first).days)])
+
+
+def cooling(first, last, limit: float | None) -> dict:
+    """Forced loss as a share of the power not in planned maintenance, on summer days with the river below and above the limit."""
+    lost = lost_power(first, last)
+    q = river_flow(first, last)
+    year, month = calendar(first, len(q))
+    summer = np.isin(month, (6, 7, 8, 9)) & ~np.isnan(q)
+    limit = float(np.quantile(q[summer], 0.2)) if limit is None else limit
+    forced = sum(daily(lost[p][1]) * in_service(p, year) for p in RIVER)
+    base = sum((PLANTS[p][0] - daily(lost[p][0] - lost[p][1])) * in_service(p, year) for p in RIVER)
+    low, high = summer & (q < limit), summer & (q >= limit)
+    share = lambda s: forced[s].sum() / base[s].sum()  # noqa: E731 - used three times below
+    # Blocks of ten days, because an outage lasts for days.
+    block = np.arange(len(q)) // 10
+    boot = []
+    for _ in range(2000):
+        parts = []
+        for s in (low, high):
+            ids = np.unique(block[s])
+            pick = rng.choice(ids, len(ids))
+            f = np.bincount(block[s], forced[s], block.max() + 1)[pick].sum()
+            parts.append(f / np.bincount(block[s], base[s], block.max() + 1)[pick].sum())
+        boot.append(parts[0] - parts[1])
+    return {"limit_m3s": limit, "low_days": int(low.sum()), "other_days": int(high.sum()), "low": share(low), "other": share(high),
+            "excess": share(low) - share(high), "upper": float(np.quantile(boot, 0.95)),
+            "rule_days": int((q[summer] < 0.3 * np.nanmean(q)).sum())}
+
+
+def availability(first, last) -> dict[str, float]:
+    """Share of the fleet that is available, by season; the winter counts to the year of its January. Complete seasons only."""
+    lost = lost_power(first, last)
+    n = len(lost["Simmering"][0]) // 24
+    year, month = calendar(first, n)
+    cap = sum(PLANTS[p][0] * in_service(p, year) for p in PLANTS)
+    away = sum(daily(lost[p][0]) * in_service(p, year) for p in PLANTS)
+    out = {}
+    for y in range(first.year, last.year + 1):
+        for k, name in enumerate(SEASONS):
+            s = ((year + (month == 12)) == y) & (month % 12 // 3 == k)
+            if s.sum() >= 89:
+                out[f"{y} {name}"] = float(1 - (away[s] / cap[s]).mean())
+    return out
+
+
+def redispatch_hours(first, last) -> np.ndarray:
+    on = np.zeros(hours(first, last), bool)
+    for r in records.redispatch(records.RAW / "redispatch/at-tennet", last):
+        for a, h, _ in r["values"]:
+            on[span(first, len(on), a, h)] = True
+    return on[: len(on) // 24 * 24].reshape(-1, 24).sum(1).astype(float)
+
+
+def line_days(first, last) -> np.ndarray:
+    out = np.zeros(hours(first, last), bool)
+    for r in records.outages(records.RAW / "lines/at-de-lu", last):
+        if any(NEAR.search(n) for _, _, n in r["assets"]):
+            out[span(first, len(out), r["start"], (r["end"] - r["start"]).total_seconds() / 3600)] = True
+    return out[: len(out) // 24 * 24].reshape(-1, 24).sum(1) >= 6
+
+
+def compare(h: np.ndarray, out: np.ndarray, month: np.ndarray) -> tuple[float, float]:
+    """(hours on days with a line out over hours on other days of the same months, share of all hours that comes on top)."""
+    k = np.unique(month, return_inverse=True)[1]
+    n, a = np.bincount(k), np.bincount(k, out)
+    with_, all_ = np.bincount(k, h * out), np.bincount(k, h)
+    ok = (a >= 3) & (n - a >= 3)
+    x, y = with_[ok] / a[ok], (all_ - with_)[ok] / (n - a)[ok]
+    w = a[ok] * (n - a)[ok] / n[ok]
+    if not ok.any() or (w * y).sum() == 0:
+        return float("nan"), float("nan")
+    return float((w * x).sum() / (w * y).sum()), float((a[ok] * (x - y)).sum() / h.sum())
+
+
+def lines(first, last) -> dict:
+    h, out = redispatch_hours(first, last), line_days(first, last)
+    year, month = calendar(first, len(h))
+    key = year * 12 + month
+    ratio, extra = compare(h, out, key)
+    # The outages moved against the hours by every shift of two weeks or more: what chance alone gives.
+    chance = [compare(h, np.roll(out, s), key)[0] for s in range(14, len(h) - 14)]
+    return {"days": len(h), "days_out": int(out.sum()), "hours": float(h.sum()), "ratio": ratio, "extra_share": extra,
+            "p": float(np.mean(np.array(chance) >= ratio))}
+
+
+def show(name: str, values: dict) -> None:
+    print(name, {k: round(v, 4) if isinstance(v, float) else v for k, v in values.items()})
+
+
+def fit() -> dict:
+    last = records.SEALED
+    k = cooling(FIRST, last, None)
+    v = availability(FIRST, last)
+    l_ = lines(LINES_FROM, last)
+    means = {s: float(np.mean([x for n, x in v.items() if n.endswith(s)])) for s in SEASONS}
+    for name, values in (("K", k), ("V", v), ("V means", means), ("L", l_)):
+        show(name, values)
+    return {"K": {"limit_m3s": k["limit_m3s"]}, "V": means, "development": {"K": k, "V": v, "L": l_}}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["fit", "power", "test"])
+    parser.add_argument("frozen", type=pathlib.Path)
+    parser.add_argument("--open-the-seal", action="store_true")
+    args = parser.parse_args()
+    if args.command == "fit":
+        args.frozen.write_text(json.dumps(fit(), indent=1) + "\n")
+    elif not args.open_the_seal:
+        sys.exit("the years from 2022 on are sealed: --open-the-seal after the freeze")
