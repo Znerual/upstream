@@ -1,7 +1,7 @@
 # Feature classes A, B and C
 
 Status (2026-12-28): in force. The owner allowed three classes of features on 2026-12-28; the working rule was decided 2026-12-28 by the coordinator on the owner's mandate
-(section 11). Built: the mark, its table and the type of entry in the validation log (section 13). No new feature of class C is built.
+(section 11). Built: the marks, their table and the type of entry in the validation log (section 13), two kinds of mark for older rules (section 15), and the works on motorways as the first new feature of class C (section 14).
 
 ## 1. The three classes
 
@@ -175,33 +175,73 @@ Sizes are estimates. Their basis is that rounds of similar extent in this reposi
 | Own water of industry and power stations | B | **yes** | Supply window |
 | Days closed for avalanche danger, 0.6 to 5 days from 8 closures | C | yes | Economy window, tab "Trade"; map layer "Transport" |
 | World food price spikes, 3.9 to 14.0 % a year from 5 episodes | C | yes | Food window |
+| Lines closed by debris flows, 0.5 to 1.5 closed railway lines a year from 8 events | C | yes | see below |
+| Lines blocked by deep snow, 0.5 to 1.1 events a year on main roads from 11 events | C | yes | see below |
+| Works on motorways, 0.9 to 12.9 million EUR a contract from 354 contracts | C | no | Economy window, tab "Trade" (section 14) |
 
-**A record that acts.** By section 1 a record does not act. The own water of the works does: the recorded volumes leave rivers and wells. The mark says so in its tooltip.
+**A record that acts: the stated exception.** By section 1 a record does not act. The own water of the works does: the recorded volumes leave rivers and wells. The mark says so in its tooltip. For years after the
+record the last recorded volumes are carried on, which is an assumption; the note behind the mark says that too. Decided 2026-12-29: it stays, and no other record may act.
 The volumes are an input like the weather of the record, and only their place passed a test (entry 2026-12-28-09).
 
-**Heat pumps after the record have no mark.** Their diffusion passed its test (entry 2026-12-28-09), so they are class A, and the game shows no figure of them.
+**Heat pumps after the record have no mark.** Their diffusion passed its test (entry 2026-12-28-09), so they are class A (confirmed 2026-12-29).
 
-### Untested rules that act on fewer than five cases
+**The snow rule on avalanche danger** keeps its mark until `game/avalanche-16` replaces it by a closure risk (decided 2026-12-29).
 
-These act today, have no mark and were not switched off. Each needs a decision of the coordinator. Constants inside tested parts are not listed (section 11, answer 1).
+### Older rules without the cases of class C, or with a failed test
 
-| Rule | Evidence | What it changes |
-|---|---|---|
-| Lines closed by debris flows (`transport.toml`, `debris_per_km`) | the rate is fitted to one event, June 2013, with five lines hit; for 2012 to 2021 the number has the right size, but the rule was met at none of five dated hits | 1.3 closures a year, 5.3 days each |
-| Lines closed by floods for days (`flood_km`, `flood_days_road`, `flood_days_rail`) | June 2013 and press reports; design levels by judgement | 2.7 closures a year, 11.4 days each. All closures together cost about 4 million EUR a year |
-| Roads blocked by deep snow for hours (`stuck_per_km`) | none: "judgement, no count of such closures is open" | about 5 to 10 lines a year for some hours |
-| Network of large firms (`firm_network`) | none for Austria: no open source names supplier links; on by decision of the owner | in six campaigns GDP by at most -0.37 to +0.20 % in a season, about +0.01 % in the mean |
-| Damage of ice jams, debris flows and avalanches to waterworks (`hazards.toml`, `[damage]`) | the triggers of debris flows and river ice were compared with records; the chance of a hit and the cost of a repair are estimates without a case | repairs paid by the water fund, condition of the works |
-| Response of the electricity demand to hot days (`energy.toml`, `cooling_share`) | one study; the test on air conditioning had no usable record | 0.1 % of the consumption follows the cooling degree days. `game/water-demand-links-2` replaces it by a tested law |
-| Effects of historic world events (`world_events.toml`) | the dates are record, the sizes are game design | approval, standing, prices of research and laws for some seasons |
+Decided 2026-12-29: none is switched off, each carries a mark of its own kind (section 15). Constants inside tested parts are not listed (section 11, answer 1).
 
-Two more rules act and failed a test rather than lacking one, so class C is not open to them (section 2): the power law of the **flood damage** (2 of 10 held-out floods within a factor of 2,
-entry 2026-12-28-07; no better model was found) and the path of the **economic model** after 2028, which does not beat an autoregression in the backtest and is shown as one seeded path with a fan.
+| Rule | Kind | Evidence | Mark in |
+|---|---|---|---|
+| Lines closed by debris flows (`transport.toml`, `debris_per_km`) | **C** since 2026-12-29: 0.5 to 1.5 closed railway lines a year from 8 cases | `docs/research/closure-cases.md`, section 3 | Economy window, tab "Trade"; map layer "Transport"; newspaper |
+| Roads and railways blocked by deep snow (`stuck_road`, `stuck_rail`) | **C** since 2026-12-29: 0.5 to 1.1 events a year on main roads from 11 cases | the same, section 4 | Economy window, tab "Trade"; map layer "Transport" |
+| Lines closed by floods (`flood_km`, `flood_days_rail`, `flood_days_water`) | estimate | four dated closures of railways, four of the Danube; the days on roads come from 51 events; design levels by judgement | as debris flows |
+| Network of large firms (`firm_network`) | estimate | no open source names supplier links; on by decision of the owner | Economy window, tab "Trade" |
+| Damage of ice jams, debris flows and avalanches to waterworks (`hazards.toml`, `[damage]`) | estimate | sums for single flood years, no case with cause and cost | budget, front page, preview of a work |
+| Effects of world events (`world_events.toml`) | estimate | dates and the rise of prices are record (section 16); approval, output, laws and research are game design | newspaper, causes of the approval |
+| Flood damage (power law) | failed its test | 2 of 10 held-out floods within a factor of 2 (entry 2026-12-28-07); `game/flood-peaks-3` works on it | budget, front page, preview of a work |
+| Path of the economic model after the record | failed its test | does not beat an autoregression (entry 2026-12-23-08); on by an earlier decision of the owner | Economy window |
 
-## 14. Decided and not built: works on motorways
+## 14. Works on motorways, shown only
 
-Decided 2026-12-28 by the coordinator on the owner's mandate. The works on motorways (`docs/research/transport.md`, sections 26 to 28) are shown as class C, labelled: works by road, number, size, cost and days
-from the law frozen in 97e10d70, with ASFINAG as payer. They are display only and act on nothing: no effect on lost time, and no budget of the game pays.
+Decided 2026-12-28 by the coordinator on the owner's mandate, built on 2026-12-29 (`game/class-c-2`). The works on motorways (`docs/research/transport.md`, sections 26 to 28) are shown as class C: works by road,
+number, value and days from the law frozen in 97e10d70, with ASFINAG as payer. They act on nothing: no effect on lost time, no budget of the game pays, and nothing is saved.
 
 Reason: every tested rule held on two unseen parts of the record, and the payer was right in 14 of 14 families; only the count of families fell short of the 20 required. That is a lack of data and not a refuted
-mechanism (section 2). A later branch builds it, with its own entry in the validation log. It gets a row in the table then.
+mechanism (section 2). The tooltip says so.
+
+Built: `sim/upstream-game/src/economy2/transport/works.rs`, `regions/austria/transport_works.toml` (switch `enabled`), list in the section "Transport this season" of the tab "Trade". The works follow from the seed of
+the campaign and the season, from 2019 on, the first year of the record. A main road of the graph is not always a motorway of ASFINAG over its whole length (2,505 km against 2,232), so the tested number of contracts a year is
+spread over the km of the graph.
+
+## 15. Two kinds of mark for older rules
+
+Decided 2026-12-29 by the coordinator on the owner's mandate. A game without flood damage or closures would be less true than one with an estimate, so none of the older rules is switched off. Each gets a mark that
+says what it is, in both languages, in every view that shows its effect.
+
+| Kind in the table | Meaning | English | German | The tooltip says |
+|---|---|---|---|---|
+| E | acts on fewer than five comparable cases | Estimate, fewer than five cases | Schätzung aus weniger als fünf Fällen | what the estimate rests on |
+| F | failed a test and acts, because no better rule was found | Failed its test | Prüfung nicht bestanden | which test failed, with its date; the table names the entry of the validation log |
+
+1. **Closed list.** Both kinds are for rules that were in the game on 2026-12-28. No new feature may enter with them; a new feature is class A, B or C, or it is not built. The list stands in the code
+   (`OLDER_RULES` in `sim/upstream-godot/src/feature_classes.rs`), and a test refuses every other name.
+2. **The list only shrinks.** A rule leaves it when five cases give a range (class C), when a law passes a test (class A), or when the rule is removed. Debris flows and deep snow left it on 2026-12-29, the response of the electricity demand to hot days on 2026-12-30: the law that grows with the climate (class A, section 10) took its place; saves from before keep the constant share.
+3. **Class C stays closed to a refuted mechanism** (section 2). A rule of kind F can only be replaced.
+4. An estimate that comes to five cases is refused by the check of the table until it has moved to class C.
+
+**How the two rules that moved draw.** `[closures]` of `transport.toml` holds the range and the way of the draw (`draw`): `"campaign"` draws one value for the campaign, evenly over the range. The value follows from the
+seed of the closures that is in every save, through a constant of its own for each rule, so no field is added to the save and no other draw moves. A preview has another seed of the closures and therefore another value:
+it reveals nothing. `"middle"` is the switch: the rule then acts with the middle of its range and without a draw, because switching the closures off would be less true. `"low"` and `"high"` are for the
+comparison of campaigns.
+
+## 16. World events: what is record and what is game design
+
+| Part of an event | Kind | Since 2026-12-29 |
+|---|---|---|
+| Date, headline fact, source | record | unchanged |
+| Opening of a research node by a launch or a programme | record of the date | unchanged |
+| Rise of the running cost (Korea 1950, oil 1973 and 1979, energy 2022) | was game design (+8, +15, +10, +20 %) | recorded prices: +1.3, +1.0, +0.6 and +1.6 % (`docs/modules/events.md`) |
+| Approval, output, reputation, relations, laws, cost and time of research | game design | marked "Estimate, fewer than five cases" in the newspaper and among the causes of the approval |
+
+No comparable count was found for the second group: opinion polls of Austria do not reach back to most events, and none asks about the water administration. In a game with the historic output of the economy the output effects do not act, because the record holds them.

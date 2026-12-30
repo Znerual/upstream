@@ -1,22 +1,25 @@
 extends RefCounted
 ## The mark of a feature of class B or C (docs/design/feature-classes.md): "From the record" for figures without a model behind them,
-## "Untested range" for a value that the game takes from comparable cases and that no test has confirmed. Any view puts it beside the
-## figure with `ClassMark.add(parent, "id")`. The tooltip says what the class means, with the range and the number of cases; a click
+## "Untested range" for a value that the game takes from comparable cases and that no test has confirmed. Two more kinds are for older
+## rules only: "Estimate, fewer than five cases" (E) and "Failed its test" (F). Any view puts it beside the figure with `ClassMark.add(parent, "id")`. The tooltip says what the class means, with the range and the number of cases; a click
 ## opens a note with the cases, the way a value is drawn and the source. All of it comes from `regions/common/feature_classes.toml`.
 ## A test (feature_classes.rs) holds the table and the calls in the scripts together, so the id stands in the call as a plain string.
 
 const Style := preload("res://scripts/style.gd")
 const Native := preload("res://scripts/native.gd")
 
-const MARK_WORDS := {"B": "From the record", "C": "Untested range"}
+const MARK_WORDS := {"B": "From the record", "C": "Untested range", "E": "Estimate, fewer than five cases", "F": "Failed its test"}
 const SHOWN := "A record, shown without a model behind it. It changes nothing in the game."
 const USED := "A record without a model behind it. The game works with these figures as they are."
 const RANGE := "The game assumes a value between %s and %s %s, from %d comparable cases. No test on unseen data has confirmed it."
 const RANGE_SHOWN := "The comparable cases lie between %s and %s %s; there are %d of them. No test on unseen data has confirmed the range, and it changes nothing in the game."
+const ESTIMATE := "An estimate that rests on fewer than five comparable cases. The game works with it, because leaving it out would be less true."
+const FAILED := "This rule failed its test on unseen data. The game works with it all the same, because no better rule was found."
 const YEARS := "Years of the record: %s."
 const CASES := "Cases: %d %s."
 const SOURCE := "Source: %s."
 const CLICK := "Click: cases and source"
+const OLDER := ["E", "F"]
 const WIDTH := 420.0
 const EDGE := 8.0  # pixels kept free between the note and the edge of the window
 const OUTSIDE := Vector2(-5000.0, 0.0)
@@ -53,7 +56,10 @@ static func add(parent: Control, id: String) -> Button:
 static func meaning(f: Dictionary) -> String:
 	if f["class"] == "B":
 		return USED if f["acts"] else SHOWN
-	return (RANGE if f["acts"] else RANGE_SHOWN) % [number(f["low"]), number(f["high"]), f["unit"], f["cases"]]
+	if f["class"] in OLDER:
+		return "%s\n%s" % [ESTIMATE if f["class"] == "E" else FAILED, f["because"]]
+	var text: String = (RANGE if f["acts"] else RANGE_SHOWN) % [number(f["low"]), number(f["high"]), f["unit"], f["cases"]]
+	return text if f["because"] == "" else "%s\n%s" % [text, f["because"]]
 
 
 ## The sentences of the note behind the mark.
@@ -61,7 +67,7 @@ static func note(f: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray([meaning(f), f["what"]])
 	if f["class"] == "B":
 		out.append(YEARS % f["years"])
-	else:
+	elif f["class"] == "C":
 		out.append(f["draw"])
 		out.append(CASES % [f["cases"], f["cases_are"]])
 	out.append(SOURCE % f["source"])

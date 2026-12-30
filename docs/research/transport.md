@@ -9,6 +9,9 @@ scripts in the working copy (`data/logs/transport/`, not versioned); this page h
 Sections 1 to 8 are the first round (phase 0), sections 9 and 10 the second (phase 0b), section 11 the plan for the Rust core,
 section 12 tables, graph, routes and closures in Rust with three corrections of section 10, section 13 the effect on the economy in the game. Works of the player against closures: sections 22 to 25, four tests failed, nothing is built. Renewal works on the lines in use, another question: section 26, 11 of 14 rows of the test passed, 3 failed, nothing is built. Sixth try, judged by part: section 27, motorways and railways each miss one rule of eight, nothing is built. Seventh try, the missing payer rule for motorways on older calls: section 28, 15 unseen families of 20 required, so the test was not run and nothing is built.
 
+**Since 2026-12-29.** The motorway works of section 28 are shown in the game as class C and act on nothing (`docs/design/feature-classes.md`). The rate of debris flows, the lengths of closed roads and the rate of blocked roads and railways
+in deep snow are no longer the single estimates of sections 12 to 20: `docs/research/closure-cases.md` has the cases, ranges and sources. The figures in the sections below are those of their time.
+
 - Open data are enough for a corridor graph that may ship: roads and railways from the GIP (CC BY 4.0), freight from Eurostat
   (CC BY 4.0) and Statistik Austria. OpenStreetMap is not needed.
 - The second model builds the tonnes from published statistics instead of the trade table. On the five main road passes it gives

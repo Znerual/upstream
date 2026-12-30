@@ -1,10 +1,11 @@
-# Electricity by region and over the borders (hourly grid not built; states of the record and borders by season built 2026-12-28)
+# Electricity by region and over the borders (hourly grid not built; states of the record and borders by season built 2026-12-28; fourth round 2026-12-30, section 8)
 
 Stage 4 of the energy extension. The hourly balance (`docs/modules/hydropower.md`, section 4) treats Austria as one node. This note says
 what nine regions would add and how to solve them fast enough. **Decision of 2026-12-27: not built** (section 5.3). Sections 1 to 4 are the design
 as it stood before the test. Nothing of the grid is implemented; only the hand-over of the hours below is.
 A second round with transit, the lines to Germany and one internal bottleneck (section 6) met every rule at the border and failed inside the country: also not built.
 The third round (section 7, 2026-12-28) gave up hours and lines. The Energy window now shows the electricity of the nine states for 2005 to 2025, from the record, and the net flow over the six borders by season, which passed its test. A model of the states after 2025 failed two tests and is not built.
+The fourth round (section 8, 2026-12-30) read the ENTSO-E Transparency Platform: it has no target for internal lines; the capacities of the borders were replaced by recorded ones, line outages turned out not to be the largest cause of redispatch.
 
 ## 0. Hours of the balance for other models
 
@@ -339,3 +340,88 @@ does not lower the thermal generation of the mix, and the split of thermal gener
 
 **Game against the record** (Austria from 1988 without decisions; no rule). Hydropower of a state is 178 GWh a year off in the mean of 2005 to 2025 (4 % in every state, the error of the country's total), its balance 169 GWh. The flow over a border is 83 GWh a year off in the mean of 1990 to 2024
 (Germany 201), which is the error of the net import of the country alone, because the year of each border is the record.
+
+## 8. Fourth round: records of the ENTSO-E Transparency Platform (protocol of 2026-12-30, written before the freeze and before any look at the years from 2022 on)
+
+### 8.1 What the platform holds, and what follows for the grid
+
+Fetcher `pipeline/entsoe_download.py`, reader `pipeline/entsoe_records.py`, inventory by year in `docs/research/power-grid-data.md`. In short:
+
+- **There is no target for the internal lines.** The internal measures of Austria (13.1.A) name one placeholder, "Virtual Internal Line APG", in all 573 measures of 2018 to 2021, and 98 % of them carry 0 MWh. Element and power, for which rounds 1 to 3 waited, are not in the record.
+  **The question of the internal lines is closed on this source**; sections 5.3 and 6.4 stand.
+- Redispatch towards TenneT has its energy from July 2018 on (1,620 GWh in 2019, 1,301 in 2020, 2,478 in 2021 as published), before that 0. The element is a placeholder or "-" in 97 % of the measures.
+- Outages of lines (10.1.A/B) are listed only where they cut the exchange with a neighbour by 100 MW or more. They name real lines on both sides of the border, nearly all are planned.
+- Outages of thermal plants (15.1.A/B) are complete enough for a test: nine large plants with start, end and power by unit. The record gives a code for the reason and never says "cooling water".
+- Costs (13.1.C) are complete by month from 2015 on.
+
+### 8.2 What is tested
+
+| Part | Mechanism of the game | Record | Fit | Unseen |
+|---|---|---|---|---|
+| K | Heat rule of the outage model (`[heat]` in `outage.toml`): 30 % of the thermal power of a state stands still when its river is above 28 °C and below 30 % of its mean flow | forced outages of the plants on the Danube (Simmering, Donaustadt, Theiss, Dürnrohr to 2019), flow at Korneuburg (eHYD) | summers 2015 to 2021 | summers 2022 and 2023 (the river record ends there) |
+| V | The hourly balance counts the whole thermal fleet as available in every hour | outages of nine thermal plants, planned and forced | 2015 to 2021 | 2022 to autumn 2026 |
+| L | "Line outages are the likely largest cause this model cannot see" (rounds 2 and 3) | hours of redispatch towards TenneT; days with a line or transformer near St. Peter out of service | October 2018 to 2021 | January 2022 to November 2026 |
+| I | `import_capacity_mw` = 7,400 of the hourly balance and the outage model, of which 2,500 for five borders is an estimate without a source | capacity offered day ahead by border (11.1.A) and physical flows (12.1.G) | October 2018 to 2021 | January 2022 to November 2026 |
+
+Not tested, with the reason: internal lines (no target, above); redispatch against Germany as a part of the game (every year of its hours has been read in rounds 1 and 2, the game does not simulate the trade schedules that explain it (7.2), and of its energy there are 14 development seasons, on which the mean of the season reaches r 0.53: a rule of r 0.5 would be a coin toss);
+the largest unit outage and the black start (no blackout of Austria is on record; a forced outage of the largest block, 834 MW, is a ninth of the import capacity, so the balance covers it); weather outages of the outage model (the platform lists no line of the distribution grid).
+
+**Fleet.** V and K use the fleet of 2021: a plant closed later would count as available.
+
+**Terms of use.** V and K use items that are not on the platform's list for free re-use (articles 14 to 16). They serve as a check. **No constant that comes from them enters the game, whatever the result.** L and I use listed items (CC BY 4.0).
+
+### 8.3 Rules, power, consequences
+
+Program: `pipeline/power_records_test.py`; `power` prints the figures of the fourth column.
+
+| Rule | Limit | Development years | Chance |
+|---|---|---|---|
+| K1 forced loss, share of the power not in maintenance, on summer days with the Danube below 1,302 m3/s (lowest fifth of the development summers) less that on the other summer days | upper bound (95 %, blocks of ten days) below 0.15, half of what the rule takes away | 0.044 against 0.019; bound 0.052 | no loss or 0.05 added: passes in 10 of 10 pairs of summers; 0.10 added: 5 of 10; 0.20 or 0.30 added: 0 of 10 |
+| V1 share of the fleet available, by season: mean of the same season in the development years | mean absolute error at most 0.15 | 0.094 with one year left out | 0.99 |
+| V2 the same error | below half the error of "all of it is available" | 0.094 against 0.277 | 0.97 |
+| L1 hours of redispatch a day on days with such an outage over the other days of the same months | ratio at least 1.1, and at most 5 % of all shifts of the outages in time reach it | 1.28, chance 0.09 (17 months compared) | ratio 0.97; the second half misses its limit on the development years themselves, so a miss of L1 leaves the question open |
+| L2 share of all hours of redispatch that comes on top on these days | at least 0.10 | 0.075 | 0.24 as in the development years; 1.00 if 3 hours a day more came on top |
+| I1 highest net import (export) of an hour | at most the frozen sum of the six borders | import 5,208 of 8,177 MW, export 4,501 of 8,226 MW | near 1: an easy rule, it only finds a sum that is too small. The old 7,400 would pass it too |
+| I2 capacity offered over all borders and hours with a value, over the frozen means in the same hours | within 20 % | 1 by construction | 0.95 (import), 0.96 (export) if nothing changed; 0.48 and 0.50 if the capacities fell by 20 %, 0.09 if by 30 % |
+| I3 mean of the five borders without Germany in the hours in which all five have a value | nearer to the frozen mean (import 3,294, export 3,340 MW) than to the estimate (2,500 MW) | - | 0.87 and 0.84 if nothing changed; 0.10 and 0.14 if the capacities fell by 20 %, to about the estimate |
+
+The figures of I2 and I3 draw blocks of six months, apart for the part that is fitted and the part that is tested. They assume that three of the five borders (Slovenia, Hungary, Czech Republic) lose their values in June 2022 (flow-based coupling of the Core region), so I3 rests on about half a year,
+and I2 mostly on Switzerland and Italy.
+**The border to Germany cannot be tested**: its offered capacity ends in March 2020. Its frozen mean, 4,883 MW, is the published long-term capacity (4,900 MW) that the game has already.
+L needs at least 24 months with three days of each kind; with fewer, L is open whatever L1 and L2 say. The answers of the later years are longer than those of 2021 (below), so the outages may cover nearly every day.
+
+**What happens.**
+
+- *K passes*: the record holds no loss at the low flows that occurred, so nothing below the rule's own limits needs to be added. The rule itself stays untested (its flow never occurred: the lowest day at Korneuburg since 1996, 557 m3/s, is 30.1 % of the mean) and stays off with the outage model. *K fails*: a limit acts
+  earlier than the rule says; the rule is wrong and stays off.
+- *V passes*: the balance has a known, tested fault (it counts power that is not there). The remedy needs values with a licence, so the balance stays opt-in and off, and the owner is asked for the licence. *V fails*: the availability is no property of the season, and no such factor is planned.
+- *L1 and L2 pass*: line outages belong into any later model of the border; "largest cause" may be said only if L2 reaches 0.30. *L2 fails*: the claim that they are the largest cause is dropped from the research documents. Neither builds anything, because the game has no redispatch.
+- *I passes*, import and export each for itself, all three rules: the frozen mean of the five borders replaces the estimate of 2,500 MW beside the 4,900 MW of Germany (CC BY 4.0). It is a sum over borders, so an upper value for what can flow at once. *I fails*: 7,400 stays, marked as an estimate. The balance is off by default, so no campaign changes either way.
+
+**Seen before this protocol.** The development years in full. Of the later years: the cost by month 2015 to 2026 (13.1.C, no part of a test); whether a file of a year is empty; the number of answers a year of redispatch towards TenneT was split into, which grows with the number of measures; the size of every file and the number of answers for the lines towards TenneT (200 outages each at most; one in 2021, two in 2022, five in 2023, four in 2024, three in 2025, at least five in 2026); the installed
+capacity of the plants at the start of 2022. The hours of redispatch towards TenneT of 2022 to 2026 are those of APG's record and were read in rounds 1 and 2 (entry 2026-12-27-21), but never set against outages of lines. Border flows of 2018 to 2026 were an input
+of round 2; their highest hour was not looked at. The outages of plants and lines after 2021 are otherwise untouched. The program was read again on 2026-12-30 by a second agent, who added the chances of I2 and I3 and the least number of months of L; no year was opened for it.
+
+**Freeze.** `power_records_test.py fit` writes `docs/research/power-grid/frozen-records-2026-12-30.json`, the file is committed, then `test --open-the-seal` runs once. No change of rules, constants or program after it, except a defect that stops the run; such a change is reported.
+
+### 8.4 Result and decision (freeze `f8e72827`, one run)
+
+Years 2022 to November 2026; K summers 2022 and 2023.
+
+| Rule | Result | Met |
+|---|---|---|
+| K1 | forced loss 0.044 on 81 low days, 0.036 on 163 others; bound of the difference 0.039 (limit 0.15) | yes |
+| V1 | mean error 0.075 over 20 seasons (limit 0.15) | yes |
+| V2 | 0.075 against half of 0.224 | yes |
+| L1 | ratio 1.32, reached by 2.5 % of the shifts (386 days with an outage, 41 months compared) | yes |
+| L2 | 0.066 of the hours come on top (limit 0.10) | **no** |
+| I1 | highest net import 5,402 of 8,177 MW, net export 5,227 of 8,226 MW | yes |
+| I2 | offered over frozen 1.19 (import), 1.01 (export); limits 0.8 to 1.2 | yes, import narrowly |
+| I3 | five borders 3,585 (import) and 3,725 MW (export) in 3,814 hours up to 8 June 2022; frozen 3,294 and 3,340 | yes |
+
+- **K.** No loss of power at low flow in the record. The heat rule never reached its own limits (0 days), so it is not confirmed; it stays off with the outage model.
+- **V.** The hourly balance counts power that is not there: on average 22 % of the thermal fleet stood still in 2022 to 2026, 12 % in the winters on average (6 to 24 %) and about a third in the summers. The season explains most of it. The remedy needs values with a licence; the balance stays opt-in and off.
+- **L.** Outages of lines near St. Peter go with a third more redispatch on the same day, in both periods (1.28 and 1.32), but add only 7 % of the hours. **They are not the largest cause.** The statement of rounds 2 and 3 is withdrawn. Nothing is built.
+- **I.** `import_capacity_mw` is 8,194 and `export_capacity_mw` 8,240 (4,900 for Germany and the frozen means of the five others). Evidence for the other borders than Switzerland and Italy ends in June 2022, when the coupling by flows began. In force only with the opt-in balance:
+  net imports 2015 to 2019 rise by 0.1 to 0.2 TWh a year, thermal generation falls by up to 0.1.
+  The balance reaches the new limit in 2017 (8,194 MW), while the highest net import on record from October 2018 to 2026 is 5,402 MW: the sum over borders is an upper value, and the balance imports too much in its highest hours. That was not a rule of this protocol and is an open fault of the opt-in balance.

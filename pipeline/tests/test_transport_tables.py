@@ -80,7 +80,7 @@ def test_settings_name_known_nodes_and_links():
     assert set(cfg["links"]["water_places"]) == water
     common = tomllib.loads((root / "common/transport.toml").read_text())
     values = [v for table in ("routes", "freight", "protection", "closures") for v in common[table].values()]
-    assert all(v["status"] in {"measured", "published", "estimated", "game design"} and v["source"] for v in values)
+    assert all(v["status"] in {"measured", "published", "estimated", "range, untested", "game design"} and v["source"] for v in values)
 
 
 def test_requests_name_no_project():

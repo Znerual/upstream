@@ -1568,6 +1568,14 @@ msgid "Untested range"
 msgstr "Ungeprüfte Spanne"
 
 #: frontend/scripts/class_mark.gd
+msgid "Estimate, fewer than five cases"
+msgstr "Schätzung aus weniger als fünf Fällen"
+
+#: frontend/scripts/class_mark.gd
+msgid "Failed its test"
+msgstr "Prüfung nicht bestanden"
+
+#: frontend/scripts/class_mark.gd
 msgid "A record, shown without a model behind it. It changes nothing in the game."
 msgstr "Eine Aufzeichnung ohne Modell dahinter. Sie ändert nichts im Spiel."
 
@@ -1582,6 +1590,14 @@ msgstr "Das Spiel nimmt einen Wert zwischen {1} und {2} {3|days=Tagen|% a year=%
 #: frontend/scripts/class_mark.gd
 msgid "The comparable cases lie between %s and %s %s; there are %d of them. No test on unseen data has confirmed the range, and it changes nothing in the game."
 msgstr "Die vergleichbaren Fälle liegen zwischen {1} und {2} {3|days=Tagen|% a year=% pro Jahr}; ihre Zahl ist {4}. Keine Prüfung an ungesehenen Daten hat die Spanne bestätigt, und sie ändert nichts im Spiel."
+
+#: frontend/scripts/class_mark.gd
+msgid "An estimate that rests on fewer than five comparable cases. The game works with it, because leaving it out would be less true."
+msgstr "Eine Schätzung, die auf weniger als fünf vergleichbaren Fällen beruht. Das Spiel rechnet damit, denn ohne sie wäre es weiter von der Wirklichkeit entfernt."
+
+#: frontend/scripts/class_mark.gd
+msgid "This rule failed its test on unseen data. The game works with it all the same, because no better rule was found."
+msgstr "Diese Regel hat ihre Prüfung an ungesehenen Daten nicht bestanden. Das Spiel rechnet trotzdem damit, weil keine bessere Regel gefunden wurde."
 
 #: frontend/scripts/class_mark.gd
 msgid "Years of the record: %s."
@@ -3280,8 +3296,8 @@ msgid "The 380 kV line from St. Peter to the Tauern substation is 128 km long an
 msgstr "Die 380-kV-Leitung von St. Peter zum Umspannwerk Tauern ist 128 km lang und hat rund 1.000 Mio. EUR gekostet. Sie ist seit April 2025 voll in Betrieb und hat eine Lücke im 380-kV-Ring geschlossen (APG, BMWET)."
 
 #: frontend/scripts/energy_regions.gd
-msgid "Congestion on the lines inside the country is not simulated: power plants were redispatched on 237 days in 2022 and on 215 days in 2025, at a cost of 94 and 87 million EUR, and in 2025 the largest part was called by German operators (APG)."
-msgstr "Engpässe auf den Leitungen im Inland werden nicht simuliert: An 237 Tagen im Jahr 2022 und an 215 Tagen im Jahr 2025 wurde der Einsatz von Kraftwerken geändert (Redispatch), was 94 und 87 Mio. EUR kostete, und 2025 riefen deutsche Netzbetreiber den größten Teil davon ab (APG)."
+msgid "Congestion on the lines inside the country is not simulated. Measures against congestion cost 29 million EUR in 2016, 149 million EUR in 2019 and 89 million EUR in 2025 (ENTSO-E Transparency Platform). Power plants were redispatched on 215 days in 2025, the largest part of it for German operators (APG)."
+msgstr "Engpässe auf den Leitungen im Inland werden nicht simuliert. Maßnahmen gegen Engpässe kosteten 29 Mio. EUR im Jahr 2016, 149 Mio. EUR im Jahr 2019 und 89 Mio. EUR im Jahr 2025 (ENTSO-E Transparency Platform). An 215 Tagen im Jahr 2025 wurde der Einsatz von Kraftwerken geändert (Redispatch), zum größten Teil für deutsche Netzbetreiber (APG)."
 
 #: frontend/scripts/energy_regions.gd
 msgid "Electricity balance by federal state"
@@ -7712,6 +7728,10 @@ msgid "Freight that would have used the line on these days. Only for main lines:
 msgstr "Fracht, die an diesen Tagen über die Strecke gegangen wäre. Nur für Hauptstrecken: Für kleine Pässe ist das Modell zu unsicher."
 
 #: frontend/scripts/trade_transport.gd
+msgid "debris flow"
+msgstr "Mure"
+
+#: frontend/scripts/trade_transport.gd
 msgid "too uncertain"
 msgstr "zu unsicher"
 
@@ -7746,6 +7766,46 @@ msgstr "{1}, langsamer an {2} {2|Tag|Tagen}"
 #: frontend/scripts/trade_transport.gd
 msgid "More slow lines on the map: %d"
 msgstr "Weitere langsame Strecken auf der Karte: {1}"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Works on motorways: %d"
+msgstr "Arbeiten an Autobahnen: {1}"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Usual maintenance, paid by %s from its tolls. The contracts are simulated and change nothing in the game."
+msgstr "Übliche Erhaltung, bezahlt von der {1} aus der Maut. Die Aufträge sind simuliert und ändern nichts im Spiel."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Largest works"
+msgstr "Größte Arbeiten"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Contract"
+msgstr "Auftrag"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Value of the contract in prices of 2024."
+msgstr "Auftragswert zu Preisen von 2024."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Duration"
+msgstr "Dauer"
+
+#: frontend/scripts/trade_transport.gd
+msgid "Days from the contract to the end of the works."
+msgstr "Tage vom Auftrag bis zum Ende der Arbeiten."
+
+#: frontend/scripts/trade_transport.gd
+msgid "Still to run"
+msgstr "Noch offen"
+
+#: frontend/scripts/trade_transport.gd
+msgid "%.1f million EUR"
+msgstr "{1} Mio. EUR"
+
+#: frontend/scripts/trade_transport.gd
+msgid "%d day%s"
+msgstr "{1} {1|Tag|Tage}"
 
 #: frontend/scripts/trade_transport.gd
 msgid "Closed lines, above all: %s"
@@ -7794,10 +7854,6 @@ msgstr "Bahn {1} – {2}"
 #: frontend/scripts/transport_map.gd
 msgid "Danube %s – %s"
 msgstr "Donau {1} – {2}"
-
-#: frontend/scripts/transport_map.gd
-msgid "debris flow"
-msgstr "Mure"
 
 #: frontend/scripts/transport_map.gd
 msgid "heavy snowfall"
@@ -7928,6 +7984,14 @@ msgid "Days closed for avalanche danger"
 msgstr "Dauer der Sperren wegen Lawinengefahr"
 
 #: frontend/scripts/transport_map.gd
+msgid "Closed by debris flows"
+msgstr "Durch Muren gesperrt"
+
+#: frontend/scripts/transport_map.gd
+msgid "Closed by floods"
+msgstr "Durch Überflutung stillgelegt"
+
+#: frontend/scripts/transport_map.gd
 msgid "All lines open this season"
 msgstr "Alle Strecken in dieser Jahreszeit offen"
 
@@ -7978,10 +8042,6 @@ msgstr "{1} {1|Stunde|Stunden}"
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s left"
 msgstr "noch {1} {1|Tag|Tage}"
-
-#: frontend/scripts/transport_map.gd
-msgid "%d day%s"
-msgstr "{1} {1|Tag|Tage}"
 
 #: frontend/scripts/transport_map.gd
 msgid "%d day%s at %.0f %%"

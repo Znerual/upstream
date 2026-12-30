@@ -7,6 +7,7 @@ extends Node3D
 
 const Language := preload("res://scripts/language.gd")
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Regions := preload("res://scripts/energy_regions.gd")
 const VIEW := "hydropower"

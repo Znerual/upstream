@@ -86,6 +86,8 @@ pub struct Economy2 {
     pub renewal: costs::Renewal,
     /// Rules of the transport links (`transport.toml`); read only with the coupling `transport`.
     pub transport: Option<TransportRules>,
+    /// Renewal works on the main roads (`transport_works.toml` of the region), shown only; `None` without them or with their switch off.
+    pub works: Option<transport::works::WorksRules>,
     /// Rules of the passenger travel (`passengers.toml`); read only with the couplings `transport` and `passengers`.
     pub passengers: Option<PassengerRules>,
     /// The same rules for the tickets without the travel (`holders.enabled`); `None` with the coupling `passengers`.
@@ -334,6 +336,11 @@ pub struct Report {
 }
 
 impl State {
+    /// Seed of the renewal works that the windows show (`transport/works.rs`).
+    pub fn works_seed(&self) -> u64 {
+        self.names_seed.rotate_left(23)
+    }
+
     /// Draws of the cycle from here on from another stream (a trial run must not show the luck of the campaign).
     /// Transport links that are closed now stay closed as long as they do in the campaign; the next ones are drawn anew.
     pub fn reseed(&mut self, seed: u64) {
@@ -510,6 +517,7 @@ impl Economy2 {
                 country,
                 renewal,
                 transport: None,
+                works: None,
                 passengers: None,
                 holders: None,
                 model: None,
@@ -521,6 +529,14 @@ impl Economy2 {
     pub fn with_transport(mut self, common: &str) -> Result<Self, String> {
         if self.rules.couplings.transport.get() && !common.is_empty() {
             self.transport = Some(transport::rules::parse(common)?);
+        }
+        Ok(self)
+    }
+
+    /// Reads the rules of the renewal works on the main roads of a region when the coupling `transport` is on (empty text = none).
+    pub fn with_works(mut self, region: &str) -> Result<Self, String> {
+        if self.transport.is_some() {
+            self.works = transport::works::parse(region)?;
         }
         Ok(self)
     }

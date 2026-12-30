@@ -443,6 +443,7 @@ then 19-22):
     predicted within 13 % a year, but the internal line and the balances of the states failed the test on the same years. Not built; it needs a record by line and the line outages (ENTSO-E token).
     Third round (2026-12-28, section 7): the Energy window shows consumption, sources and balance of the nine states for 2005 to 2025 (record) and the net flow over the six borders by season (passed on unseen years). On; it acts on nothing.
     The states after 2025 failed two tests and are not shown.
+    Fourth round (2026-12-30, section 8): the ENTSO-E record names no internal line, so that question is closed on open data. Import and export capacity of the opt-in balance now follow the offered capacities (8,194 and 8,240 MW).
     Large outages and black-start restoration by state, set off by the simulated weather and the stress of the grid, with their effect on water supply and
     economy, two works against them and pages that explain each event (2026-12-23, `docs/modules/outage.md`): opt-in, off.
 16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
@@ -659,8 +660,8 @@ Class B is a record that is shown without a model. Class C is a range from compa
 acting only inside that range; it is open only where class A failed for lack of data, and never without the label. The rule, decided 2026-12-28 by the
 coordinator on the owner's mandate, stands in [design/feature-classes.md](design/feature-classes.md).
 
-Every feature of class B and C has a row in `regions/common/feature_classes.toml` and a mark in the game ("From the record", "Untested range"; `frontend/scripts/class_mark.gd`). Section 13 of the
-rule lists them, and the untested rules that act on fewer than five cases and wait for a decision.
+Every feature of class B and C has a row in `regions/common/feature_classes.toml` and a mark in the game ("From the record", "Untested range"; `frontend/scripts/class_mark.gd`). Rules that were in the game before
+and rest on fewer than five cases or failed a test keep acting, with marks of their own ("Estimate, fewer than five cases", "Failed its test"); no new feature may enter that way. Sections 13 and 15 of the rule list them.
 
 Before such a feature is built, a design document sets out the options. The owner left the open questions of these documents to the coordinator; each document
 now lists its decisions with the reasons.
@@ -671,4 +672,4 @@ now lists its decisions with the reasons.
 | Electricity by state | [design/power-states.md](design/power-states.md) | no model of the states; the Salzburg line and congestion as quoted text (built); cooling water limits next, as class A |
 | Closures by avalanche danger | [design/avalanche-closures.md](design/avalanche-closures.md) | a risk by valley and winter, class C, not built; the present 95 mm rule is labelled (built) |
 | World food price spikes | [design/food-price-spikes.md](design/food-price-spikes.md) | a labelled scenario card with the recorded frequency, in `game/water-demand-links-2` |
-| Works on motorways | [design/feature-classes.md](design/feature-classes.md), section 14 | shown as class C, acting on nothing; a later branch |
+| Works on motorways | [design/feature-classes.md](design/feature-classes.md), section 14 | shown as class C, acting on nothing (built) |

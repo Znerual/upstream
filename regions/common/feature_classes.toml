@@ -1,18 +1,22 @@
 # Features of class B and C (docs/design/feature-classes.md): what the game shows from a record, and what it draws from a range that no test
-# has confirmed. A feature that passed a test on unseen data (class A) has no entry and no mark. One [[feature]] per feature; the mark
+# has confirmed. A feature that passed a test on unseen data (class A) has no entry and no mark. Two more kinds, E and F, are for rules
+# that were in the game on 2026-12-28 and rest on fewer than five cases or failed a test; no new feature may enter with them (section 15
+# of the same page, and the closed list OLDER_RULES of feature_classes.rs). One [[feature]] per feature; the mark
 # beside a figure (frontend/scripts/class_mark.gd) takes its text from here. sim/upstream-godot/src/feature_classes.rs reads the table
 # and holds its rules as tests: at least five cases for a feature of class C that acts, a mark in every view named here, sources that exist.
 #
 #   id          name of the feature in the scripts
-#   class       "B": a record without a model behind it. "C": a range from comparable cases, not confirmed by a test
+#   class       "B": a record without a model behind it. "C": a range from comparable cases, not confirmed by a test. "E": an older rule
+#               that rests on fewer than five cases. "F": an older rule that failed its test
 #   name        words for the player
 #   what        what the figure is and what it does in the game (whole sentences)
 #   source      where it comes from, for the player
 #   acts        whether the game works with it (true) or only shows it (false)
 #   years       class B: the years of the record
-#   cases       class C: number of independent comparable cases; cases_are: what they are
+#   cases       class C: number of independent comparable cases; cases_are: what they are. E: the number, below five
 #   range, unit class C: smallest and largest value
 #   draw        class C: how a value is chosen
+#   because     E: what the estimate rests on. F: which test failed. C, if there is one: what a test has shown so far. In the tooltip
 #   doc         page with the details
 #   entry       entry of the validation log
 #   views       scripts of the frontend that carry the mark
@@ -38,9 +42,9 @@ id = "grid_history"
 class = "B"
 name = "Lines and congestion inside the country"
 what = "Published figures, quoted one by one. The game has no lines between the federal states and simulates no congestion, so nothing follows from them."
-source = "Austrian Power Grid (APG), annual balances and report on the grid reserve of August 2026; Federal Ministry of Economy, Energy and Tourism (BMWET)"
+source = "ENTSO-E Transparency Platform (transparency.entsoe.eu), costs of congestion management 13.1.C, CC BY 4.0; Austrian Power Grid (APG), annual balances and report on the grid reserve of August 2026; Federal Ministry of Economy, Energy and Tourism (BMWET)"
 acts = false
-years = "2022 to 2025"
+years = "2016 to 2025"
 doc = "docs/modules/power.md"
 entry = "2026-12-27-21-electricity-grid-second-round-border-met-internal-lines-and.md"
 views = ["energy_regions.gd"]
@@ -83,7 +87,7 @@ unit = "days"
 draw = "Each closure lasts as long as one of the recorded ones, drawn by chance."
 doc = "docs/design/avalanche-closures.md"
 entry = "2026-12-25-64-snow-slows-the-lines-and-avalanche-danger-closes-them.md"
-views = ["trade_transport.gd", "transport_map.gd"]
+views = ["trade_transport.gd", "transport_map.gd", "news.gd"]
 
 [[feature]]
 id = "food_spikes"
@@ -100,3 +104,127 @@ draw = "The chance is drawn once for a campaign, the year and the size of a spik
 doc = "docs/design/food-price-spikes.md"
 entry = "2026-12-29-05-range-untested-class-c-price-spikes-of-imported-food-3-9-to.md"
 views = ["food.gd"]
+
+[[feature]]
+id = "debris_closures"
+class = "C"
+name = "Lines closed by debris flows"
+what = "Heavy rain in steep catchments closes roads and railways below the slopes. The number of closures follows the record of the railways. Which line is hit on which day is not known: at none of five dated places had the rule been met."
+source = "Press reports on Austrian railways; road closures of British Columbia (DriveBC) and Norway (National Road Database)"
+acts = true
+cases = 8
+cases_are = "events that closed Austrian railways between 2012 and 2023"
+range = [0.5, 1.5]
+unit = "closed railway lines a year"
+draw = "The rate is drawn once for a campaign. A road stays closed as long as in one of 80 recorded events, a railway as long as in one of five."
+doc = "docs/research/closure-cases.md"
+entry = "2026-12-29-06-range-untested-class-c-railways-closed-by-debris-flows-0-5-t.md"
+views = ["trade_transport.gd", "transport_map.gd", "news.gd"]
+
+[[feature]]
+id = "snow_blocked"
+class = "C"
+name = "Lines blocked by deep snow"
+what = "On days with deep snow, stuck lorries block a road and fallen trees a railway for some hours. The number follows the cases below, which come from press reports and are not complete. Which line is blocked on which day is not known."
+source = "Press reports on Austrian main roads; road closures of British Columbia (DriveBC); trains of Switzerland"
+acts = true
+cases = 11
+cases_are = "events on Austrian main roads between 2012 and 2026"
+range = [0.5, 1.1]
+unit = "events on main roads a year"
+draw = "The rate is drawn once for a campaign, for roads and railways apart. A road is blocked as long as in one of 82 recorded events, a railway for 3 to 16 hours."
+doc = "docs/research/closure-cases.md"
+entry = "2026-12-29-07-range-untested-class-c-main-roads-blocked-by-deep-snow-0-5-t.md"
+views = ["trade_transport.gd", "transport_map.gd"]
+
+[[feature]]
+id = "motorway_works"
+class = "C"
+name = "Works on motorways"
+what = "Simulated contracts for works on motorways in use, not the real ones: their place, number, value and days follow the contracts of ASFINAG from 2019 to 2021. They slow no line, and no budget of yours pays for them."
+source = "Procurement records of ASFINAG, published on data.gv.at"
+acts = false
+cases = 354
+cases_are = "contracts of 2019 to 2021 (range: 10 to 90 % of them)"
+range = [0.9, 12.9]
+unit = "million EUR a contract"
+draw = "The place, the value and the days of each contract are drawn by chance."
+because = "Every tested rule on place, number, value and days held on two unseen parts of the record. The payer was right in 14 of 14 tender families, but 20 families were required."
+doc = "docs/research/transport.md"
+entry = "2026-12-29-08-range-untested-class-c-motorway-works-0-9-to-12-9-million-eu.md"
+views = ["trade_transport.gd"]
+
+# Rules that were in the game on 2026-12-28 (section 15 of the page). E: fewer than five comparable cases.
+[[feature]]
+id = "flood_closures"
+class = "E"
+name = "Lines closed by floods"
+what = "A flood closes a line when it is rarer than the line is built for and puts more than 200 m of it under water. Roads stay closed as long as in one of 51 recorded floods of British Columbia."
+source = "Press reports on Austrian railways; closed sections of the Danube (DORIS, Danube Commission); road closures of British Columbia (DriveBC)"
+acts = true
+cases = 4
+because = "The time that railways stay closed rests on four floods (2005, 2013, 2021 and 2024), that of the Danube on four (2013, 2020 and two in 2024). The floods that roads and railways withstand are a judgement."
+doc = "docs/research/closure-cases.md"
+entry = "2026-12-25-33-transport-links-act-on-the-economy-closures-loss-run-time-sa.md"
+views = ["trade_transport.gd", "transport_map.gd", "news.gd"]
+
+[[feature]]
+id = "firm_links"
+class = "E"
+name = "Links between large firms"
+what = "The game knows which industries supply each other, but not which firm supplies which. It guesses the links between the large firms from their industry, size and place. A failed firm harms its guessed customers."
+source = "Business registers and annual reports for the firms; no open source for their links"
+acts = true
+because = "No open source names the suppliers of Austrian firms, so there is no case to compare with. In six campaigns the links changed the output of a season by at most -0.37 to +0.20 %."
+doc = "docs/research/supply-chains.md"
+entry = "2026-12-26-22-firm-network-on-by-default-campaigns-on-the-rebuilt-austria.md"
+views = ["trade.gd"]
+
+[[feature]]
+id = "works_damage"
+class = "E"
+name = "Damage to waterworks"
+what = "Ice jams, debris flows and avalanches can damage intakes, springs, wells and mains. The days with such a danger come from the simulation. Whether a waterworks is hit, and what the repair costs, is an estimate."
+source = "No register of damaged waterworks is open"
+acts = true
+because = "Reports give only sums for a flood year, such as 10 million EUR for the waterworks in 2002, and no single case with its cause, its cost and the number of waterworks at risk."
+doc = "docs/research/closure-cases.md"
+entry = "2026-11-25-07-river-ice-and-alpine-hazard-triggers-on-the-calibrated-count.md"
+views = ["action_panels.gd", "hud.gd", "work_preview.gd"]
+
+[[feature]]
+id = "event_effects"
+class = "E"
+name = "Effects of world events"
+what = "The dates and facts of the events are recorded, and so is the rise of prices that makes works dearer. How much an event moves approval, output, laws and research is set for the game."
+source = "Named with every event; prices: WIFO, Statistics Austria, World Bank"
+acts = true
+because = "No survey or count from the time of the events gives the size of these effects."
+doc = "docs/modules/events.md"
+entry = "2026-12-29-09-world-events-recorded-price-rises-replace-the-invented-rise.md"
+views = ["action_panels.gd", "news.gd"]
+
+# F: failed a test, and no better rule was found.
+[[feature]]
+id = "flood_damage"
+class = "F"
+name = "Damage by floods"
+what = "The damage grows with the rarity of the flood and with the people and buildings in the catchment. The amount for a single flood can be far too high or too low."
+source = "Recorded damage of Austrian floods since 1965 (HANZE, EU Solidarity Fund, Federal Ministry of Agriculture)"
+acts = true
+because = "Test of 28 December 2026: of ten floods that the rule had not seen, two came within a factor of 2 of the recorded damage. A second rule failed as well."
+doc = "docs/modules/flood-maps.md"
+entry = "2026-12-28-07-flood-damage-second-round-why-the-maps-missed-2013-and-a-mod.md"
+views = ["action_panels.gd", "hud.gd", "work_preview.gd"]
+
+[[feature]]
+id = "economy_path"
+class = "F"
+name = "Path of the economy"
+what = "After the record the game plays one possible path of output, prices and jobs. The path is no forecast; the fan shows how far apart such paths lie."
+source = "National accounts of Statistics Austria and Eurostat"
+acts = true
+because = "Test of 23 December 2026: on past years the model forecast no better than a simple continuation of the past values."
+doc = "docs/modules/economy.md"
+entry = "2026-12-23-08-economic-model-in-rust-backtest-shadow-run-on-the-record-fan.md"
+views = ["economy.gd"]

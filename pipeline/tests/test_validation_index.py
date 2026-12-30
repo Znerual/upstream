@@ -25,7 +25,7 @@ def test_the_types_stand_apart_in_the_index(log):
     v.new("spikes, 4 to 14 % a year from 5 cases", "C")
     v.new("Electricity of the states", "B")
     text = v.LOG.read_text()
-    places = [text.index(s) for s in ("## Features of class B and C", "## Ranges, untested", "(class C): spikes", "## Records, shown", "(class B): Elec", "## Results against", "[Discharge against")]
+    places = [text.index(s) for s in ("## Features with a mark", "## Ranges, untested", "(class C): spikes", "## Records, shown", "(class B): Elec", "## Results against", "[Discharge against")]
     assert places == sorted(places)
     assert v.LOG.read_text() == v.index_text()
 
@@ -52,3 +52,5 @@ def test_every_feature_of_the_table_is_listed_with_its_entry():
     for f in v.tomllib.loads(v.FEATURES.read_text())["feature"]:
         assert f["name"] in lines
         assert (v.DIR / f["entry"]).is_file()
+    assert "- Estimate, fewer than five cases: [Lines closed by floods]" in lines
+    assert "- Failed its test: [Damage by floods]" in lines

@@ -15,6 +15,16 @@ use super::Campaign;
 use super::news::{FrontPage, NewsStory, item_date};
 use crate::calendar::Season;
 
+/// The entry of `feature_classes.toml` behind the closure that the story `id` tells of; "" for other stories and causes.
+pub(super) fn closure_rule(id: &str) -> &'static str {
+    match Closure::parse(id).map(|c| c.cause) {
+        Some(Cause::Flood) => "flood_closures",
+        Some(Cause::DebrisFlow) => "debris_closures",
+        Some(Cause::AvalancheDanger) => "snow_closures",
+        _ => "",
+    }
+}
+
 /// Least cost of the closed links of a season that the newspaper reports, as a share of the output of the country in the season: EUR 5 M of
 /// the 105,000 M of a season of 2028 in Austria. How many stories this gives: `docs/modules/events.md`.
 const LEAST_SHARE: f64 = 5.0 / 105_000.0;

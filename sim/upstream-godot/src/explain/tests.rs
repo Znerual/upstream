@@ -730,7 +730,7 @@ fn closed_lines_have_a_page_with_their_cost_and_days() {
     assert_eq!(page.links[0].value, "Days: 12, speed 94 %, capacity 90 %");
     let evidence: Vec<&str> = page.evidence.iter().map(|e| e.1.as_str()).collect();
     let trains = "measured on freight trains in Finland";
-    assert_eq!(evidence, ["estimated", trains, "estimated"]);
+    assert_eq!(evidence, ["untested range", trains, "estimated"]);
     assert!(page.evidence[2].0.contains("15 cm"));
     // Without the links in the game there is no page.
     assert!(cause(&ctx, "transport").is_none());

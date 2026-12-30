@@ -94,6 +94,8 @@ func _made(real: Dictionary, kind: String) -> Dictionary:
 			l["closed"] = left > 0.0
 			l["closures"] = [{"cause": causes[i % causes.size()], "days": 20.0 + left, "days_now": 20.0 - i, "days_left": left,
 				"kt": -1.0 if i == 1 else 340.0, "meur": 1.0 + i}]
+	out["works"] = [] if kind == "open" else range(8).map(func(i): return {"link": i, "value_meur": 20.0 - i, "days": 300.0, "days_left": 40.0 * (i % 2), "new": i == 1})
+	out["works_payer"] = "ASFINAG"
 	out["active"] = kind != "record"
 	out.merge({"extra_meur": 3.4, "transit_meur": 0.6, "detour_kt": 812.0, "stopped_kt": 55.0, "lost_meur": 4.1, "delay_meur": 0.0 if kind == "open" else 1.2,
 		"snow_lines": 0 if kind in ["open", "slow"] else 2, "snowfalls": 0 if kind in ["open", "slow"] else 1}, true)
@@ -142,6 +144,8 @@ func _trade(economy, layer, kind: String) -> void:
 	var rows: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("closed_line"))
 	var slow: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("slow_line"))
 	_check(slow.size() == (0 if kind == "open" else Economy.Trade.TradeTransport.SLOW_ROWS), "trade, transport %s: %d slow lines" % [kind, slow.size()])
+	var works: Array = body.find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("work_line"))
+	_check(works.size() == (0 if kind == "open" else Economy.Trade.TradeTransport.WORK_ROWS), "trade, transport %s: %d works" % [kind, works.size()])
 	_check(_has(words, "No line was closed for a day or longer.") == (kind == "slow"), "trade, transport %s: only slow lines" % kind)
 	_check(rows.size() == (0 if kind in ["open", "slow"] else Economy.Trade.TradeTransport.ROWS), "trade, transport %s: %d closed lines" % [kind, rows.size()])
 	_check(_has(words, TransportMap.NOTE), "trade, transport %s: the note on what is not known" % kind)

@@ -9,6 +9,7 @@ extends Node
 
 const Language := preload("res://scripts/language.gd")
 const Style := preload("res://scripts/style.gd")
+const ClassMark := preload("res://scripts/class_mark.gd")
 const Parts := preload("res://scripts/panel_parts.gd")
 const Chart := preload("res://scripts/chart.gd")
 const Market := preload("res://scripts/market.gd")
@@ -458,6 +459,8 @@ func _fill_overview(body: VBoxContainer) -> void:
 	var s: Dictionary = _read("season")
 	Style.text(body, headline(s), "headline", true)
 	Style.text(body, basis(s), "small", true)
+	if s["active"]:
+		ClassMark.add(body, "economy_path")
 	if not structure():
 		Style.text(body, "Jobs, losses, states, industries, trade and firms follow in %d, the year of the tables behind them." % s["structure_from"], "small", true)
 	var figures := _line(body, Style.SPACE_5)
@@ -590,6 +593,8 @@ func _gap_chart(body: VBoxContainer, s: Dictionary) -> void:
 	c.add_band(middle, share.call("p05"), share.call("p95"), Style.SERIES_COMPARE, "9 of 10 possible paths")
 	c.add_band(middle, share.call("p25"), share.call("p75"), Style.SERIES_MODEL, "Half of the paths")
 	Style.text(body, "The bands show 200 possible paths of the economy from today on. They are a spread, not a forecast: nobody knows which path comes. Your own decisions, floods and shortages are not in them.", "small", true)
+	if not s["active"]:
+		ClassMark.add(body, "economy_path")
 
 
 ## A part that folds away; null while it is folded.

@@ -175,5 +175,8 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | ticket of a state | Klimaticket des Bundeslandes | the national one beside it: Karte für ganz Österreich |
 | from the record (mark of class B) | Aus den Aufzeichnungen | a record without a model behind it |
 | untested range (mark of class C) | Ungeprüfte Spanne | a value from comparable cases that no test has confirmed |
+| estimate, fewer than five cases (mark) | Schätzung aus weniger als fünf Fällen | an older rule without a range |
+| failed its test (mark) | Prüfung nicht bestanden | an older rule that acts all the same |
+| works on motorways | Arbeiten an Autobahnen | a contract: Auftrag; maintenance: Erhaltung |
 | tickets of the record | Klimatickets im Rückblick | the recorded tickets without a simulated effect |
 | old yearly pass | alte Jahreskarte | |

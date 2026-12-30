@@ -1,0 +1,15 @@
+# Renewal works on the motorways in use (sim/upstream-game/src/economy2/transport/works.rs; docs/research/transport.md, sections 26 to 28): class C of
+# docs/design/feature-classes.md, shown and without any effect. The law was frozen in commit 97e10d70 on contracts of 2019 to 2021. Number, place,
+# size, money and days held on two unseen parts of the record of 2022 to 2026; the rule on the payer had 14 families of 20 required, all 14 right.
+# Railways and state roads have no works here: their tests failed or could not be made.
+# status: as in regions/common/economy2.toml.
+
+# The switch of the feature. Off: no works are shown. Nothing is saved in either case.
+enabled = true
+# First year with works: the record of the contracts begins with it. Nothing is known about earlier years.
+from_year = 2019
+payer = { value = "ASFINAG", status = "published", source = "The company builds and keeps the motorways and expressways and pays for the works from tolls alone (parliamentary answer 3264/AB, 25th legislative period). 14 of 14 unseen tender families." }
+per_year = { value = 122.5, status = "range, untested", source = "Contracts of ASFINAG a year from 0.75 million EUR (prices of 2024), concluded 2020 and 2021: core data of procurement (CC BY 4.0, data.gv.at). They lie on the main roads in proportion to the km." }
+size = { value = { log_mean = 12.435, log_spread = 2.119, least = 0.75, most = 150.0 }, status = "range, untested", source = "Lognormal distribution of the value in EUR, cut at the least and the largest value in million EUR, fitted to 354 contracts of 2019 to 2021: median 2.2, 10 to 90 % 0.9 to 12.9. Large contracts are too small: the 90 % point is 0.60 of that of the unseen record." }
+days = { value = { median = 259.0, spread = 0.88, grows = 0.31 }, status = "range, untested", source = "Conclusion to end of the contract, 2019 to 2021: median 276 days, which is 259 at the median value, because the value is skewed. Only the median was tested; the spread and the exponent of the size are fits on the same contracts." }
+begin = { value = [0.15, 0.35, 0.32, 0.18], status = "measured", source = "Season of the contracts of 2019 to 2021 (winter, spring, summer, autumn). Not tested." }

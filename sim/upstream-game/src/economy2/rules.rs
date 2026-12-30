@@ -21,6 +21,9 @@ pub enum Status {
     #[serde(rename = "estimated")]
     Estimated,
     /// Chosen; no evidence.
+    /// A range of class C (`docs/design/feature-classes.md`).
+    #[serde(rename = "range, untested")]
+    Range,
     #[serde(rename = "game design")]
     GameDesign,
 }
