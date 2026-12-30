@@ -46,20 +46,20 @@ played = 78.3
 [[reference]]
 package = "austria"
 end_year = 2000
-passive = 48.9
-played = 52.1
+passive = 51.1
+played = 54.2
 
 [[reference]]
 package = "austria"
 end_year = 2050
-passive = 51.3
-played = 56.5
+passive = 53.2
+played = 58.4
 
 [[reference]]
 package = "austria"
 end_year = 2100
-passive = 50.3
-played = 57.8
+passive = 52.1
+played = 59.5
 
 [[scenario]]
 id = "recovery"

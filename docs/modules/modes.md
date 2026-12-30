@@ -49,9 +49,9 @@ against the default and cannot play the scenarios (`actions/run.rs`, `package_id
 | Ybbs at Opponitz | 2000 | 66.3 | 74.6 |
 | | 2050 | 69.4 | 78.5 |
 | | 2100 | 68.8 | 78.3 |
-| Austria | 2000 | 48.9 | 52.1 |
-| | 2050 | 51.3 | 56.5 |
-| | 2100 | 50.3 | 57.8 |
+| Austria | 2000 | 51.1 | 54.2 |
+| | 2050 | 53.2 | 58.4 |
+| | 2100 | 52.1 | 59.5 |
 
 Measured on 2026-12-28 after the third round of the irrigation (validation entry 2026-12-28-15), with the default settings of a new run, so with the economic model and
 the firm network on in Austria; means of seeds 1 to 3, elections held, script of "The reference script". To 2100 the seeds agree within 0.4 points on the
