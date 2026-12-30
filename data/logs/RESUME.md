@@ -15,3 +15,7 @@ Next, in this order (VK_LOADER_DRIVERS_DISABLE='*nvidia*'; at most 2 processes, 
 3. Play time: the loop of data/logs/irrigation4/time.sh without its last line (the campaign on 5 km is done); criterion 23. Never edit its log while it runs.
 4. gdp.py main-refs refs5; section 16: criteria 23 and 42 (@23@, @23p@, @42@, @42p@), effects, play on the 5 km map against refs/austria-2100-passive-1.
 5. Validation entry (pipeline/validation_index.py --new; next free number after 2026-12-28-17), docs/modules/modes.md (references, scenarios), steps for main, merge main, scripts/check_pipeline.sh, scripts/gate.sh merge --changed-results.
+Open (VK_LOADER_DRIVERS_DISABLE='*nvidia*'; at most 2 processes, 3 threads and 6 GB each; load below 24):
+3. Play time: the loop of data/logs/irrigation4/time.sh without its last line (the campaign on 5 km is done, run5km); criterion 23. Never edit its log while it runs.
+4. gdp.py main-refs refs5; section 16: criteria 23 and 42 (@23@, @23p@, @42@, @42p@), effects, play on the 5 km map against refs/austria-2100-passive-1.
+5. Validation entry (pipeline/validation_index.py --new; next free number after 2026-12-28-17), docs/modules/modes.md (references, scenarios), steps for main, merge main, scripts/check_pipeline.sh, scripts/gate.sh merge --changed-results.
