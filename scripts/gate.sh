@@ -25,7 +25,10 @@
 # kept and what was played. scripts/campaign_cache.sh uses the same store for campaigns outside the gate.
 # Options of merge and identity:
 #   --changed-results   for a branch that is meant to change results: a difference from main is reported and does not fail, but a
-#                       campaign that reaches the simulated economy and equals main does
+#                       campaign that reaches the simulated economy and equals main does. When the loader of main's program rejects
+#                       the package (`save_check` exits with 3, e.g. a parameter that main does not know), a note says so and the
+#                       campaign is not compared with main; that of the branch is played and checked all the same. Every other
+#                       failure of main's run fails, as does this one without --changed-results
 #   --economy off       also Austria from 2023 with the economic model refused: equal to main with it refused
 #   --with SWITCHES     also Austria from 2023 with switches set, e.g. austria/market:enabled=true,austria/news:enabled=true
 #                       (scripts/region_switches.py): the resumed run equals the uninterrupted one, and it differs from the
@@ -186,15 +189,25 @@ compare() {
 }
 # as_main NAME PACKAGE BEFORE AFTER RUN [VARIABLE=VALUE...]: a campaign of main and the same of the branch; `warm` ends after main.
 as_main() {
-    local name="$1" package="$root/data/export/$2" played=("${@:3:3}") variables=("${settings[@]}" "${@:6}") mine="$logs/identity-$1" theirs="" status=0 k content
+    local name="$1" package="$root/data/export/$2" played=("${@:3:3}") variables=("${settings[@]}" "${@:6}") mine="$logs/identity-$1" theirs="" unread="" status=0 k content
     [[ -f "$package/manifest.json" ]] || { echo "FAIL $name: no package at $package"; return 1; }
     content="$(folder_key "$package")" || { echo "FAIL $name: package not readable"; return 1; }
-    [[ $tier == warm ]] || theirs="$logs/identity-main"
-    (compare main "$name" "$package" "$content" "$logs/regions-main" "$main_tables" "$theirs") || { echo "FAIL $name: main"; return 1; }
+    # No exit code of an earlier campaign is left there when main's program cannot be built.
+    [[ $tier == warm ]] || { theirs="$logs/identity-main"; rm -rf "$theirs"; }
+    if ! (compare main "$name" "$package" "$content" "$logs/regions-main" "$main_tables" "$theirs"); then
+        # 3: the loader of save_check rejects the package.
+        if [[ $changed_results == 1 && "$(cat "$theirs/exit-code" 2> /dev/null)" == 3 ]]; then
+            unread=1
+            echo "note $name: main ${base:0:7} cannot read this package ($(head -n 1 "$theirs/stderr")); no comparison with main"
+        else
+            echo "FAIL $name: main"; return 1
+        fi
+    fi
     [[ $tier != warm ]] || return 0
     (compare branch "$name" "$package" "$content" "$root/regions" "$branch_tables" "$mine") || { echo "FAIL $name: the resumed run differs"; status=1; }
     [[ ! -f "$mine/stdout" ]] || cat "$mine/stdout"
     resumes "$name" "$mine" || status=1
+    [[ -z "$unread" ]] || { rm -rf "$theirs"; return $status; }
     for k in uninterrupted resumed; do
         if cmp "$theirs/$k.msgpack" "$mine/$k.msgpack"; then
             echo "ok   $name $k = main ${base:0:7}"

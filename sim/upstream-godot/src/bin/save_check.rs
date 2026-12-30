@@ -15,6 +15,9 @@
 //! model the comparison has met (`scripts/gate.sh` reads it). The computing path is the machine's setting
 //! (`UPSTREAM_COMPUTE=cpu|gpu`). With `UPSTREAM_SAVE_DUMP=<folder>` both write their last state
 //! (MessagePack) there.
+//!
+//! Exit codes: 0 all lines agree, 2 they differ, 3 `compare` could not start because the package loader rejects the package
+//! (`scripts/gate.sh --changed-results` reads it), 1 any other failure.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -27,6 +30,7 @@ use upstream_godot::{
     calendar::Season,
     game::Game,
     load_progress::Progress,
+    package::Package,
     power_parks::ParkKind,
     save,
 };
@@ -35,6 +39,8 @@ use upstream_sim::snapshot::{Snapshot, debug_hash};
 
 const REGION: &str = "austria";
 const SEED: u64 = 1;
+/// Exit code of a `compare` whose package the loader rejects.
+const PACKAGE_REJECTED: u8 = 3;
 /// The run without an argument.
 const STANDARD: &str = "campaign:2100";
 
@@ -488,7 +494,13 @@ fn main() -> ExitCode {
         Ok(false) => ExitCode::from(2),
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::FAILURE
+            // Asked only after a failure: whether the package alone is rejected, or something later.
+            let compares = args.len() >= 4 && args[0] == "compare";
+            if compares && Package::load(Path::new(&args[1])).is_err() {
+                ExitCode::from(PACKAGE_REJECTED)
+            } else {
+                ExitCode::FAILURE
+            }
         }
     }
 }
