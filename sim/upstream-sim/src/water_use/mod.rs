@@ -24,6 +24,7 @@ pub mod irrigation;
 pub mod level_rule;
 pub mod river_call;
 pub mod shared_cell;
+pub mod small_supply;
 pub mod totals;
 pub mod works;
 

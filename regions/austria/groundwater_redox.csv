@@ -1,0 +1,5 @@
+# Reduced share of the groundwater bodies with oxygen measurements (docs/research/irrigation-record.md, sections 9.3 and 13.5).
+# reduced_share: wells with less than 1 mg/l oxygen over all wells. Seewinkel: 11 of 24 wells, 2000 to 2020 (DWS Hydro-Oekologie and
+# TU Wien 2021, "Dotation des Grundwassers", annex 5.2.8, table 13). status: verified. No other body has a published share.
+body,name,reduced_share
+GK100134,Seewinkel,0.46

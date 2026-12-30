@@ -34,6 +34,9 @@ irrigable_ha = 155084
 # quota cuts it. The season limits below allow 153 mm on the mean of all crops, more than a farm may draw. status: derived.
 permit_mm_year = 133
 
+# The irrigated fields lie bare between two crops and take what the winter leaves empty into the next season (FAO-56, chapter 11).
+winter_carry_over = true
+
 # Place of the irrigated land inside a district (pipeline/irrigation_districts.py): the share of a field is weighted by the
 # irrigation water of its groundwater body over the body's irrigable crops (irrigation_bodies.csv), plus this floor for water
 # from rivers and ponds. status: derived (10 % of the 54.5 Mm3 of 2022 came from surface water, Statistik Austria; over
@@ -46,6 +49,12 @@ floor_mm = 2.0
 # capacity (FAO-56 ch. 8); no irrigation in the late season.
 trigger_fraction_of_raw = 1.0
 stop_in_late_stage = true
+# The farms do not start at one state of the soil: they decide by the look of the plants, the forecast and the cost of a pass (Vuolo et
+# al. 2015). Their starts are spread evenly from the start of the crop (start_at_usable_capacity) down to this share of the usable
+# water; the farms below 0 (17 % of the field crops) never irrigate the land they have equipment for. Fitted to the mean irrigated area of
+# 2013 and 2016 (45,160 ha, Statistik Austria); 2010, 2020 to 2022, the volumes and the depths are held back
+# (docs/research/irrigation-record.md, sections 14 and 16). Crops of contracts (fixed_start below) are watered on time. status: derived.
+start_lowest_usable_capacity = -0.06
 # Net irrigation per season and field, mm. Farmers irrigate far less than the agronomic
 # requirement (without the limit the Marchfeld model needs about 300 mm net, 3 times the reported
 # use): [NOE2019] gives 100-120 mm per irrigated field and year (200 mm in dry years for field
@@ -72,16 +81,19 @@ pass_mm = 27.5
 # optimal set 132, the record 100 to 120 [NOE2019]; so the reduced one is used. Vegetables and potatoes at its upper end,
 # field crops at its lower end. status: derived (which crop takes which end: estimated).
 [crop_rule.field_vegetables]
+fixed_start = true
 start_at_usable_capacity = 0.45
 season_limit_mm = 150.0
 pass_mm = 16.0
 # Vegetables for processing are mostly peas, spinach and beans with one short season: 50 mm at the well in the cooperative
 # Zwerndorf and Stripfing, 20 in the Eferdinger Becken (BMLFUW study of 2011, tables 4-8 and 4-7). status: derived.
 [crop_rule.green_peas]
+fixed_start = true
 start_at_usable_capacity = 0.45
 season_limit_mm = 37.5
 pass_mm = 27.5
 [crop_rule.potato]
+fixed_start = true
 start_at_usable_capacity = 0.45
 season_limit_mm = 150.0
 pass_mm = 25.0

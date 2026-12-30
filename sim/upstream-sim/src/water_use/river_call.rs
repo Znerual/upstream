@@ -295,7 +295,7 @@ pub fn allocate_on_river(
             let node = &nodes[c.node];
             c.shortage_m3d > EPS
                 && (node.links.iter().enumerate())
-                    .any(|(li, l)| l.source == k && node.may_use(li, c.sector))
+                    .any(|(li, l)| l.source == k && node.may_use(li, c.sector, true))
         });
         if short && let Some(reach) = state.reach_of[k] {
             calls.push(RiverCall {

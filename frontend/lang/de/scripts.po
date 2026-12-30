@@ -3616,8 +3616,8 @@ msgid "Water per t"
 msgstr "Wasser pro t"
 
 #: frontend/scripts/food.gd
-msgid "(%.2f km3 of it irrigation: %.0f million m3 on %.0f ha)"
-msgstr "(davon {1} km³ Bewässerung: {2} Mio. m³ auf {3} ha)"
+msgid "(%.2f km3 of it irrigation: %.0f million m3 on %.0f ha with equipment)"
+msgstr "(davon {1} km³ Bewässerung: {2} Mio. m³ auf {3} ha mit Bewässerungsanlagen)"
 
 #: frontend/scripts/food.gd
 msgid "The country's fields used %.1f km3 of water%s; the imports carried %.1f km3 from abroad, the exports %.1f km3 out. %.0f %% of the water in the country's food lies abroad; the temperate crops cover %.0f %% of their consumption."

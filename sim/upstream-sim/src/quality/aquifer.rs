@@ -199,6 +199,33 @@ impl AquiferQuality {
         self.tds_g = t.mass;
         day
     }
+
+    /// [`Self::step`] of a cell with a reduced part `r` ([`super::coupling::ReducedPart`]): each part gets its share
+    /// of the water and of the nitrate.
+    pub fn step_parts(
+        &mut self,
+        w: &AquiferWater,
+        nitrate_in_g: f64,
+        tds_in_g: f64,
+        k_denit: f64,
+        r: &mut super::coupling::ReducedPart,
+    ) -> AquiferDay {
+        let before = self.nitrate_n_g;
+        let part = |mass: f64, share: f64, k: f64| {
+            let (v, q) = (share * w.volume, share * w.outflow);
+            mixed_box_step(mass, share * nitrate_in_g, v, q, k, 1.0)
+        };
+        let oxic = part((before - r.nitrate_n_g).max(0.0), 1.0 - r.share, k_denit);
+        let reduced = part(r.nitrate_n_g, r.share, k_denit + r.k_per_day);
+        let mut day = self.step(w, 0.0, tds_in_g, 0.0);
+        r.nitrate_n_g = reduced.mass;
+        self.nitrate_n_g = oxic.mass + reduced.mass;
+        day.nitrate_in = nitrate_in_g;
+        day.nitrate_out = oxic.out + reduced.out;
+        day.nitrate_denitrified = oxic.decay + reduced.decay;
+        day.nitrate_storage_change = self.nitrate_n_g - before;
+        day
+    }
 }
 
 /// Static geogenic hazard of a cell, from the input maps.

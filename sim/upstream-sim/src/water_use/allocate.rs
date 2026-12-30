@@ -174,6 +174,9 @@ pub struct Link {
     pub max_m3d: f64,
 }
 
+/// Bit of the households that are not on the public supply in [`Node::link_sectors`].
+pub const OWN_SUPPLY: u8 = 1 << 5;
+
 /// A demand node (a unit catchment, a city, an irrigation district).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Node {
@@ -181,7 +184,8 @@ pub struct Node {
     /// Supply links in order of preference (cheapest first).
     pub links: Vec<Link>,
     /// Sectors that may use each link, as bits `1 << Sector as u8`; a link without an entry is open to
-    /// every sector (the wells of the farms serve the fields only, the town's wells never do).
+    /// every sector (the wells of the farms serve the fields only, the town's wells never do). Households with
+    /// a supply of their own have the bit [`OWN_SUPPLY`] instead of that of their sector.
     #[serde(default)]
     pub link_sectors: Vec<u8>,
     /// Drinking-water treatment capacity (plant inflow), m3/day; applies to public claims.
@@ -224,11 +228,15 @@ impl Node {
         }
     }
 
-    /// Whether the claims of `sector` may draw through link `link` ([`Node::link_sectors`]).
-    pub fn may_use(&self, link: usize, sector: Sector) -> bool {
-        self.link_sectors
-            .get(link)
-            .is_none_or(|s| s & (1 << sector as u8) != 0)
+    /// Whether the claims of `sector`, on the public supply or not, may draw through link `link`
+    /// ([`Node::link_sectors`]).
+    pub fn may_use(&self, link: usize, sector: Sector, public: bool) -> bool {
+        let bit = if sector == Sector::Household && !public {
+            OWN_SUPPLY
+        } else {
+            1 << sector as u8
+        };
+        self.link_sectors.get(link).is_none_or(|s| s & bit != 0)
     }
 }
 
@@ -1012,7 +1020,7 @@ fn fill_group(
                 if let Some(n) = net.as_ref() {
                     n.refresh_source(s, src_left);
                 }
-                node.may_use(li, c.sector)
+                node.may_use(li, c.sector, c.public)
                     && link_left[link_at[c.node] + li] > EPS
                     && src_left[s] > EPS
             }) else {
@@ -1110,7 +1118,7 @@ fn explain_claim(
         return r; // the whole shortfall is the permit cut
     }
     let node = &nodes[c.node];
-    if !(0..node.links.len()).any(|li| node.may_use(li, c.sector)) {
+    if !(0..node.links.len()).any(|li| node.may_use(li, c.sector, c.public)) {
         r.push(ShortageReason::NoSupply);
         return r;
     }
@@ -1118,7 +1126,7 @@ fn explain_claim(
         r.push(ShortageReason::TreatmentCapacity);
     }
     for (li, l) in node.links.iter().enumerate() {
-        if !node.may_use(li, c.sector) {
+        if !node.may_use(li, c.sector, c.public) {
             continue;
         }
         let s = l.source;

@@ -165,9 +165,17 @@ pub enum Why {
     Treatment,
     /// No electricity in the state.
     Power,
+    /// House wells and springs of hamlets give too little; the works of the town do not serve them.
+    OwnSupply,
 }
 
-fn cause_of(r: &ShortageReason, kinds: &[SourceKind]) -> (Why, Option<Place>) {
+/// `own`: the sources of the small supplies.
+fn cause_of(r: &ShortageReason, kinds: &[SourceKind], own: &[usize]) -> (Why, Option<Place>) {
+    if let ShortageReason::SourceDry { source } | ShortageReason::SourceShared { source } = r
+        && own.contains(source)
+    {
+        return (Why::OwnSupply, None);
+    }
     let at = |s: &usize| kinds.get(*s).map(|k| Place::of(*k));
     match r {
         ShortageReason::PermitCap { .. } => (Why::Permit, None),
@@ -269,7 +277,8 @@ impl DrawSums {
 }
 
 impl UseRecord {
-    pub fn from_allocations(allocations: &[Allocation], units: usize) -> Self {
+    /// `own`: the sources of the small supplies ([`crate::water::WaterModel::own_sources`]).
+    pub fn from_allocations(allocations: &[Allocation], units: usize, own: &[usize]) -> Self {
         /// Asked for and delivered, m3, and the missing water by reason and place.
         type Sums = (f64, f64, BTreeMap<(Why, Option<Place>), f64>);
         // By unit and sector.
@@ -290,7 +299,7 @@ impl UseRecord {
                 e.1 += c.delivered_m3d;
                 let part = c.shortage_m3d / c.reasons.len().max(1) as f64;
                 for r in c.reasons.iter().filter(|_| c.shortage_m3d > 0.0) {
-                    *e.2.entry(cause_of(r, &a.source_kind)).or_default() += part;
+                    *e.2.entry(cause_of(r, &a.source_kind, own)).or_default() += part;
                 }
                 let mut withdrawn = 0.0;
                 for (n, (source, m3)) in c.withdrawals.iter().enumerate() {
@@ -397,9 +406,10 @@ impl SeasonWater {
         (year, season): (i32, Season),
         record: SeasonRecord,
         allocations: &[Allocation],
+        own: &[usize],
     ) -> Self {
         let units = record.ledger.units();
-        let mut uses = UseRecord::from_allocations(allocations, units);
+        let mut uses = UseRecord::from_allocations(allocations, units, own);
         uses.claims.retain(|c| c.requested_m3 > 0.0);
         Self {
             year,
