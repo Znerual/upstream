@@ -24,3 +24,4 @@ Checkpoint 2026-12-30 13:16:31 before a reboot: refs5.sh running, packages done 
 Restart exactly, from the worktree root (finished runs come from the campaign store, packages are rebuilt first):
     cd /home/ruzickal/Code/Privat/upstream-tests && setsid nohup bash data/logs/irrigation4/refs5.sh </dev/null >/dev/null 2>&1 &
 Done when refs5.log and scen5.log each end with "exit 0". Then steps 3 to 5 above (merge of main cdb239d1 with the demand re-export). All source is committed.
+Restarted refs5.sh 2026-12-30 13:24:34 (process group 34233) by the replacing agent; waiting for scen5.log.
