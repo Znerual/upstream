@@ -1,5 +1,7 @@
 # Water of industry and power stations in Austria: the record, and the test of a link to output (2026-12-28)
 
+The second round, with other data, is in `water-demand-round-2.md`: the cooling water of power stations and the response of the electricity demand to heat passed, the water of industry failed again.
+
 Written before any change of code or tables and before any prediction of the model below was computed. Section 5 names what had been seen when the limits were set.
 Sources marked *read* were read in the text itself. Figures are cited; no text of these sources goes into the game.
 

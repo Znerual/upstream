@@ -129,10 +129,10 @@ Results marked "branch" were reported on branches that are not in main at 1b7c31
 | Holders of tickets after a change of the price | A | `klimaticket.md`, section 20; entry 2026-12-28-18 |
 | Days with damages of avalanches, danger level | A | `avalanche.md`, sections 34 to 39; entry 2026-12-28-19 |
 | Electricity of the states 2005 to 2025; recorded tickets | B | shown, act on nothing |
-| Food price spikes after 2024 | C, mark pending | `food-price-spikes.md`; the branch `game/water-demand-links-2` brings card and mark |
+| Food price spikes after 2024 | C | `food-price-spikes.md`, `docs/modules/food-trade.md` |
 | Closures of lines by the 95 mm snow rule | C, labelled | fitted to the frequency of one line, found none of three closures in the winter 2011/12; `avalanche-closures.md` |
 | Own water of industry and power stations | B, but it acts | the recorded volumes are an input of the water balance; section 13 |
-| Growth of air conditioning | table only | no usable record (`docs/research/food-spikes-heat-pumps.md`, section 3); a candidate for C |
+| Response of electricity to heat, growing with the climate (air conditioning) | A | three criteria met on unseen data (`docs/research/water-demand-round-2.md`) |
 
 ## 11. Decisions
 
@@ -174,7 +174,7 @@ Sizes are estimates. Their basis is that rounds of similar extent in this reposi
 | Tickets of the record | B | no | Economy window, tab "Travel this season" |
 | Own water of industry and power stations | B | **yes** | Supply window |
 | Days closed for avalanche danger, 0.6 to 5 days from 8 closures | C | yes | Economy window, tab "Trade"; map layer "Transport" |
-| World food price spikes, 3.9 to 14.0 % a year from 5 episodes | C | yes | pending, `game/water-demand-links-2` |
+| World food price spikes, 3.9 to 14.0 % a year from 5 episodes | C | yes | Food window |
 
 **A record that acts.** By section 1 a record does not act. The own water of the works does: the recorded volumes leave rivers and wells. The mark says so in its tooltip.
 The volumes are an input like the weather of the record, and only their place passed a test (entry 2026-12-28-09).

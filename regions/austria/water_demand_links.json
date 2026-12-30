@@ -1,0 +1,19 @@
+{
+  "manufacturing": {
+    "elasticity": 0.33,
+    "standard_error": 0.077,
+    "trend": -0.025
+  },
+  "cooling": {
+    "elasticity": 0.36,
+    "standard_error": 0.173,
+    "trend": 0.0
+  },
+  "cooling_electricity": {
+    "base": 0.0165,
+    "per_degree_day": 7.4e-05,
+    "constant": 0.0263,
+    "austria_cities": 0.00587,
+    "austria_cities_error": 0.00169
+  }
+}

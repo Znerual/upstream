@@ -22,10 +22,15 @@ From `regions/common/feature_classes.toml`.
 - Class B: [Own water of industry and power stations](validation/2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md), acts on the game
 - Class B: [Tickets of the record](validation/2026-12-28-05-tickets-and-railway-travel-seventh-round-two-laws-and-a-slow.md), shown only
 - Class C: [Days closed for avalanche danger](validation/2026-12-25-64-snow-slows-the-lines-and-avalanche-danger-closes-them.md), acts on the game, 0.6 to 5 days from 8 cases
-- Class C: [World food price spikes](validation/2026-12-28-09-own-water-of-industry-and-power-stations-volumes-on-the-link.md), acts on the game, 3.9 to 14 % a year from 5 cases, mark pending (`game/water-demand-links-2`)
+- Class C: [World food price spikes](validation/2026-12-29-05-range-untested-class-c-price-spikes-of-imported-food-3-9-to.md), acts on the game, 3.9 to 14 % a year from 5 cases
+
+## Ranges, untested (class C)
+
+- 2026-12-29: [Range, untested (class C): price spikes of imported food, 3.9 to 14.0 % a year from 5 cases](validation/2026-12-29-05-range-untested-class-c-price-spikes-of-imported-food-3-9-to.md)
 
 ## Results against observations
 
+- 2026-12-29: [Industrial and cooling water, heat response: cooling water and heat response passed, industry and discharge limits missed](validation/2026-12-29-04-industrial-and-cooling-water-heat-response-cooling-water-and.md)
 - 2026-12-29: [Voter model, seventh round: the corrected K8 fails, the rules for early elections and coalitions pass, nothing is built and the switch stays off](validation/2026-12-29-03-voter-model-seventh-round-the-corrected-k8-fails-the-rules-f.md)
 - 2026-12-29: [Voter model, sixth round: the model fails K8, the rules for early elections and coalitions fail K9 and K10, the switch stays off](validation/2026-12-29-02-voter-model-sixth-round-the-model-fails-k8-the-rules-for-ear.md)
 - 2026-12-29: [Voter model in long campaigns: both models fail the long-run criterion K6, a fifth round freezes nothing, the switch stays off](validation/2026-12-29-01-voter-model-in-long-campaigns-both-models-fail-k6-switch-off.md)

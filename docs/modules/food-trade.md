@@ -40,7 +40,7 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
   grey the global average; imports at the global averages of the record's import mix. Dependence on water abroad
   `D = V_import / (WF_production + V_import)`.
 - **Prices.** Record years take the import unit value against its five-year trend (spikes above 8 %:
-  1973, 1974, 1980, 1995, 2004, 2008); later years draw spikes with the record's frequency and size, half carried into the next year; bad relations
+  1973, 1974, 1980, 1995, 2004, 2008); later years draw spikes (scenario card, below), half carried into the next year; bad relations
   with the neighbours add up to 10 %. Consumer food prices follow with the import share of the supply by value (pass-through
   0.5), farm income with the domestic harvest and half the price change.
 - **Domestic price and the harvest** (since 2026-12-19, `domestic_flexibility` of `food.toml`). The national yield
@@ -60,7 +60,12 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
   flexibility, keeps the link small. The spike draw after the record is not linked to the harvest: no source ties
   European harvests to world price spikes (the 2010 spike followed the Russian drought and its export ban). El Nino and the price of crude oil
   were tested as drivers of the chance on 1993 to 2024 and failed, world stocks could not be tested
-  (`docs/research/food-spikes-heat-pumps.md`, 2026-12-28).
+  (`docs/research/food-spikes-heat-pumps.md`, 2026-12-28). A second round found no driver inside the game world that explains the record: the harvest of Austria has the wrong sign
+  and only five episodes exist, so no further test was spent (`docs/research/water-demand-round-2.md`, section 2.2).
+- **Spikes after the record: a scenario card, class C** (range, untested; `docs/design/feature-classes.md`, `food/card.rs`, `scenario_card` of `food.toml`, since 2026-12-28). The chance of a year is drawn once per
+  campaign, evenly from 3.9 to 14.0 %: the 80 % interval of Clopper and Pearson for the five recorded episodes in 64 years (1973 and 1974 are one). Each spike has the size of a recorded episode, 8.5 to 16.0 %.
+  The draws have a stream of their own by seed and year, so nothing the player does moves them; previews have no spike. The message and the food window carry the mark "Untested range", the cases, and
+  the crises that the measure misses (2011 and 2022: the import price of Austria rose by 3.7 % and fell by 0.7 % against its five-year mean). No cause is named. Campaigns saved before keep their draws (six spike years in 64, mean size 11.6 %).
   `FoodYear::yield_anomaly` and `domestic_price_change` keep both values.
 
 ## 3. In the game
@@ -71,7 +76,7 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
   both ways), a strategic food reserve (buffers half of a consumer price spike). Their cost enters the budget
   (`food_programmes`).
 - **Society**: households feel the consumer food price (driver `food_price`), farmers the farm income (`farm_income`);
-  a price spike of world food prices is a message with the dependence on water abroad.
+  a price spike of imported food is a message with the dependence on water abroad; after the record it says that it is a scenario event.
 - **Food window** (top bar, World): the harvest year by group (harvest, trend, imports, exports, water per tonne), the national
   water balance and prices, charts of the water in the food, production and trade against FAOSTAT, and the dependence.
   The season report has a brief only for a poor or a good harvest.
@@ -82,7 +87,7 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
 lowers the production and the farm income and raises imports, virtual water and dependence; each lever acts in its
 direction; drawn prices are deterministic and spike with the record's frequency; a poor harvest raises the domestic price,
 the consumer price and (against the link switched off) the farm income, a good one lowers it, and the record's import price
-stays (`a_poor_harvest_raises_the_domestic_price`). `irrigation.rs`: the lever areas.
+stays (`a_poor_harvest_raises_the_domestic_price`). `food/card.rs`: the interval, the episodes, sizes and chance of the draws, no spike in a preview. `irrigation.rs`: the lever areas.
 Real-package test (ignored): `real_country_food_hindcast` (the validation).
 
 ## 5. Open points
