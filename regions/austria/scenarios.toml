@@ -5,7 +5,7 @@
 
 # Measured campaigns (docs/modules/modes.md, "Grades"): points without any decision and with the scripted
 # strategy `steady`, elections held, default settings (economic model on where the package has it); mean of
-# seeds 1 to 3, which lie within 1.5 points of each other on the Ybbs and 0.9 on Austria (entry 2026-12-28-15).
+# seeds 1 to 3, which lie within 1.5 points of each other on the Ybbs and 1.1 on Austria (entry 2026-12-30-01).
 
 [[reference]]
 package = "ybbs-greimpersdorf"
@@ -103,8 +103,8 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { safe = 0.915, rivers = 0.553, debt = 0.0032 }
-measured = "Passive: safe 0.947, ecology 0.541, debt 0.50 to 0.53 % of GDP (rivers and debt decide). Scripted: 0.946, 0.564 to 0.574, debt 0.18 to 0.24 %."
+target = { safe = 0.915, rivers = 0.553, debt = 0.0025 }
+measured = "Passive: safe 0.948, ecology 0.542, debt 0.31 to 0.34 % of GDP (rivers and debt decide). Scripted: 0.949, 0.582 to 0.584, debt 0.18 to 0.19 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -158,7 +158,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { rivers = 0.548, debt = 0.002 }
-measured = "Passive: ecology 0.537 to 0.538, reserve 0.10 to 0.17 % of GDP. Scripted: 0.585 to 0.597, between a reserve of 0.03 % and a debt of 0.03 %."
+measured = "Passive: ecology 0.538, reserve 0.09 to 0.16 % of GDP. Scripted: 0.585 to 0.597, between a reserve of 0.04 % and a debt of 0.04 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -204,7 +204,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { damage = 5300.0, debt = 0.001 }
-measured = "Passive: 5,568 to 5,624 million EUR, reserve 0.42 to 0.48 % of GDP. Scripted (levees and laws): 5,177 to 5,228 million EUR, debt 0.05 %."
+measured = "Passive: 5,480 to 5,517 million EUR, reserve 0.42 to 0.48 % of GDP. Scripted (levees and laws): 5,082 to 5,111 million EUR, debt 0.05 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -266,7 +266,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { summer = 0.99, rivers = 0.545, debt = 0.001 }
-measured = "Passive: delivered 0.999, ecology 0.539 (the rivers decide), reserve 0.22 % of GDP. Scripted: 0.999, 0.551, debt 0.04 %."
+measured = "Passive: delivered 0.999, ecology 0.540 (the rivers decide), reserve 0.22 % of GDP. Scripted: 0.999, 0.555, debt 0.04 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -320,7 +320,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { summers = 0.99, rivers = 0.547, debt = 0.001 }
-measured = "Passive: delivered 0.999, ecology 0.540 (the rivers decide), reserve 0.31 % of GDP. Scripted: 1.000, 0.554, debt 0.01 to 0.07 %."
+measured = "Passive: delivered 1.000, ecology 0.543 (the rivers decide), reserve 0.31 % of GDP. Scripted: 1.000, 0.557, debt 0.01 to 0.07 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"

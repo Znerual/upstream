@@ -797,6 +797,22 @@ points also move with the draws of the elections (seven lost against six).
 
 Both generators make the years differ too much, and the largest days of the new one are about 3 to 6 % above its record, against 0 to 3 % for the old one. This is one seed, so a part of it may be chance.
 
+**Campaigns to 2100** (elections held, means of seeds 1 to 3, against main 4aa0f96c of 2026-12-29). The seeds share one weather, so after 2023 the table compares one realisation of the old generator with
+one of the new; differences of single periods are mostly the draw of the floods.
+
+| Without decisions, million EUR | 1950-2023 | 2024-2050 | 2051-2075 | 2076-2100 |
+|---|---|---|---|---|
+| flood repair, main | 2,751 | 2,669 | 2,106 | 1,196 |
+| flood repair, number 94 | 2,656 | 2,300 | 2,836 | 519 |
+| freight stopped, kt, main | 6,127 | 2,440 | 1,639 | 2,619 |
+| freight stopped, kt, number 94 | 6,939 | 2,198 | 3,502 | 2,675 |
+| drought cost, main | 0.10 | 0.08 | 0.24 | 0.10 |
+| drought cost, number 94 | 0.62 | 0.28 | 0.53 | 0.32 |
+
+GDP, electricity demand and people with public supply change by less than 0.1 % in every period. Flood repair over 2024 to 2100 falls from 5,971 to 5,655. The drought cost rises about three- to sixfold and stays below one million EUR a period.
+Points without decisions 51.1, 53.2 and 52.1 to 2000, 2050 and 2100 (48.9, 51.3, 50.3), scripted 54.2, 58.4 and 59.5 (52.1, 56.5, 57.8). The fund ends with a smaller reserve without decisions, because other
+governments set other levies in these runs (levy and tariff explain it in seeds 1 and 3), not because of the floods.
+
 ## Sources
 
 Gandin, L. S. (1965): Objective analysis of meteorological fields. Leopold, L. B., Maddock, T. (1953): The hydraulic geometry of stream channels, USGS Professional
