@@ -247,7 +247,7 @@ def verdict(rule: str, met: bool, text: str) -> None:
     print(f"{rule} {'met   ' if met else 'NOT MET'} {text}")
 
 
-def test(frozen: dict) -> None:
+def unseen(frozen: dict) -> None:
     """The rules of section 8.3 on the unseen years."""
     first, last = records.SEALED, END
     k = cooling(river_days(first, RIVER_END), frozen["K"]["limit_m3s"])
@@ -365,4 +365,4 @@ if __name__ == "__main__":
     elif not args.open_the_seal:
         sys.exit("the years from 2022 on are sealed: --open-the-seal after the freeze")
     else:
-        test(json.loads(args.frozen.read_text()))
+        unseen(json.loads(args.frozen.read_text()))
