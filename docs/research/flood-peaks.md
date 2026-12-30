@@ -782,8 +782,18 @@ is the scaled reanalysis. At the 19 eHYD gauges of 50 km2 or more (45 floods) 0.
 | the same: freight stopped by closures (kt) | 5,035 | 6,362 |
 
 The heads of the groundwater follow the wells better in all three regions. **The restrictions in the Seewinkel get worse**: the record of 2022 allows 11 to 44 % of the area on 1 September and 15 to 58 % in the
-fourth quarter (criteria 19 and 30 of `irrigation-record.md`); main fails both (0.76 in summer, 0.82 in autumn), number 94 fails both by more (0.85, 0.85). The restriction of 2012 is not checked against a record. The campaign is one seed, and its
+fourth quarter (criteria 19 and 30 of `irrigation-record.md`); main fails both (0.76 in summer, 0.82 in autumn), number 94 fails both by more (0.85, 0.85). The closure of 2012 contradicts the wells (below). The campaign is one seed, and its
 points also move with the draws of the elections (seven lost against six).
+
+**Seewinkel 2012, against the wells** (diagnosis after the test, nothing changed). No statement of the authority on 2012 was found, but the eHYD wells of the region (16.72 E or more, 47.6 to 47.95 N) speak against the closure. In
+summer 2012 one of 36 wells with 20 full years of 1970 to 1997 fell below its lowest month of those years, the measure of the model's own limit level; in 2020 it was 24 %, in 2022 60 %. The model closes 73 % of the
+area in 2012 (main 18 %), 33 % in 2020 and 85 % in 2022. Summer level of 58 wells with a full record against 2002 to 2023: -0.17 m in 2012, -0.25 m in 2020, -0.49 m in 2022; the model has -0.55, -0.40 and -0.62 m (main -0.50, -0.46, -0.62). So
+the summer of 2012 is 0.4 m too low in both forms, and the new form lowers it by only 0.05 m. The jump from 18 to 73 % comes from sub-regions that sit close to their limits, which were computed again with the new form. The rule by level turns
+small errors of the level into large areas; it closes too much in 2005, 2007 and 2017 as well (0.18, 0.28, 0.19 in summer, where the wells below their limit are 12, 11 and 3 %).
+
+**Marchfeld, spread between the years** (criterion 12, main 1.89, now 1.91, record 3.1 to 6.9; diagnosis, nothing changed). The spread is held at both ends, and the flood form touches neither. *At the top* the volume of the permits, 133 mm on
+the equipped area, binds: 22,434 ha times 133 mm is 29.8 million m3, reached in 2003, 2007, 2015 and 2017 and nearly in 2018 and 2022. The record goes up to 44.9 million m3 (1992 to 2005). The 133 mm are the permits of the Seewinkel, applied to
+the whole country. *At the bottom* the model still takes 15.6 million m3 in 2010 and 15.8 in 2008, the record goes down to 9.8. With the ceiling in place a ratio of 3.1 would need a wettest year of 9.6 million m3.
 
 **Weather generator.** Fitted again on the corrected rain (1961 to 2023, 1,216 units, rank 800; digest `b5de25099dd2c2cc`). 63 generated years of one seed over the years of the fit, median of the units:
 

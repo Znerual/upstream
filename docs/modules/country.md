@@ -265,6 +265,8 @@ channel routing with local stores, 07:00 rain day and the peak objective".
 - The set of the glacier layer stays as calibrated. The calibration steps `zones` and `seeds` run only with the form off, because its versions start from their results.
 - The 5 km map keeps its form: the bands and versions were not fitted there.
 - The rain gauges need the bundle `data/raw/ehyd/nlv.zip` (540 MB); the step `homogenise` downloads it from eHYD when it is missing.
+- Rebuild `target/release/upstream-cli` before the steps: the pipeline calls the program as it is and does not build it. The step `weather` keeps a generator that exists, so the old one must be moved away before the generator is fitted on the corrected rain.
+- `export_flood_cache` comes last. A later export of any table changes the key of the flood record, and the game then simulates the record again at its first start.
 - A package without `height_bands.csv` and `local_store_exponent` runs as before.
 
 **Bounded aquifer storage and the choice of sets (2026-12-20).** The flood-peak sets above left the aquifer storage

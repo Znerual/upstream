@@ -26,10 +26,13 @@ Four criteria hold by little (A1, the lower quartile of A3, G4, B6). The low flo
 | Groundwater level 2003 to 2019, correlation with the wells: Marchfeld, Seewinkel, Weinviertel | 0.60, 0.68, 0.62 | 0.80, 0.83, 0.77 |
 | its error, m | 0.246, 0.210, 0.336 | 0.191, 0.157, 0.317 |
 | **Seewinkel restricted, summer and autumn 2022** (record 11 to 44 %, 15 to 58 %) | 76 %, 82 %, fails | **85 %, 85 %, fails by more** |
-| Seewinkel restricted, summer 2012 (no record found) | 18 % | 73 % |
+| Seewinkel restricted, summer 2012 (no statement of the authority; 3 % of the wells below their lowest month of 1970 to 1997) | 18 % | **73 %, against the wells** |
 | Marchfeld irrigation, largest over smallest year (record 3.1 to 6.9) | 1.89, fails | 1.91, fails |
 | Irrigation, mean 2002 to 2023, million m3 | 56.0 | 57.7 |
 | Hydropower 2005 to 2022, TWh a year | 37.46 | 37.77 |
+
+**Two failures examined, not repaired** (section 21). The closure of the Seewinkel in 2012 is an error of the model: the summer level is 0.4 m too low in both forms, and sub-regions near their limit turn 0.05 m more into 55 points of area. The spread of the Marchfeld is
+capped from above by the permit volume of the Seewinkel (133 mm, 29.8 million m3; record up to 44.9) and from below by crops that irrigate in every year (15.6; record down to 9.8).
 
 **Weather after 2023.** The generator was fitted again on the corrected rain (peak memory 9.0 GB). It keeps annual rain, summer rain and wet days within 2 %; its largest one- and three-day rains lie 3 to 7 % above the record (old generator 0 to 3 %), and the years differ too much, as before (1.13 times; 1.15). One seed.
 
